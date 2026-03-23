@@ -1,0 +1,127 @@
+import { NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import connectDB from "@/lib/db";
+import { Domain } from "@/models/domain.model";
+import { Portfolio } from "@/models/portfolio.model";
+
+async function getAuthenticatedUserId(request) {
+  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+  return token?.id || null;
+}
+
+// GET /api/domains — list all domains for the authenticated user
+export async function GET(request) {
+  try {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+
+    await connectDB();
+
+    const domains = await Domain.find({ userId })
+      .populate("portfolioId", "title")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const portfolioIds = [...new Set(domains.map((d) => d.portfolioId?._id).filter(Boolean))];
+    const subdomains = await Domain.find({
+      portfolioId: { $in: portfolioIds },
+      type: "subdomain",
+    })
+      .select("portfolioId slug")
+      .lean();
+    const slugByPortfolioId = {};
+    subdomains.forEach((sd) => {
+      slugByPortfolioId[sd.portfolioId.toString()] = sd.slug ?? "";
+    });
+
+    return NextResponse.json({
+      domains: domains.map((d) => ({
+        id: d._id.toString(),
+        domain: d.domain,
+        slug: d.slug,
+        type: d.type,
+        isPrimary: d.isPrimary,
+        verified: d.verified,
+        redirectTo: d.redirectTo,
+        portfolio: d.portfolioId
+          ? {
+              id: d.portfolioId._id?.toString(),
+              title: d.portfolioId.title,
+              slug: slugByPortfolioId[d.portfolioId._id.toString()] ?? "",
+            }
+          : null,
+        createdAt: d.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error("[GET /api/domains]", error);
+    return NextResponse.json({ error: "Failed to fetch domains." }, { status: 500 });
+  }
+}
+
+// POST /api/domains — connect a custom domain to a portfolio
+export async function POST(request) {
+  try {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+
+    const { domain, portfolioId } = body;
+    if (!domain?.trim() || !portfolioId) {
+      return NextResponse.json({ error: "domain and portfolioId are required." }, { status: 400 });
+    }
+
+    const normalizedDomain = domain.trim().toLowerCase();
+
+    await connectDB();
+
+    // Verify portfolio ownership
+    const portfolio = await Portfolio.findById(portfolioId);
+    if (!portfolio || portfolio.userId.toString() !== userId) {
+      return NextResponse.json({ error: "Portfolio not found or not yours." }, { status: 404 });
+    }
+
+    const subdomainDomain = await Domain.findOne({ portfolioId, type: "subdomain" }).select("slug").lean();
+    const portfolioSlug = subdomainDomain?.slug ?? "";
+
+    // Check if domain is already taken
+    const existing = await Domain.findOne({ domain: normalizedDomain });
+    if (existing) {
+      return NextResponse.json({ error: "This domain is already connected." }, { status: 409 });
+    }
+
+    const newDomain = await Domain.create({
+      domain: normalizedDomain,
+      slug: portfolioSlug,
+      portfolioId,
+      userId,
+      type: "custom",
+      isPrimary: false,
+      verified: false,
+    });
+
+    return NextResponse.json({
+      success: true,
+      domain: {
+        id: newDomain._id.toString(),
+        domain: newDomain.domain,
+        type: newDomain.type,
+        verified: newDomain.verified,
+        portfolioId: portfolioId.toString(),
+      },
+    });
+  } catch (error) {
+    console.error("[POST /api/domains]", error);
+    return NextResponse.json({ error: "Failed to connect domain." }, { status: 500 });
+  }
+}
