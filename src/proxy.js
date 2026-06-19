@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getRedis, ANALYTICS_QUEUE_KEY } from "@/lib/redis";
+import { APP_CONFIG } from "@/lib/config";
 
-const MAIN_DOMAIN = (
-  process.env.NEXT_PUBLIC_MAIN_DOMAIN ||
-  process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
-  "localhost:3000"
-)
-  .trim()
-  .toLowerCase();
+const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
 // Paths that must never be rewritten regardless of host
 const SKIP_PREFIXES = [
@@ -41,22 +36,21 @@ async function pushAnalyticsEvent(request, host, pathname) {
   const referrer = request.headers.get("referer") || request.headers.get("referrer") || "";
   const userAgent = request.headers.get("user-agent") || "";
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "";
+  const cfCountry = request.headers.get("cf-ipcountry") || "";
   const payload = JSON.stringify({
     host: host.trim().toLowerCase(),
     path: pathname || "/",
     referrer: referrer.slice(0, 512),
     userAgent: userAgent.slice(0, 512),
     ip: ip.slice(0, 64),
+    cf_country: cfCountry.slice(0, 4),
     ts: Date.now(),
   });
-  try {
-    await redis.rpush(ANALYTICS_QUEUE_KEY, payload);
-  } catch (_) {
-    // Do not block or log noisily; analytics is best-effort
-  }
+  // Fire-and-forget: do not await so this never blocks the request
+  redis.rpush(ANALYTICS_QUEUE_KEY, payload).catch(() => {});
 }
 
-export async function middleware(request) {
+export async function proxy(request) {
   const host = (request.headers.get("host") || "").trim().toLowerCase();
   const { pathname } = request.nextUrl;
 
@@ -64,11 +58,15 @@ export async function middleware(request) {
   const shouldSkip = SKIP_PREFIXES.some((p) => pathname.startsWith(p));
 
   // Portfolios must only load on subdomain: redirect /portfolio/[slug] on main site to subdomain
+  // Exception: ?__preview=1 allows the dashboard to render the portfolio inline (iframe preview).
   if (isMainSite && !shouldSkip && pathname.startsWith("/portfolio/")) {
-    const slugSegment = pathname.slice("/portfolio/".length).split("/")[0];
-    if (slugSegment) {
-      const redirectUrl = getSubdomainRedirectUrl(request, slugSegment);
-      return NextResponse.redirect(redirectUrl, 302);
+    const isPreview = request.nextUrl.searchParams.get("__preview") === "1";
+    if (!isPreview) {
+      const slugSegment = pathname.slice("/portfolio/".length).split("/")[0];
+      if (slugSegment) {
+        const redirectUrl = getSubdomainRedirectUrl(request, slugSegment);
+        return NextResponse.redirect(redirectUrl, 302);
+      }
     }
   }
 

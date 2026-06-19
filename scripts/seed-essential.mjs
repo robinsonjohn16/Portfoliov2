@@ -12,6 +12,14 @@ import connectDB from "../src/lib/db.js";
 import { Template } from "../src/models/template.model.js";
 import { Pricing } from "../src/models/pricing.model.js";
 
+const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "portfolify.io").trim();
+const BRAND_DOMAIN = (
+  process.env.NEXT_PUBLIC_BRAND_DOMAIN ||
+  process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
+  process.env.NEXT_PUBLIC_MAIN_DOMAIN ||
+  "portfolify.io"
+).trim().toLowerCase();
+
 const TEMPLATES_SEED = [
   {
     name: "Elegance",
@@ -73,6 +81,80 @@ const TEMPLATES_SEED = [
       letterSpacing:   "0",
     },
   },
+  {
+    name: "Aurora",
+    machineName: "aurora",
+    description: "Premium, modern personal portfolio with bold typography, animated aurora hero, and smooth interactions. Built for professionals who want to stand out.",
+    image: "https://picsum.photos/seed/aurora/800/600",
+    order: 3,
+    defaultCustomization: {
+      primaryColor:    "#7c3aed",
+      secondaryColor:  "#06b6d4",
+      backgroundColor: "#ffffff",
+      textColor:       "#0b1020",
+      textMutedColor:  "#5b6477",
+      borderRadius:    "18px",
+      headingFont:     "",
+      bodyFont:        "",
+      fontSize:        "16",
+      lineHeight:      "1.6",
+      letterSpacing:   "0",
+    },
+  },
+  {
+    name: "Atelier",
+    machineName: "atelier",
+    description: "Editorial-minimal template with elegant serif typography, GSAP scroll reveals, magnetic CTAs, and a quiet marquee skill strip. Built for designers, writers, and quiet practitioners.",
+    image: "https://picsum.photos/seed/atelier/800/600",
+    order: 4,
+    defaultCustomization: {
+      primaryColor:    "#111111",
+      secondaryColor:  "#6b6b6b",
+      backgroundColor: "#f5f3ee",
+      textColor:       "#161513",
+      textMutedColor:  "#7a766f",
+      borderRadius:    "2px",
+      headingFont:     "",
+      bodyFont:        "",
+      fontSize:        "16",
+      lineHeight:      "1.55",
+      letterSpacing:   "0",
+    },
+  },
+  {
+    name: "Noir",
+    machineName: "noir",
+    description: "Dark editorial magazine template with oversized typography, bento skills grid, and gold accents. Built for creatives who want drama and impact.",
+    image: "https://picsum.photos/seed/noir/800/600",
+    order: 5,
+    defaultCustomization: {
+      primaryColor:    "#C9A84C",
+      secondaryColor:  "#8B7FFF",
+      backgroundColor: "#0C0C0C",
+      textColor:       "#F0EBE1",
+      textMutedColor:  "#8A8070",
+      borderRadius:    "4px",
+      headingFont:     "",
+      bodyFont:        "",
+      fontSize:        "16",
+      lineHeight:      "1.6",
+      letterSpacing:   "0",
+    },
+  },
+  {
+    name: 'Prestige',
+    machineName: 'prestige',
+    description: 'High-end executive portfolio with digital silk Three.js interactions.',
+    thumbnail: '/templates/prestige.png',
+    category: 'Professional',
+    isPremium: true,
+    defaultCustomization: {
+      primaryColor: '#000000',
+      backgroundColor: '#ffffff',
+      headingFont: 'Playfair Display',
+      bodyFont: 'Inter'
+    }
+  },
 ];
 
 const PRICING_SEED = [
@@ -80,12 +162,12 @@ const PRICING_SEED = [
     name: "Free",
     machineName: "free",
     tagline: "Get started in seconds",
-    description: "Perfect for trying FolioCraft and sharing your work with a single portfolio.",
+    description: `Perfect for trying ${APP_NAME} and sharing your work with a single portfolio.`,
     priceMonthly: 0,
     priceYearly: 0,
     features: [
       "1 portfolio",
-      "FolioCraft subdomain (you.foliocraft.com)",
+      `${APP_NAME} subdomain (you.${BRAND_DOMAIN})`,
       "All core templates",
       "AI-powered generation from resume",
       "Basic customization",

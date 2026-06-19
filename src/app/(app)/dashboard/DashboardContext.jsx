@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter, usePathname } from "next/navigation";
 
 const DashboardContext = createContext(null);
 
@@ -13,10 +14,18 @@ export function useDashboard() {
 
 export function DashboardProvider({ children }) {
   const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
   const [portfolios, setPortfolios] = useState([]);
   const [loadingPortfolios, setLoadingPortfolios] = useState(false);
   const [toast, setToast] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+
+  useEffect(() => {
+    if (sessionStatus === "unauthenticated") {
+      router.replace(`/login?callbackUrl=${encodeURIComponent(pathname)}`);
+    }
+  }, [sessionStatus, router, pathname]);
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type });
@@ -36,6 +45,7 @@ export function DashboardProvider({ children }) {
             slug: p.slug,
             status: p.status,
             templateId: p.templateId,
+            machineName: p.machineName,
             updatedAt: p.updatedAt,
           }))
         );

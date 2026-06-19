@@ -62,6 +62,7 @@ const experienceSchema = new mongoose.Schema(
   {
     company: { type: String, default: "" },
     role: { type: String, default: "" },
+    logo: { type: String, default: "" },
     location: { type: String, default: "" },
     type: { type: String, default: "" },
     description: { type: String, default: "" },
@@ -77,6 +78,7 @@ const experienceSchema = new mongoose.Schema(
 const educationSchema = new mongoose.Schema(
   {
     institution: { type: String, default: "" },
+    logo: { type: String, default: "" },
     degree: { type: String, default: "" },
     field: { type: String, default: "" },
     location: { type: String, default: "" },
@@ -93,6 +95,7 @@ const certificationSchema = new mongoose.Schema(
   {
     title: { type: String, default: "" },
     issuer: { type: String, default: "" },
+    logo: { type: String, default: "" },
     issueDate: { type: String, default: "" },
     expiryDate: { type: String, default: "" },
     credentialUrl: { type: String, default: "" },
@@ -212,6 +215,11 @@ const portfolioSchema = new mongoose.Schema(
   }
 );
 
+
+// Compound index for the most common list query: portfolios for a user filtered by status
+portfolioSchema.index({ userId: 1, status: 1 });
+// Speeds up template resolution (templateId lookup → machineName)
+portfolioSchema.index({ templateId: 1 });
 
 export const Portfolio =
   mongoose.models?.Portfolio || mongoose.model("Portfolio", portfolioSchema);

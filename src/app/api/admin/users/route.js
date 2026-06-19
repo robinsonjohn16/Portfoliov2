@@ -1,27 +1,14 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
+import { requireAdmin, apiError } from "@/lib/api-helpers";
 
-async function requireAdmin(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  if (token.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
-  return { ok: true, userId: token.id };
-}
-
-/**
- * GET /api/admin/users
- * List/search users. Admin only.
- * Query: q (search by name or email), limit (default 20), skip (default 0).
- */
+// GET /api/admin/users — list/search users (admin only)
 export async function GET(request) {
   try {
     const auth = await requireAdmin(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
-    }
+    if (!auth.ok) return apiError(auth.error, auth.status);
 
     await connectDB();
 
@@ -39,17 +26,17 @@ export async function GET(request) {
         { email: { $regex: q, $options: "i" } },
       ];
     }
-    if (roleFilter === "user" || roleFilter === "admin") {
-      filter.role = roleFilter;
-    }
+    if (roleFilter === "user" || roleFilter === "admin") filter.role = roleFilter;
     if (packageSlug === "trial" || packageSlug === "paid") {
       const pkg = await Package.findOne({ slug: packageSlug }).select("_id").lean();
       if (pkg) filter.packageId = pkg._id;
     }
 
+    // populate("packageId") eliminates the separate Package.find batch query
     const [users, total] = await Promise.all([
       User.find(filter)
         .select("name email image role isActive packageId trialEndsAt createdAt")
+        .populate("packageId", "_id name slug isTrial")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -57,14 +44,8 @@ export async function GET(request) {
       User.countDocuments(filter),
     ]);
 
-    const packageIds = [...new Set(users.map((u) => u.packageId).filter(Boolean))];
-    const packages = await Package.find({ _id: { $in: packageIds } })
-      .select("_id name slug isTrial")
-      .lean();
-    const packageMap = Object.fromEntries(packages.map((p) => [p._id.toString(), p]));
-
     const list = users.map((u) => {
-      const pkg = u.packageId ? packageMap[u.packageId.toString()] : null;
+      const pkg = u.packageId;
       return {
         id: u._id.toString(),
         name: u.name,
@@ -72,8 +53,10 @@ export async function GET(request) {
         image: u.image,
         role: u.role,
         isActive: u.isActive,
-        packageId: u.packageId?.toString() ?? null,
-        package: pkg ? { id: pkg._id.toString(), name: pkg.name, slug: pkg.slug, isTrial: pkg.isTrial } : null,
+        packageId: pkg?._id?.toString() ?? null,
+        package: pkg
+          ? { id: pkg._id.toString(), name: pkg.name, slug: pkg.slug, isTrial: pkg.isTrial }
+          : null,
         trialEndsAt: u.trialEndsAt ?? null,
         createdAt: u.createdAt,
       };
@@ -82,6 +65,6 @@ export async function GET(request) {
     return NextResponse.json({ users: list, total });
   } catch (err) {
     console.error("[GET /api/admin/users]", err);
-    return NextResponse.json({ error: "Failed to list users." }, { status: 500 });
+    return apiError("Failed to list users.", 500);
   }
 }

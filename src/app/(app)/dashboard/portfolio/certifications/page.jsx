@@ -2,398 +2,280 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Trash2, Award, ChevronDown, ChevronUp } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Plus, Award, Globe, Trophy } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
 import { useDashboard } from "../../DashboardContext";
 import Link from "next/link";
-import { SectionPageLayout, SectionCard, MessageBanner, SaveBar, inputClass, labelClass } from "../SectionPageLayout";
+import { SectionPageLayout, StepSection, EntryCard, MessageBanner, inputClass, labelClass } from "../SectionPageLayout";
+import { MonthPicker } from "@/components/ui/MonthPicker";
+import { ImageUpload } from "@/components/ui/ImageUpload";
 import { validateCertification, validateAchievement, hasErrors } from "@/lib/validations/frontend";
+
+const TIPS = [
+  "Include the full official certification name.",
+  "Add credential URLs so visitors can verify them.",
+  "List your most recent or relevant certifications first.",
+  "Include achievements and awards alongside certifications.",
+];
+
+const newCert = () => ({ id: Date.now() + Math.random(), title: "", issuer: "", logo: "", issueDate: "", expiryDate: "", credentialUrl: "" });
+const newAch  = () => ({ id: Date.now() + Math.random(), title: "", organization: "", description: "", date: "" });
 
 function FieldError({ msg }) {
   if (!msg) return null;
-  return <p className="mt-1 text-xs text-red-500 dark:text-red-400">{msg}</p>;
+  return <p className="mt-1 text-[11px] font-medium text-red-500 dark:text-red-400">{msg}</p>;
 }
 
-const newCert = () => ({
-  id: Date.now() + Math.random(),
-  title: "",
-  issuer: "",
-  issueDate: "",
-  expiryDate: "",
-  credentialUrl: "",
-});
+function CertPreview({ cert } ) {
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0f0f28] p-5">
+      <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white mb-4">Certificate Preview</h3>
+      {!cert?.title ? (
+        <div className="flex flex-col items-center py-6 text-center">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-400 mb-3">
+            <Award className="w-5 h-5" />
+          </div>
+          <p className="text-[12px] text-slate-400 dark:text-slate-500">Fill in the form to see a preview</p>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/15 dark:bg-violet-500/10 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0 overflow-hidden">
+            {cert.logo ? (
+              <img src={cert.logo} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <Award className="w-5 h-5" />
+            )}
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{cert.title}</p>
+            {cert.issuer && <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">{cert.issuer}</p>}
+            {cert.issueDate && <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Issued {cert.issueDate}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
-const newAchievement = () => ({
-  id: Date.now() + Math.random(),
-  title: "",
-  organization: "",
-  description: "",
-  date: "",
-});
+function CertEntry({ entry, index, errors, showErrors, onChange, onRemove, isOnly, portfolioId, onError }) {
+  const set = (f, v) => onChange({ ...entry, [f]: v });
+  const step1Done = !!entry.title && !!entry.issuer;
+  const step2Done = !!entry.issueDate;
+
+  return (
+    <EntryCard label={entry.title || (isOnly ? "Your Certificate" : `Certificate #${index + 1}`)} icon={Award} isOnly={isOnly} onRemove={onRemove}>
+      <StepSection number={1} title="Certificate Details" completed={step1Done}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <ImageUpload
+              portfolioId={portfolioId}
+              value={entry.logo}
+              onChange={(url) => set("logo", url)}
+              kind="certification-logo"
+              label="Issuer Logo"
+              hint="PNG, JPG, or SVG — up to 5MB."
+              onError={onError}
+            />
+          </div>
+          <div className="md:col-span-2 space-y-1.5">
+            <label className={labelClass}>Certificate Title <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. AWS Solutions Architect"
+              className={`${inputClass} ${showErrors && errors?.title ? "border-red-400" : ""}`} />
+            {showErrors && <FieldError msg={errors?.title} />}
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Issuing Organization <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.issuer || ""} onChange={(e) => set("issuer", e.target.value)} placeholder="e.g. Amazon Web Services"
+              className={`${inputClass} ${showErrors && errors?.issuer ? "border-red-400" : ""}`} />
+            {showErrors && <FieldError msg={errors?.issuer} />}
+          </div>
+          <div className="space-y-1.5">
+            <label className={`${labelClass} flex items-center gap-1.5`}><Globe className="w-3.5 h-3.5" /> Credential URL</label>
+            <input type="url" value={entry.credentialUrl || ""} onChange={(e) => set("credentialUrl", e.target.value)}
+              placeholder="https://verify.example.com/cert" className={inputClass} />
+          </div>
+        </div>
+      </StepSection>
+      <StepSection number={2} title="Dates" completed={step2Done}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className={labelClass}>Issue Date</label>
+            <MonthPicker value={entry.issueDate || ""} onChange={(v) => set("issueDate", v)} placeholder="Select issue date" />
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Expiry Date <span className="text-slate-400 dark:text-slate-500 font-normal">(if applicable)</span></label>
+            <MonthPicker value={entry.expiryDate || ""} onChange={(v) => set("expiryDate", v)} placeholder="No expiry" />
+          </div>
+        </div>
+      </StepSection>
+    </EntryCard>
+  );
+}
+
+function AchEntry({ entry, index, onChange, onRemove, isOnly }) {
+  const set = (f, v) => onChange({ ...entry, [f]: v });
+  return (
+    <EntryCard label={entry.title || (isOnly ? "Your Achievement" : `Achievement #${index + 1}`)} icon={Trophy} isOnly={isOnly} onRemove={onRemove}>
+      <StepSection number={1} title="Achievement Details">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2 space-y-1.5">
+            <label className={labelClass}>Achievement Title <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Best Paper Award" className={inputClass} />
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Organization</label>
+            <input type="text" value={entry.organization || ""} onChange={(e) => set("organization", e.target.value)} placeholder="e.g. IEEE Conference" className={inputClass} />
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Date</label>
+            <MonthPicker value={entry.date || ""} onChange={(v) => set("date", v)} placeholder="Select date" />
+          </div>
+          <div className="md:col-span-2 space-y-1.5">
+            <label className={labelClass}>Description <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span></label>
+            <textarea rows={2} value={entry.description || ""} onChange={(e) => set("description", e.target.value)} placeholder="Brief description of this achievement…"
+              className={`${inputClass} resize-none`} />
+          </div>
+        </div>
+      </StepSection>
+    </EntryCard>
+  );
+}
 
 function NoPortfolioPrompt() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6"
-    >
-      <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-accent/20 to-accent/5 flex items-center justify-center mb-6 border border-accent/10 shadow-inner">
-        <Award className="w-12 h-12 text-accent" />
-      </div>
-      <h2 className="text-2xl font-bold text-ink mb-2">No portfolio yet</h2>
-      <p className="text-muted mb-8 max-w-sm text-base">Create your first portfolio to edit Certifications and Achievements.</p>
-      <Link href="/">
-        <Button className="h-12 px-8 rounded-xl font-semibold shadow-md">Create Portfolio</Button>
-      </Link>
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
+      <div className="w-20 h-20 rounded-3xl bg-violet-500/10 flex items-center justify-center mb-5 text-violet-500"><Award className="w-10 h-10" /></div>
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No portfolio yet</h2>
+      <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-sm text-sm">Create your first portfolio to edit Certifications.</p>
+      <Link href="/" className="h-10 px-6 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">Create Portfolio</Link>
     </motion.div>
   );
 }
 
-function CertificationCard({ entry, errors = {}, showErrors, onChange, onRemove }) {
-  const [open, setOpen] = useState(true);
-  const set = (field, val) => onChange({ ...entry, [field]: val });
-  const cardHasError = showErrors && hasErrors(errors);
-
-  return (
-    <div className={`rounded-xl border overflow-hidden ${cardHasError ? "border-red-400 dark:border-red-500" : "border-border bg-subtle/30"}`}>
-      <div
-        className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-subtle/60 transition"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <div>
-          <p className={`font-medium text-sm ${cardHasError ? "text-red-600 dark:text-red-400" : "text-ink"}`}>
-            {entry.title || "New Certification"}
-            {cardHasError && <span className="ml-2 text-xs font-normal text-red-500">· fix required fields</span>}
-          </p>
-          <p className="text-xs text-muted mt-0.5">{entry.issuer || "—"} · {entry.issueDate || "—"}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-            className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted hover:text-red-500 transition"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-          {open ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
-        </div>
-      </div>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} style={{ overflow: "hidden" }}>
-            <div className="px-5 pb-5 border-t border-border">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Title <span className="text-red-500 ml-0.5">*</span></label>
-                  <input
-                    type="text"
-                    value={entry.title}
-                    onChange={(e) => set("title", e.target.value)}
-                    placeholder="e.g. AWS Solutions Architect"
-                    className={`${inputClass} ${showErrors && errors.title ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`}
-                  />
-                  {showErrors && <FieldError msg={errors.title} />}
-                </div>
-                <div>
-                  <label className={labelClass}>Issuer</label>
-                  <input
-                    type="text"
-                    value={entry.issuer || ""}
-                    onChange={(e) => set("issuer", e.target.value)}
-                    placeholder="e.g. Amazon Web Services"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Credential URL</label>
-                  <input
-                    type="url"
-                    value={entry.credentialUrl || ""}
-                    onChange={(e) => set("credentialUrl", e.target.value)}
-                    placeholder="https://…"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Issue Date</label>
-                  <input type="month" value={entry.issueDate || ""} onChange={(e) => set("issueDate", e.target.value)} className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>Expiry Date</label>
-                  <input
-                    type="month"
-                    value={entry.expiryDate || ""}
-                    onChange={(e) => set("expiryDate", e.target.value)}
-                    placeholder="Leave empty if no expiry"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function AchievementCard({ entry, errors = {}, showErrors, onChange, onRemove }) {
-  const [open, setOpen] = useState(true);
-  const set = (field, val) => onChange({ ...entry, [field]: val });
-  const cardHasError = showErrors && hasErrors(errors);
-
-  return (
-    <div className={`rounded-xl border overflow-hidden ${cardHasError ? "border-red-400 dark:border-red-500" : "border-border bg-subtle/30"}`}>
-      <div
-        className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-subtle/60 transition"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <div>
-          <p className={`font-medium text-sm ${cardHasError ? "text-red-600 dark:text-red-400" : "text-ink"}`}>
-            {entry.title || "New Achievement"}
-            {cardHasError && <span className="ml-2 text-xs font-normal text-red-500">· fix required fields</span>}
-          </p>
-          <p className="text-xs text-muted mt-0.5">{entry.organization || "—"} · {entry.date || "—"}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-            className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted hover:text-red-500 transition"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-          {open ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
-        </div>
-      </div>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} style={{ overflow: "hidden" }}>
-            <div className="px-5 pb-5 border-t border-border">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Title <span className="text-red-500 ml-0.5">*</span></label>
-                  <input
-                    type="text"
-                    value={entry.title}
-                    onChange={(e) => set("title", e.target.value)}
-                    placeholder="e.g. Hackathon Winner"
-                    className={`${inputClass} ${showErrors && errors.title ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`}
-                  />
-                  {showErrors && <FieldError msg={errors.title} />}
-                </div>
-                <div>
-                  <label className={labelClass}>Organization</label>
-                  <input
-                    type="text"
-                    value={entry.organization || ""}
-                    onChange={(e) => set("organization", e.target.value)}
-                    placeholder="e.g. Tech Conference 2024"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Date</label>
-                  <input type="month" value={entry.date || ""} onChange={(e) => set("date", e.target.value)} className={inputClass} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Description</label>
-                  <textarea
-                    rows={2}
-                    value={entry.description || ""}
-                    onChange={(e) => set("description", e.target.value)}
-                    placeholder="Brief description…"
-                    className={`${inputClass} resize-none`}
-                  />
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-export default function CertificationsAndAchievementsPage() {
-  const { primaryPortfolio, showToast } = useDashboard();
-  const [certifications, setCertifications] = useState([]);
-  const [achievements, setAchievements] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "" });
+export default function CertificationsPage() {
+  const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
+  const [certs,     setCerts]     = useState([]);
+  const [achs,      setAchs]      = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [saving,    setSaving]    = useState(false);
+  const [message,   setMessage]   = useState({ text: "", type: "" });
   const [submitted, setSubmitted] = useState(false);
 
-  const certErrors = certifications.map(validateCertification);
-  const achieveErrors = achievements.map(validateAchievement);
-  const isValid = certErrors.every((e) => !hasErrors(e)) && achieveErrors.every((e) => !hasErrors(e));
+  const certErrors = certs.map(validateCertification);
+  const achErrors  = achs.map(validateAchievement);
+  const isValid    = [...certErrors, ...achErrors].every((e) => !hasErrors(e));
 
   const fetchData = useCallback(async () => {
-    if (!primaryPortfolio?.id) {
-      setLoading(false);
-      return;
-    }
+    if (!primaryPortfolio?.id) { setLoading(false); return; }
     try {
-      const [certRes, achieveRes] = await Promise.all([
-        fetch(`/api/portfolios/${primaryPortfolio.id}/sections/certifications`),
-        fetch(`/api/portfolios/${primaryPortfolio.id}/sections/achievements`),
-      ]);
-      if (certRes.ok) {
-        const data = await certRes.json();
-        const raw = Array.isArray(data.certifications) ? data.certifications : [];
-        setCertifications(raw.map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
-      }
-      if (achieveRes.ok) {
-        const data = await achieveRes.json();
-        const raw = Array.isArray(data.achievements) ? data.achievements : [];
-        setAchievements(raw.map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
+      const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/certifications`);
+      if (res.ok) {
+        const data = await res.json();
+        setCerts((Array.isArray(data.certifications) ? data.certifications : []).map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
+        setAchs((Array.isArray(data.achievements) ? data.achievements : []).map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
       }
     } catch (_) {}
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleSave = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setSubmitted(true);
-    if (!isValid) {
-      setMessage({ text: "Please fix the errors above before saving.", type: "error" });
-      return;
-    }
+    if (!isValid) { setMessage({ text: "Please fix the errors before saving.", type: "error" }); return; }
     setSaving(true);
     setMessage({ text: "", type: "" });
     try {
-      const [certRes, achieveRes] = await Promise.all([
-        fetch(`/api/portfolios/${primaryPortfolio.id}/sections/certifications`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(certifications.map(({ id, ...rest }) => rest)),
+      const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/certifications`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          certifications: certs.map(({ id, ...r }) => r),
+          achievements:   achs.map(({ id, ...r }) => r),
         }),
-        fetch(`/api/portfolios/${primaryPortfolio.id}/sections/achievements`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(achievements.map(({ id, ...rest }) => rest)),
-        }),
-      ]);
-      const certData = await certRes.json();
-      const achieveData = await achieveRes.json();
-      const certOk = certData?.success;
-      const achieveOk = achieveData?.success;
-      if (certOk && achieveOk) {
-        setMessage({ text: "Certifications and Achievements saved.", type: "success" });
-        setSubmitted(false);
-        showToast?.("Certifications & Achievements updated.", "success");
-      } else if (certOk) {
-        setMessage({ text: "Certifications saved. Achievements failed: " + (achieveData?.error || "Save failed."), type: "error" });
-      } else if (achieveOk) {
-        setMessage({ text: "Achievements saved. Certifications failed: " + (certData?.error || "Save failed."), type: "error" });
-      } else {
-        setMessage({ text: certData?.error || achieveData?.error || "Save failed.", type: "error" });
-      }
-    } catch {
-      setMessage({ text: "Something went wrong.", type: "error" });
-    } finally {
-      setSaving(false);
-    }
+      });
+      const data = await res.json();
+      if (data?.success) { setMessage({ text: "Certifications saved.", type: "success" }); setSubmitted(false); showToast?.("Certifications updated.", "success"); }
+      else setMessage({ text: data?.error || "Save failed.", type: "error" });
+    } catch { setMessage({ text: "Something went wrong.", type: "error" }); }
+    finally  { setSaving(false); }
   };
 
-  if (!primaryPortfolio && !loading) return <NoPortfolioPrompt />;
-  if (loading) return <LoadingPage message="Loading…" />;
+  if (loadingPortfolios || loading) return <LoadingPage message="Loading certifications…" />;
+  if (!primaryPortfolio) return <NoPortfolioPrompt />;
 
   return (
-    <SectionPageLayout
-      title="Certifications & Achievements"
-      description="Professional certifications, credentials, awards, and milestones."
-    >
-      <form onSubmit={handleSave} className="space-y-5">
-        <SectionCard
-          title="Certifications"
-          description={`${certifications.length} certification${certifications.length !== 1 ? "s" : ""} added.`}
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCertifications((p) => [newCert(), ...p])}
-              className="rounded-xl"
-            >
-              <Plus className="w-4 h-4 mr-1.5" /> Add Certification
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {certifications.length === 0 && (
-              <p className="text-sm text-muted text-center py-6 rounded-xl bg-subtle/30 border border-dashed border-border">
-                No certifications yet. Click &quot;Add Certification&quot; to get started.
-              </p>
-            )}
+    <form onSubmit={handleSave}>
+      <SectionPageLayout
+        title="Certifications & Achievements"
+        description="Show your credentials, licenses, and notable accomplishments."
+        icon={<Award className="w-7 h-7" />}
+        preview={<CertPreview cert={certs[certs.length - 1] ?? null} />}
+        tips={TIPS}
+        tipsTitle="Tips for Certifications"
+        saving={saving}
+      >
+        <div className="space-y-5">
+          {/* Certifications */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">Certifications</h2>
+              <button type="button" onClick={() => setCerts((p) => [...p, newCert()])}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[12px] font-semibold transition-colors">
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </div>
             <AnimatePresence initial={false}>
-              {certifications.map((item, idx) => (
-                <motion.div key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}>
-                  <CertificationCard
-                    entry={item}
-                    errors={certErrors[idx]}
-                    showErrors={submitted}
-                    onChange={(updated) => setCertifications((p) => p.map((x) => (x.id === item.id ? updated : x)))}
-                    onRemove={() => setCertifications((p) => p.filter((x) => x.id !== item.id))}
-                  />
+              {certs.length === 0 ? (
+                <motion.div key="empty-c" initial={{ opacity:0 }} animate={{ opacity:1 }}
+                  className="flex flex-col items-center justify-center py-10 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/[0.07] text-center">
+                  <Award className="w-8 h-8 text-slate-300 dark:text-slate-600 mb-3" />
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-3">No certifications yet</p>
+                  <button type="button" onClick={() => setCerts([newCert()])}
+                    className="h-9 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[12px] font-semibold transition-colors">Add first certificate</button>
+                </motion.div>
+              ) : certs.map((item, idx) => (
+                <motion.div key={item.id} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, scale:0.97, transition:{ duration:0.15 } }}>
+                  <CertEntry entry={item} index={idx} errors={certErrors[idx]} showErrors={submitted} isOnly={certs.length === 1}
+                    portfolioId={primaryPortfolio?.id} onError={(msg, type) => showToast?.(msg, type)}
+                    onChange={(u) => setCerts((p) => p.map((x) => x.id === item.id ? u : x))}
+                    onRemove={() => setCerts((p) => p.filter((x) => x.id !== item.id))} />
                 </motion.div>
               ))}
             </AnimatePresence>
           </div>
-        </SectionCard>
 
-        <SectionCard
-          title="Achievements"
-          description={`${achievements.length} entr${achievements.length === 1 ? "y" : "ies"} added.`}
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setAchievements((p) => [newAchievement(), ...p])}
-              className="rounded-xl"
-            >
-              <Plus className="w-4 h-4 mr-1.5" /> Add Achievement
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {achievements.length === 0 && (
-              <p className="text-sm text-muted text-center py-6 rounded-xl bg-subtle/30 border border-dashed border-border">
-                No achievements yet. Click &quot;Add Achievement&quot; to get started.
-              </p>
-            )}
+          {/* Achievements */}
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">Achievements & Awards</h2>
+              <button type="button" onClick={() => setAchs((p) => [...p, newAch()])}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-semibold transition-colors">
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </div>
             <AnimatePresence initial={false}>
-              {achievements.map((item, idx) => (
-                <motion.div key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}>
-                  <AchievementCard
-                    entry={item}
-                    errors={achieveErrors[idx]}
-                    showErrors={submitted}
-                    onChange={(updated) => setAchievements((p) => p.map((x) => (x.id === item.id ? updated : x)))}
-                    onRemove={() => setAchievements((p) => p.filter((x) => x.id !== item.id))}
-                  />
+              {achs.length === 0 ? (
+                <motion.div key="empty-a" initial={{ opacity:0 }} animate={{ opacity:1 }}
+                  className="flex flex-col items-center justify-center py-10 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/[0.07] text-center">
+                  <Trophy className="w-8 h-8 text-slate-300 dark:text-slate-600 mb-3" />
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-3">No achievements yet</p>
+                  <button type="button" onClick={() => setAchs([newAch()])}
+                    className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-semibold transition-colors">Add first achievement</button>
+                </motion.div>
+              ) : achs.map((item, idx) => (
+                <motion.div key={item.id} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, scale:0.97, transition:{ duration:0.15 } }}>
+                  <AchEntry entry={item} index={idx} isOnly={achs.length === 1}
+                    onChange={(u) => setAchs((p) => p.map((x) => x.id === item.id ? u : x))}
+                    onRemove={() => setAchs((p) => p.filter((x) => x.id !== item.id))} />
                 </motion.div>
               ))}
             </AnimatePresence>
           </div>
-        </SectionCard>
 
-        {message.text && <MessageBanner text={message.text} type={message.type} />}
-        <SaveBar saving={saving} saveLabel="Save Certifications & Achievements" />
-      </form>
-    </SectionPageLayout>
+          {message.text && <MessageBanner text={message.text} type={message.type} />}
+        </div>
+      </SectionPageLayout>
+    </form>
   );
 }

@@ -12,7 +12,10 @@ export async function GET() {
     const packages = await Pricing.find({})
       .sort({ order: 1, name: 1 })
       .lean();
-    return NextResponse.json({ packages });
+    return NextResponse.json(
+      { packages },
+      { headers: { "Cache-Control": "s-maxage=3600, stale-while-revalidate=86400" } }
+    );
   } catch (error) {
     console.error("GET /api/pricing error:", error);
     return NextResponse.json(

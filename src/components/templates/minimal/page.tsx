@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import MinimalNav from "./_layout";
+import { getTemplateIcon, SOCIAL_ORDER } from "@/lib/template-icons";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -17,16 +18,14 @@ function formatDate(str) {
 
 const DEFAULT_CUSTOMIZATION = {
   primaryColor: "#000000",
-  secondaryColor: "#333333",
+  secondaryColor: "#4b5563",
   backgroundColor: "#ffffff",
-  textColor: "#1a1a1a",
-  textMutedColor: "#666666",
-  borderRadius: "8px",
+  textColor: "#111827",
+  textMutedColor: "#6b7280",
+  borderRadius: "12px",
   headingFont: "",
   bodyFont: "",
   fontSize: "",
-  lineHeight: "",
-  letterSpacing: "",
 };
 
 export default function MinimalTemplate({ portfolio, customization = {}, isDarkMode = false, previewViewport = null }) {
@@ -51,10 +50,10 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
       --min-bg:           ${c.backgroundColor};
       --min-text:         ${c.textColor};
       --min-text-muted:   ${c.textMutedColor};
-      --min-border:       ${c.textMutedColor}33;
-      --min-radius:       ${c.borderRadius  || "8px"};
-      --min-font-heading: ${headingFontStack}ui-sans-serif, system-ui, sans-serif;
-      --min-font-body:    ${bodyFontStack}ui-sans-serif, system-ui, sans-serif;
+      --min-border:       color-mix(in oklab, var(--min-text) 8%, transparent);
+      --min-radius:       ${c.borderRadius  || "12px"};
+      --min-font-heading: ${headingFontStack}"Inter", ui-sans-serif, system-ui, sans-serif;
+      --min-font-body:    ${bodyFontStack}"Inter", ui-sans-serif, system-ui, sans-serif;
       --min-font-size:    ${c.fontSize ? c.fontSize + "px" : "16px"};
     }
   `;
@@ -69,7 +68,7 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
   const hasSocial = Object.entries(socialLinks).some(([k, v]) => k !== "customLinks" && v);
 
   return (
-    <div className="min-wrapper">
+    <div className={`min-wrapper ${isDarkMode ? "min-dark" : ""}`}>
       <style>{MINIMAL_CSS}</style>
       <style dangerouslySetInnerHTML={{ __html: customVars }} />
 
@@ -78,32 +77,39 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
       <main className="min-main">
         {/* ── Hero ── */}
         <section className="min-hero" data-section="hero" id="hero">
-          {profile.avatar && (
-            <div className="min-avatar-wrap">
-              <Image
-                src={profile.avatar}
-                alt={profile.name ?? "Avatar"}
-                width={80}
-                height={80}
-                className="min-avatar"
-                unoptimized
-              />
+          <div className="min-hero-content">
+            {profile.avatar && (
+              <div className="min-avatar-wrap">
+                <Image
+                  src={profile.avatar}
+                  alt={profile.name ?? "Avatar"}
+                  width={100}
+                  height={100}
+                  className="min-avatar"
+                  unoptimized
+                />
+              </div>
+            )}
+            <div className="min-hero-text">
+              <h1 className="min-title">{profile.name || "Your Name"}</h1>
+              <h2 className="min-subtitle">{profile.headline || "Your Professional Title"}</h2>
+              {profile.location && <p className="min-location">{profile.location}</p>}
+              
+              {(profile.email || hasSocial || profile.resumeUrl) && (
+                <div className="min-links">
+                  {profile.email && <a href={`mailto:${profile.email}`} className="min-link-btn">Email</a>}
+                  {profile.resumeUrl && <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="min-link-btn">Resume</a>}
+                  {SOCIAL_ORDER.map((key) =>
+                    socialLinks[key] ? (
+                      <a key={key} href={socialLinks[key]} target="_blank" rel="noopener noreferrer" className="min-link-btn">
+                        {getTemplateIcon(key, { size: 14 })}
+                      </a>
+                    ) : null
+                  )}
+                </div>
+              )}
             </div>
-          )}
-          <h1 className="min-title">{profile.name || "Your Name"}</h1>
-          <h2 className="min-subtitle">{profile.headline || "Your Professional Title"}</h2>
-          {profile.location && <p className="min-location">{profile.location}</p>}
-          
-          {(profile.email || hasSocial || profile.resumeUrl) && (
-            <div className="min-links">
-              {profile.email && <a href={`mailto:${profile.email}`}>Email</a>}
-              {profile.resumeUrl && <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">Resume</a>}
-              {socialLinks.github && <a href={socialLinks.github} target="_blank" rel="noopener noreferrer">GitHub</a>}
-              {socialLinks.linkedin && <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
-              {socialLinks.twitter && <a href={socialLinks.twitter} target="_blank" rel="noopener noreferrer">Twitter</a>}
-              {socialLinks.website && <a href={socialLinks.website} target="_blank" rel="noopener noreferrer">Website</a>}
-            </div>
-          )}
+          </div>
         </section>
 
         {/* ── About ── */}
@@ -112,7 +118,7 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
             <h3 className="min-section-title">About</h3>
             <div className="min-text-content">
               {about.summary && <p className="min-lead">{about.summary}</p>}
-              {about.description && <p>{about.description}</p>}
+              {about.description && <p className="min-desc">{about.description}</p>}
             </div>
           </section>
         )}
@@ -124,7 +130,7 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
             <div className="min-skills">
               {skills.map((skill, i) => (
                 <span key={i} className="min-skill">
-                  {skill.name} {skill.level && <span className="min-skill-level">· {skill.level}</span>}
+                  {skill.name} {skill.level && <span className="min-skill-level">{skill.level}</span>}
                 </span>
               ))}
             </div>
@@ -209,45 +215,58 @@ export default function MinimalTemplate({ portfolio, customization = {}, isDarkM
 /* ══════════════════════════ SCOPED CSS ══════════════════════════ */
 
 const MINIMAL_CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
   .min-wrapper {
-    font-family: var(--min-font-body, ui-sans-serif, system-ui, sans-serif);
-    font-size: var(--min-font-size, 16px);
+    font-family: var(--min-font-body);
+    font-size: var(--min-font-size);
     color: var(--min-text);
     background-color: var(--min-bg);
     line-height: 1.6;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
   .min-wrapper h1, .min-wrapper h2, .min-wrapper h3, .min-wrapper h4 {
-    font-family: var(--min-font-heading, ui-sans-serif, system-ui, sans-serif);
+    font-family: var(--min-font-heading);
+    letter-spacing: -0.02em;
   }
 
   /* Typography */
-  h1, h2, h3, h4, h5, h6 { margin: 0; font-weight: normal; }
-  p { margin: 0 0 1rem 0; }
-  a { color: var(--min-primary); text-decoration: none; transition: opacity 0.2s; }
-  a:hover { opacity: 0.7; }
+  h1, h2, h3, h4, h5, h6 { margin: 0; font-weight: 600; }
+  p { margin: 0; }
+  a { color: inherit; text-decoration: none; transition: all 0.2s ease; }
 
   /* Navigation */
   .min-nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--min-border);
+  }
+  .min-nav-container {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 2rem 5%;
-    max-width: 768px;
+    padding: 1.5rem 0;
+    max-width: 800px;
     margin: 0 auto;
+    width: 90%;
   }
   .min-logo {
-    font-weight: 600;
-    font-size: 1rem;
+    font-weight: 700;
+    font-size: 1.1rem;
     color: var(--min-text);
   }
   .min-nav-links {
     display: flex;
-    gap: 1.5rem;
+    gap: 2rem;
   }
   .min-nav-link {
-    font-size: 0.875rem;
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--min-text-muted);
   }
   .min-nav-link.active, .min-nav-link:hover {
@@ -256,72 +275,96 @@ const MINIMAL_CSS = `
 
   /* Layout */
   .min-main {
-    max-width: 768px;
+    max-width: 800px;
     margin: 0 auto;
-    padding: 2rem 5% 6rem;
+    padding: 4rem 5% 8rem;
   }
   
   .min-section {
-    padding: 3rem 0;
+    padding: 4rem 0;
     border-top: 1px solid var(--min-border);
   }
   
   .min-section-title {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.1em;
     color: var(--min-text-muted);
-    margin-bottom: 2rem;
+    margin-bottom: 2.5rem;
   }
 
   /* Hero */
   .min-hero {
-    padding-bottom: 4rem;
+    padding-bottom: 6rem;
+  }
+  .min-hero-content {
+    display: flex;
+    align-items: center;
+    gap: 3rem;
   }
   .min-avatar-wrap {
-    margin-bottom: 2rem;
+    flex-shrink: 0;
   }
   .min-avatar {
-    border-radius: 9999px;
+    border-radius: 24px;
     object-fit: cover;
+    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05);
   }
   .min-title {
-    font-size: 2.5rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.75rem;
     color: var(--min-text);
-    margin-bottom: 0.5rem;
   }
   .min-subtitle {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
+    font-weight: 500;
     color: var(--min-text-muted);
-    margin-bottom: 1rem;
+    margin-bottom: 1.5rem;
   }
   .min-location {
-    font-size: 0.875rem;
+    font-size: 0.95rem;
     color: var(--min-text-muted);
     margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   .min-links {
     display: flex;
-    gap: 1.5rem;
+    gap: 1rem;
     flex-wrap: wrap;
-    font-size: 0.875rem;
   }
-  .min-links a {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+  .min-link-btn {
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--min-text) 5%, transparent);
+    color: var(--min-text);
+  }
+  .min-link-btn:hover {
+    background: var(--min-primary);
+    color: #fff;
+    transform: translateY(-2px);
   }
 
   /* Content */
-  .min-text-content p {
-    font-size: 1rem;
-    color: var(--min-text);
+  .min-text-content {
+    max-width: 65ch;
   }
   .min-lead {
-    font-size: 1.125rem !important;
-    margin-bottom: 1.5rem !important;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.5;
+    margin-bottom: 2rem;
+    color: var(--min-text);
+  }
+  .min-desc {
+    color: var(--min-text-muted);
+    line-height: 1.7;
   }
 
   /* Skills */
@@ -331,58 +374,92 @@ const MINIMAL_CSS = `
     gap: 0.75rem;
   }
   .min-skill {
-    padding: 0.375rem 0.875rem;
-    background: transparent;
+    padding: 0.5rem 1rem;
+    background: #fff;
     border: 1px solid var(--min-border);
-    border-radius: 4px;
-    font-size: 0.875rem;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--min-text);
+    transition: all 0.2s ease;
+  }
+  .min-skill:hover {
+    border-color: var(--min-primary);
+    transform: translateY(-2px);
   }
   .min-skill-level {
+    font-size: 0.8rem;
     color: var(--min-text-muted);
+    margin-left: 0.5rem;
+    opacity: 0.7;
   }
 
   /* Lists (Experience / Education) */
   .min-grid-list {
     display: flex;
     flex-direction: column;
-    gap: 2.5rem;
+    gap: 3.5rem;
+  }
+  .min-item {
+    position: relative;
   }
   .min-item-header {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin-bottom: 0.25rem;
+    gap: 1.5rem;
+    margin-bottom: 0.5rem;
   }
   .min-item-title {
-    font-weight: 600;
-    font-size: 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
     color: var(--min-text);
   }
   .min-item-meta {
-    font-size: 0.875rem;
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--min-text-muted);
-    font-feature-settings: "tnum";
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .min-item-company {
-    font-size: 0.875rem;
-    color: var(--min-text-muted);
-    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--min-primary);
+    margin-bottom: 1rem;
   }
   .min-item-desc {
-    font-size: 0.9375rem;
-    color: var(--min-text);
+    font-size: 1rem;
+    color: var(--min-text-muted);
+    line-height: 1.6;
   }
 
   /* Footer */
   .min-footer {
     border-top: 1px solid var(--min-border);
-    padding: 2rem 5%;
+    padding: 4rem 0;
     text-align: center;
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     color: var(--min-text-muted);
+  }
+
+  /* Dark Mode */
+  .min-dark {
+    --min-bg: #0a0a0a;
+    --min-text: #f3f4f6;
+    --min-text-muted: #9ca3af;
+  }
+  .min-dark .min-nav {
+    background: rgba(10, 10, 10, 0.8);
+  }
+  .min-dark .min-skill, .min-dark .min-link-btn {
+    background: #1a1a1a;
+  }
+
+  @media (max-width: 768px) {
+    .min-hero-content { flex-direction: column; text-align: center; gap: 2rem; }
+    .min-title { font-size: 2.5rem; }
+    .min-links { justify-content: center; }
+    .min-item-header { flex-direction: column; gap: 0.25rem; }
+    .min-nav-links { display: none; }
   }
 `;

@@ -1,107 +1,72 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
+import { requireAdmin, apiError } from "@/lib/api-helpers";
 
-async function requireAdmin(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  if (token.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
-  return { ok: true, userId: token.id };
+function formatUser(u) {
+  const pkg = u.packageId;
+  return {
+    id: u._id.toString(),
+    name: u.name,
+    email: u.email,
+    image: u.image,
+    role: u.role,
+    isActive: u.isActive,
+    packageId: pkg?._id?.toString() ?? null,
+    package: pkg
+      ? { id: pkg._id.toString(), name: pkg.name, slug: pkg.slug, isTrial: pkg.isTrial }
+      : null,
+    trialEndsAt: u.trialEndsAt ?? null,
+    aiTokens: u.aiTokens ?? 50,
+    createdAt: u.createdAt,
+  };
 }
 
-/**
- * GET /api/admin/users/[id]
- * Get one user with package. Admin only.
- */
+// GET /api/admin/users/[id]
 export async function GET(request, context) {
   try {
     const auth = await requireAdmin(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
-    }
+    if (!auth.ok) return apiError(auth.error, auth.status);
 
-    const params = await context.params;
-    const id = params?.id;
-    if (!id) {
-      return NextResponse.json({ error: "User ID required." }, { status: 400 });
-    }
+    const { id } = await context.params;
+    if (!id) return apiError("User ID required.");
 
     await connectDB();
 
     const user = await User.findById(id)
       .select("name email image role isActive packageId trialEndsAt aiTokens createdAt")
+      .populate("packageId", "_id name slug isTrial")
       .lean();
-    if (!user) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
-    }
+    if (!user) return apiError("User not found.", 404);
 
-    let packageInfo = null;
-    if (user.packageId) {
-      const pkg = await Package.findById(user.packageId).select("_id name slug isTrial").lean();
-      if (pkg) {
-        packageInfo = {
-          id: pkg._id.toString(),
-          name: pkg.name,
-          slug: pkg.slug,
-          isTrial: pkg.isTrial,
-        };
-      }
-    }
-
-    return NextResponse.json({
-      user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.email,
-        image: user.image,
-        role: user.role,
-        isActive: user.isActive,
-        packageId: user.packageId?.toString() ?? null,
-        package: packageInfo,
-        trialEndsAt: user.trialEndsAt ?? null,
-        aiTokens: user.aiTokens ?? 50,
-        createdAt: user.createdAt,
-      },
-    });
+    return NextResponse.json({ user: formatUser(user) });
   } catch (err) {
     console.error("[GET /api/admin/users/[id]]", err);
-    return NextResponse.json({ error: "Failed to fetch user." }, { status: 500 });
+    return apiError("Failed to fetch user.", 500);
   }
 }
 
-/**
- * PATCH /api/admin/users/[id]
- * Update user (package, trialEndsAt, role). Admin only.
- * Body: { packageId?: string | null, trialEndsAt?: string (ISO) | null, role?: "user" | "admin" }
- */
+// PATCH /api/admin/users/[id] — update package, trialEndsAt, role, aiTokens
 export async function PATCH(request, context) {
   try {
     const auth = await requireAdmin(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
-    }
+    if (!auth.ok) return apiError(auth.error, auth.status);
 
-    const params = await context.params;
-    const id = params?.id;
-    if (!id) {
-      return NextResponse.json({ error: "User ID required." }, { status: 400 });
-    }
+    const { id } = await context.params;
+    if (!id) return apiError("User ID required.");
 
     let body;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+      return apiError("Invalid JSON body.");
     }
 
     await connectDB();
 
-    const user = await User.findById(id);
-    if (!user) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
-    }
+    const existing = await User.findById(id);
+    if (!existing) return apiError("User not found.", 404);
 
     const update = {};
 
@@ -110,7 +75,7 @@ export async function PATCH(request, context) {
         update.packageId = null;
       } else {
         const pkg = await Package.findById(body.packageId).select("_id").lean();
-        if (!pkg) return NextResponse.json({ error: "Invalid packageId." }, { status: 400 });
+        if (!pkg) return apiError("Invalid packageId.");
         update.packageId = pkg._id;
       }
     }
@@ -126,60 +91,27 @@ export async function PATCH(request, context) {
     }
 
     if (body.role !== undefined) {
-      if (!["user", "admin"].includes(body.role)) {
-        return NextResponse.json({ error: "Invalid role." }, { status: 400 });
-      }
+      if (!["user", "admin"].includes(body.role)) return apiError("Invalid role.");
       update.role = body.role;
     }
 
     if (body.aiTokens !== undefined) {
       const val = Number(body.aiTokens);
-      if (!Number.isInteger(val) || val < 0) {
-        return NextResponse.json({ error: "aiTokens must be a non-negative integer." }, { status: 400 });
-      }
+      if (!Number.isInteger(val) || val < 0) return apiError("aiTokens must be a non-negative integer.");
       update.aiTokens = val;
     }
 
-    if (Object.keys(update).length === 0) {
-      return NextResponse.json({ error: "No valid fields to update." }, { status: 400 });
-    }
+    if (Object.keys(update).length === 0) return apiError("No valid fields to update.");
 
-    const updated = await User.findByIdAndUpdate(
-      id,
-      { $set: update },
-      { new: true, runValidators: true }
-    )
+    const updated = await User.findByIdAndUpdate(id, { $set: update }, { new: true, runValidators: true })
       .select("name email image role isActive packageId trialEndsAt aiTokens createdAt")
+      .populate("packageId", "_id name slug isTrial")
       .lean();
+    if (!updated) return apiError("User not found.", 404);
 
-    if (!updated) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
-    }
-
-    let packageInfo = null;
-    if (updated.packageId) {
-      const pkg = await Package.findById(updated.packageId).select("_id name slug isTrial").lean();
-      if (pkg) packageInfo = { id: pkg._id.toString(), name: pkg.name, slug: pkg.slug, isTrial: pkg.isTrial };
-    }
-
-    return NextResponse.json({
-      success: true,
-      user: {
-        id: updated._id.toString(),
-        name: updated.name,
-        email: updated.email,
-        image: updated.image,
-        role: updated.role,
-        isActive: updated.isActive,
-        packageId: updated.packageId?.toString() ?? null,
-        package: packageInfo,
-        trialEndsAt: updated.trialEndsAt ?? null,
-        aiTokens: updated.aiTokens ?? 50,
-        createdAt: updated.createdAt,
-      },
-    });
+    return NextResponse.json({ success: true, user: formatUser(updated) });
   } catch (err) {
     console.error("[PATCH /api/admin/users/[id]]", err);
-    return NextResponse.json({ error: "Failed to update user." }, { status: 500 });
+    return apiError("Failed to update user.", 500);
   }
 }

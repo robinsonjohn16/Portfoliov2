@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { APP_CONFIG } from "@/lib/config";
 
 export default function PortfolioNotFound() {
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
+  const rootDomain = APP_CONFIG.rootDomain;
   const homeUrl = rootDomain.startsWith("localhost")
     ? `http://${rootDomain}`
     : `https://${rootDomain}`;
@@ -23,7 +24,7 @@ export default function PortfolioNotFound() {
           href={homeUrl}
           className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-6 py-3 rounded-lg transition-colors"
         >
-          ← Back to FolioCraft
+          ← Back to {APP_CONFIG.appName}
         </Link>
       </div>
     </main>

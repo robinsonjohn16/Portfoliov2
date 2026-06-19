@@ -56,6 +56,8 @@ const domainSchema = new mongoose.Schema(
 
 // One domain string per portfolio (e.g. one robinson.portfolio.com per portfolio)
 domainSchema.index({ domain: 1, portfolioId: 1 }, { unique: true });
+// Most common query pattern: Domain.find({ portfolioId, type: "subdomain" })
+domainSchema.index({ portfolioId: 1, type: 1 });
 
 export const Domain =
   mongoose.models?.Domain || mongoose.model("Domain", domainSchema);

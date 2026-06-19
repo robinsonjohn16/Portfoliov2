@@ -1,13 +1,36 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
+import { VerificationToken } from "@/models/verification-token.model";
+import { sendVerificationEmail } from "@/lib/emails";
+import { TRIAL_DAYS } from "@/lib/config";
 
+const CODE_TTL_MS = 15 * 60 * 1000;
+
+function generateSixDigitCode() {
+  return String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+}
+
+async function issueCode(user) {
+  const code = generateSixDigitCode();
+  const codeHash = await bcrypt.hash(code, 10);
+
+  await VerificationToken.deleteMany({ userId: user._id });
+  await VerificationToken.create({
+    userId: user._id,
+    codeHash,
+    attempts: 0,
+    expiresAt: new Date(Date.now() + CODE_TTL_MS),
+  });
+
+  await sendVerificationEmail({ to: user.email, name: user.name, code });
+}
 
 export async function POST(request) {
   try {
-
     const body = await request.json();
     const { email, password, name } = body;
 
@@ -27,40 +50,69 @@ export async function POST(request) {
 
     await connectDB();
 
-    // Check if user exists
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+
     if (existingUser) {
+      if (!existingUser.emailVerified) {
+        // Re-issue a fresh code for the unverified account so the user can
+        // continue. We do NOT overwrite their password — that path requires
+        // a separate "forgot password" flow.
+        try {
+          await issueCode(existingUser);
+        } catch (mailErr) {
+          console.error("Signup resend mail error:", mailErr);
+          return NextResponse.json(
+            { error: "Couldn't send verification email. Please try again in a moment." },
+            { status: 500 }
+          );
+        }
+        return NextResponse.json({
+          success: true,
+          status: "pending_verification",
+          email: existingUser.email,
+        });
+      }
+
       return NextResponse.json(
         { error: "An account with this email already exists. Please sign in instead." },
         { status: 409 }
       );
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // New users get the trial package by default
     const trialPackage = await Package.findOne({ slug: "trial" }).select("_id").lean();
     const packageId = trialPackage?._id ?? null;
+    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
 
-    // Create user
     const user = await User.create({
-      name: name || email.split("@")[0],
-      email: email.toLowerCase(),
+      name: name?.trim() || normalizedEmail.split("@")[0],
+      email: normalizedEmail,
       password: hashedPassword,
       role: "user",
       isActive: true,
       packageId,
+      trialEndsAt,
+      // emailVerified stays null until they submit the code
     });
 
-    // Return user data (excluding password)
+    try {
+      await issueCode(user);
+    } catch (mailErr) {
+      // Roll back so the user can retry with the same email
+      console.error("Signup mail error:", mailErr);
+      await User.deleteOne({ _id: user._id });
+      return NextResponse.json(
+        { error: "Couldn't send verification email. Please try again in a moment." },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
-      user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.email,
-      },
+      status: "pending_verification",
+      email: user.email,
     });
   } catch (error) {
     console.error("Signup error:", error);

@@ -1,4 +1,6 @@
-const PORTFOLIOS_KEY = "foliocraft_portfolios";
+import { APP_CONFIG, STORAGE_KEYS } from "@/lib/config";
+
+const PORTFOLIOS_KEY = STORAGE_KEYS.portfolios;
 
 export function getStoredPortfolios() {
   if (typeof window === "undefined") return [];
@@ -15,7 +17,11 @@ export function savePortfolio(portfolio) {
   const newPortfolio = {
     id: portfolio.id || `local-${Date.now()}`,
     name: portfolio.name || "Untitled Portfolio",
-    url: portfolio.url || `${(portfolio.name || "portfolio").toLowerCase().replace(/\s+/g, "")}.foliocraft.com`,
+    url:
+      portfolio.url ||
+      `${(portfolio.name || "portfolio")
+        .toLowerCase()
+        .replace(/\s+/g, "")}.${APP_CONFIG.brandDomain}`,
     status: portfolio.status || "Published",
     views: portfolio.views ?? "0",
     lastEdited: "Just now",

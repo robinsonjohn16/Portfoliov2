@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Crown, ShieldCheck, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { getTemplateById } from "@/lib/templates";
+import { APP_CONFIG } from "@/lib/config";
 
 export default function PaymentsPage() {
   const router = useRouter();
@@ -96,7 +97,7 @@ export default function PaymentsPage() {
             <ul className="space-y-3">
               {[
                 "Fully customizable layout & colors",
-                "Remove FolioCraft branding",
+                `Remove ${APP_CONFIG.appName} branding`,
                 "SEO optimization tools",
                 "Priority email support"
               ].map((feature, i) => (
@@ -110,7 +111,7 @@ export default function PaymentsPage() {
 
           <Button 
             className="w-full h-12 text-base"
-            onClick={() => router.push(template ? `/customize?template=${template.id}` : "/customize")}
+            onClick={() => router.push("/builder")}
           >
             Continue to Payment
           </Button>

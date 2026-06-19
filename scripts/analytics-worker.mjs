@@ -36,6 +36,24 @@ function isLikelyBot(userAgent) {
   return BOT_UA_PATTERN.test(userAgent);
 }
 
+function detectDevice(userAgent) {
+  if (!userAgent) return "desktop";
+  const ua = userAgent.toLowerCase();
+  if (/mobile|iphone|ipod|android(?!.*tablet)|windows phone|blackberry|opera mini|silk/.test(ua)) return "mobile";
+  if (/tablet|ipad|android|kindle|playbook|silk/.test(ua)) return "tablet";
+  return "desktop";
+}
+
+function detectBrowser(userAgent) {
+  if (!userAgent) return "Other";
+  if (/edg\//i.test(userAgent))     return "Edge";
+  if (/opr\/|opera/i.test(userAgent)) return "Opera";
+  if (/chrome\/(?!.*chromium)/i.test(userAgent) && !/edg\//i.test(userAgent)) return "Chrome";
+  if (/firefox\//i.test(userAgent)) return "Firefox";
+  if (/safari\//i.test(userAgent) && !/chrome/i.test(userAgent)) return "Safari";
+  return "Other";
+}
+
 function normalizeReferrer(referrer) {
   if (!referrer || !referrer.trim()) return "direct";
   try {
@@ -84,7 +102,7 @@ async function processBatch(redis, events) {
     } catch {
       continue;
     }
-    const { host, path, referrer, userAgent, ip, ts } = payload;
+    const { host, path, referrer, userAgent, ip, cf_country, ts } = payload;
     if (isLikelyBot(userAgent)) continue;
 
     if (!hostCache.hasOwnProperty(host)) {
@@ -93,10 +111,15 @@ async function processBatch(redis, events) {
     const portfolioId = hostCache[host];
     if (!portfolioId) continue;
 
-    const date = dateStr(ts || Date.now());
+    const now = ts ? new Date(ts) : new Date();
+    const date = dateStr(now);
+    const hour = String(now.getUTCHours());
     const pathNorm = normalizePath(path || "/");
     const refNorm = normalizeReferrer(referrer);
-    const vk = visitorKey(ip, userAgent);
+    const vk     = visitorKey(ip, userAgent);
+    const device = detectDevice(userAgent);
+    const browser = detectBrowser(userAgent);
+    const country = (cf_country || "").toUpperCase().slice(0, 2) || "XX";
 
     rawDocs.push({
       portfolioId: new mongoose.Types.ObjectId(portfolioId),
@@ -105,17 +128,29 @@ async function processBatch(redis, events) {
       host: host || "",
       referrer: referrer?.slice(0, 256) || "",
       userAgent: userAgent?.slice(0, 256) || "",
+      country,
+      device,
       visitorKey: vk,
     });
 
     const key = `${portfolioId}:${date}`;
     if (!byPortfolioDate[key]) {
-      byPortfolioDate[key] = { portfolioId, date, views: 0, pageCounts: {}, referrerCounts: {}, visitorKeys: new Set() };
+      byPortfolioDate[key] = {
+        portfolioId, date, views: 0,
+        pageCounts: {}, referrerCounts: {},
+        deviceCounts: { desktop: 0, mobile: 0, tablet: 0 },
+        countryCounts: {}, hourCounts: {}, browserCounts: {},
+        visitorKeys: new Set(),
+      };
     }
     const agg = byPortfolioDate[key];
     agg.views += 1;
-    agg.pageCounts[pathNorm] = (agg.pageCounts[pathNorm] || 0) + 1;
+    agg.pageCounts[pathNorm]  = (agg.pageCounts[pathNorm]  || 0) + 1;
     agg.referrerCounts[refNorm] = (agg.referrerCounts[refNorm] || 0) + 1;
+    agg.deviceCounts[device]  = (agg.deviceCounts[device]  || 0) + 1;
+    agg.countryCounts[country] = (agg.countryCounts[country] || 0) + 1;
+    agg.hourCounts[hour]       = (agg.hourCounts[hour]       || 0) + 1;
+    agg.browserCounts[browser] = (agg.browserCounts[browser] || 0) + 1;
     agg.visitorKeys.add(vk);
   }
 
@@ -124,15 +159,25 @@ async function processBatch(redis, events) {
   }
 
   for (const agg of Object.values(byPortfolioDate)) {
-    const { portfolioId, date, views, pageCounts, referrerCounts } = agg;
+    const { portfolioId, date, views, pageCounts, referrerCounts, deviceCounts, countryCounts, hourCounts, browserCounts } = agg;
     const inc = { views };
     for (const [path, count] of Object.entries(pageCounts)) {
-      const key = path.replace(/\./g, "_");
-      inc["pageCounts." + key] = count;
+      inc["pageCounts." + path.replace(/\./g, "_")] = count;
     }
     for (const [ref, count] of Object.entries(referrerCounts)) {
-      const key = ref.replace(/\./g, "_");
-      inc["referrerCounts." + key] = count;
+      inc["referrerCounts." + ref.replace(/\./g, "_")] = count;
+    }
+    for (const [device, count] of Object.entries(deviceCounts)) {
+      if (count > 0) inc[`deviceCounts.${device}`] = count;
+    }
+    for (const [cc, count] of Object.entries(countryCounts)) {
+      if (cc && count > 0) inc[`countryCounts.${cc}`] = count;
+    }
+    for (const [hr, count] of Object.entries(hourCounts)) {
+      if (count > 0) inc[`hourCounts.${hr}`] = count;
+    }
+    for (const [br, count] of Object.entries(browserCounts)) {
+      if (br && count > 0) inc[`browserCounts.${br}`] = count;
     }
     const startOfDay = new Date(date + "T00:00:00.000Z");
     const endOfDay = new Date(startOfDay);

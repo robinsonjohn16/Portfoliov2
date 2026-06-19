@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import {
@@ -24,14 +24,18 @@ import {
   X,
   Globe,
   CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { LoadingSpinner } from "@/components/ui/Loading";
-import { getTemplateComponent } from "@/lib/template-registry";
+import { APP_CONFIG, STORAGE_KEYS } from "@/lib/config";
+import { IPadMockup, IPhoneMockup } from "react-device-mockup";
 
-const PENDING_KEY = "foliocraft_pending_portfolio";
+const PENDING_KEY = STORAGE_KEYS.pendingPortfolio;
 
-const BUILDER_DATA_KEY = "foliocraft_builder_initial";
+const BUILDER_DATA_KEY = STORAGE_KEYS.builderInitial;
 
 const EDIT_SECTIONS = [
   { id: "profile", label: "Profile", icon: User },
@@ -51,6 +55,518 @@ const defaultProfile = {
   profileImageUrl: null,
 };
 
+const normalizeMachineName = (value) =>
+  (typeof value === "string" ? value.trim().toLowerCase() : "");
+
+// ── Builder auth panel (sign-in / register to publish) ────────────────────────
+const CODE_LENGTH = 6;
+
+function BuilderAuthPanel({ onClose, subdomain, onSaveAndSignIn, onCredentialsSignIn }) {
+  // step: "auth" (signin/register tabs) → "verify" (6-digit code entry)
+  const [step, setStep] = useState("auth");
+  const [tab, setTab] = useState("signin"); // "signin" | "register"
+  const [authLoading, setAuthLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  // Sign-in fields
+  const [siEmail, setSiEmail] = useState("");
+  const [siPw, setSiPw] = useState("");
+
+  // Register fields
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPw, setRegPw] = useState("");
+
+  // Verify step
+  const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendNotice, setResendNotice] = useState("");
+  const inputsRef = useRef([]);
+
+  const code = digits.join("");
+  const codeComplete = code.length === CODE_LENGTH;
+
+  const switchTab = (t) => {
+    setTab(t);
+    setAuthError("");
+    setShowPw(false);
+  };
+
+  const handleSignIn = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      await onCredentialsSignIn(siEmail, siPw);
+      // redirect is true — page will navigate; this line rarely runs
+    } catch {
+      setAuthError("Something went wrong. Please try again.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    if (regPw.length < 8) {
+      setAuthError("Password must be at least 8 characters.");
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: regName, email: regEmail, password: regPw }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Something went wrong.");
+        return;
+      }
+      // Success — move to code entry. Password stays in state for auto sign-in.
+      setStep("verify");
+      setDigits(Array(CODE_LENGTH).fill(""));
+      setVerifyError("");
+      setResendNotice("We sent a 6-digit code to your email.");
+      setTimeout(() => inputsRef.current[0]?.focus(), 50);
+    } catch {
+      setAuthError("Something went wrong. Please try again.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const submitCode = async (fullCode) => {
+    if (verifyLoading) return;
+    setVerifyError("");
+    setResendNotice("");
+    setVerifyLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: regEmail, code: fullCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVerifyError(data.error || "Couldn't verify the code.");
+        setVerifyLoading(false);
+        return;
+      }
+      // Verified — now sign in with the password the user just typed.
+      // onCredentialsSignIn redirects to /builder?pending=1 which auto-publishes.
+      await onCredentialsSignIn(regEmail, regPw);
+    } catch {
+      setVerifyError("Something went wrong. Please try again.");
+      setVerifyLoading(false);
+    }
+  };
+
+  const setDigitAt = (index, value) => {
+    setDigits((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const handleDigitChange = (index, raw) => {
+    const value = raw.replace(/\D/g, "");
+    if (!value) { setDigitAt(index, ""); return; }
+    if (value.length === CODE_LENGTH) {
+      const next = value.split("").slice(0, CODE_LENGTH);
+      setDigits(next);
+      inputsRef.current[CODE_LENGTH - 1]?.focus();
+      submitCode(next.join(""));
+      return;
+    }
+    setDigitAt(index, value[0]);
+    if (index < CODE_LENGTH - 1) {
+      inputsRef.current[index + 1]?.focus();
+    } else {
+      // Last digit filled — auto-submit
+      const next = [...digits];
+      next[index] = value[0];
+      submitCode(next.join(""));
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === "Backspace" && !digits[index] && index > 0) {
+      inputsRef.current[index - 1]?.focus();
+    }
+    if (e.key === "ArrowLeft" && index > 0) inputsRef.current[index - 1]?.focus();
+    if (e.key === "ArrowRight" && index < CODE_LENGTH - 1) inputsRef.current[index + 1]?.focus();
+  };
+
+  const handleCodePaste = (e) => {
+    const text = e.clipboardData.getData("text").replace(/\D/g, "");
+    if (!text) return;
+    e.preventDefault();
+    const next = text.slice(0, CODE_LENGTH).split("");
+    while (next.length < CODE_LENGTH) next.push("");
+    setDigits(next);
+    const focusIndex = Math.min(text.length, CODE_LENGTH - 1);
+    inputsRef.current[focusIndex]?.focus();
+    if (next.every(Boolean)) submitCode(next.join(""));
+  };
+
+  const handleResendCode = async () => {
+    if (!regEmail || resendLoading) return;
+    setResendNotice("");
+    setVerifyError("");
+    setResendLoading(true);
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: regEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVerifyError(data.error || "Couldn't resend the code.");
+      } else {
+        setResendNotice("New code sent — check your inbox.");
+        setDigits(Array(CODE_LENGTH).fill(""));
+        inputsRef.current[0]?.focus();
+      }
+    } catch {
+      setVerifyError("Something went wrong. Please try again.");
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
+  const backToAuth = () => {
+    setStep("auth");
+    setVerifyError("");
+    setResendNotice("");
+    setDigits(Array(CODE_LENGTH).fill(""));
+  };
+
+  const GoogleSvg = () => (
+    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden>
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+  );
+
+  // ── Verify code step ────────────────────────────────────────────────────────
+  if (step === "verify") {
+    return (
+      <>
+        <div className="relative mb-5">
+          <button
+            onClick={onClose}
+            className="absolute top-0 right-0 p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+              <Mail className="w-5 h-5 text-white" strokeWidth={2} />
+            </div>
+            <div className="pt-0.5 pr-8">
+              <h2 className="text-lg font-bold text-stone-900 tracking-tight">
+                Verify your email
+              </h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Enter the 6-digit code we sent to{" "}
+                <span className="font-semibold text-stone-700">{regEmail}</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {resendNotice && !verifyError && (
+          <div className="mb-4 flex gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm animate-in fade-in slide-in-from-top-1 duration-200">
+            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600" />
+            <span className="text-emerald-700 leading-relaxed">{resendNotice}</span>
+          </div>
+        )}
+
+        {verifyError && (
+          <div className="mb-4 flex gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm animate-in fade-in slide-in-from-top-1 duration-200">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-600" />
+            <span className="text-red-700 leading-relaxed">{verifyError}</span>
+          </div>
+        )}
+
+        <div onPaste={handleCodePaste} className="flex justify-between gap-2 mb-5">
+          {digits.map((d, i) => (
+            <input
+              key={i}
+              ref={(el) => (inputsRef.current[i] = el)}
+              type="text"
+              inputMode="numeric"
+              pattern="\d*"
+              maxLength={CODE_LENGTH}
+              value={d}
+              onChange={(e) => handleDigitChange(i, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(i, e)}
+              onFocus={(e) => e.target.select()}
+              disabled={verifyLoading}
+              className="h-14 w-12 rounded-xl border border-stone-200 bg-white text-center text-2xl font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow disabled:opacity-60"
+            />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => submitCode(code)}
+          disabled={verifyLoading || !codeComplete}
+          className="group w-full flex items-center justify-center gap-2 bg-gradient-to-br from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white py-3 rounded-xl font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:scale-[0.99] disabled:opacity-60 disabled:pointer-events-none transition-all"
+        >
+          {verifyLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Rocket className="h-4 w-4" />
+          )}
+          Verify &amp; Publish
+        </button>
+
+        <div className="mt-5 flex items-center justify-between text-xs text-stone-500">
+          <button
+            type="button"
+            onClick={handleResendCode}
+            disabled={resendLoading}
+            className="flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700 hover:underline disabled:opacity-60"
+          >
+            {resendLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+            Resend code
+          </button>
+          <button
+            type="button"
+            onClick={backToAuth}
+            className="font-medium text-stone-500 hover:text-stone-700"
+          >
+            ← Use a different email
+          </button>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-stone-400 text-center mt-6">
+          The code expires in 15 minutes.
+        </p>
+      </>
+    );
+  }
+
+  // ── Auth (sign-in / register) step ──────────────────────────────────────────
+  return (
+    <>
+      {/* Header */}
+      <div className="relative mb-5">
+        <button
+          onClick={onClose}
+          className="absolute top-0 right-0 p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+            <Rocket className="w-5 h-5 text-white" strokeWidth={2} />
+          </div>
+          <div className="pt-0.5 pr-8">
+            <h2 className="text-lg font-bold text-stone-900 tracking-tight">
+              {tab === "signin" ? "Sign in to publish" : "Create your account"}
+            </h2>
+            <p className="text-xs text-stone-500 mt-0.5">
+              {tab === "signin" ? "Welcome back — let's get your portfolio live." : "Save your work and claim your subdomain."}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* URL preview */}
+      <div className="mb-5">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-2 px-1">
+          Publishing to
+        </p>
+        <div className="flex items-stretch border border-stone-200 rounded-xl overflow-hidden bg-white">
+          <div className="flex items-center px-3 bg-stone-50 border-r border-stone-200 text-xs font-mono text-stone-400">
+            https://
+          </div>
+          <div className="flex-1 flex items-center px-3 py-2.5 min-w-0">
+            <span className="font-mono text-sm font-semibold truncate text-indigo-600">
+              {subdomain}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1 mb-5">
+        {["signin", "register"].map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => switchTab(t)}
+            className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-all ${
+              tab === t
+                ? "bg-white text-stone-900 shadow-sm ring-1 ring-stone-200/60"
+                : "text-stone-500 hover:text-stone-700"
+            }`}
+          >
+            {t === "signin" ? "Sign In" : "Register"}
+          </button>
+        ))}
+      </div>
+
+      {/* Error */}
+      {authError && (
+        <div className="mb-4 flex gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm animate-in fade-in slide-in-from-top-1 duration-200">
+          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-600" />
+          <span className="text-red-700 leading-relaxed">{authError}</span>
+        </div>
+      )}
+
+      {/* Sign-in form */}
+      {tab === "signin" && (
+        <form onSubmit={handleSignIn} className="space-y-3" noValidate>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5 px-1">Email</label>
+            <input
+              type="email"
+              placeholder="you@example.com"
+              value={siEmail}
+              onChange={(e) => setSiEmail(e.target.value)}
+              required
+              className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5 px-1">Password</label>
+            <div className="relative">
+              <input
+                type={showPw ? "text" : "password"}
+                placeholder="••••••••"
+                value={siPw}
+                onChange={(e) => setSiPw(e.target.value)}
+                required
+                className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 pr-10 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowPw((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 transition-colors"
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={authLoading}
+            className="group w-full flex items-center justify-center gap-2 bg-gradient-to-br from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white py-3 rounded-xl font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:scale-[0.99] disabled:opacity-60 disabled:pointer-events-none transition-all !mt-4"
+          >
+            {authLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Rocket className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            )}
+            Sign In &amp; Publish
+          </button>
+        </form>
+      )}
+
+      {/* Register form */}
+      {tab === "register" && (
+        <form onSubmit={handleRegister} className="space-y-3" noValidate>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5 px-1">Full name</label>
+            <input
+              type="text"
+              placeholder="Jane Doe"
+              value={regName}
+              onChange={(e) => setRegName(e.target.value)}
+              required
+              className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5 px-1">Email</label>
+            <input
+              type="email"
+              placeholder="you@example.com"
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+              required
+              className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5 px-1">Password</label>
+            <div className="relative">
+              <input
+                type={showPw ? "text" : "password"}
+                placeholder="At least 8 characters"
+                value={regPw}
+                onChange={(e) => setRegPw(e.target.value)}
+                required
+                className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 pr-10 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowPw((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 transition-colors"
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={authLoading}
+            className="group w-full flex items-center justify-center gap-2 bg-gradient-to-br from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white py-3 rounded-xl font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:scale-[0.99] disabled:opacity-60 disabled:pointer-events-none transition-all !mt-4"
+          >
+            {authLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            Send verification code
+          </button>
+        </form>
+      )}
+
+      {/* Divider */}
+      <div className="relative my-5">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-stone-200" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-stone-400">or continue with</span>
+        </div>
+      </div>
+
+      {/* Google */}
+      <button
+        type="button"
+        disabled={authLoading}
+        onClick={() => onSaveAndSignIn("google")}
+        className="w-full flex items-center justify-center gap-3 px-6 py-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-stone-700 text-sm font-semibold shadow-sm disabled:opacity-60 active:scale-[0.99]"
+      >
+        <GoogleSvg />
+        Google
+      </button>
+
+      <p className="text-[11px] leading-relaxed text-stone-400 text-center mt-5">
+        By continuing, you agree to our{" "}
+        <a href="#" className="text-stone-600 hover:text-stone-900 underline-offset-2 hover:underline">Terms</a>{" "}
+        and{" "}
+        <a href="#" className="text-stone-600 hover:text-stone-900 underline-offset-2 hover:underline">Privacy Policy</a>.
+      </p>
+    </>
+  );
+}
+
 export default function BuilderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,11 +577,34 @@ export default function BuilderPage() {
   const [device, setDevice] = useState("desktop");
   const [previewVisible, setPreviewVisible] = useState(true);
 
+  const containerRef = useRef(null);
+  const [scale, setScale] = useState(() => {
+    if (typeof window === "undefined") return 0.5;
+    const w = Math.max(window.innerWidth - 256 - 48, 100);
+    const h = Math.max(window.innerHeight - 64 - 96, 100);
+    return Math.min(w / 1280, h / 800, 1);
+  });
+
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setPreviewVisible(false);
     }
   }, []);
+
+  const updateScale = useCallback(() => {
+    if (!containerRef.current) return;
+    const { width, height } = containerRef.current.getBoundingClientRect();
+    if (!width || !height) return;
+    const [tw, th] = device === "mobile" ? [450, 950] : device === "tablet" ? [880, 1250] : [1280, 800];
+    setScale(Math.min((width - 64) / tw, (height - 64) / th, 1));
+  }, [device]);
+
+  useEffect(() => {
+    updateScale();
+    const obs = new ResizeObserver(updateScale);
+    if (containerRef.current) obs.observe(containerRef.current);
+    return () => obs.disconnect();
+  }, [updateScale]);
 
   const [templates, setTemplates] = useState([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("elegance");
@@ -96,6 +635,17 @@ export default function BuilderPage() {
   const [publishError, setPublishError] = useState("");
   const [publishedPortfolio, setPublishedPortfolio] = useState(null);
 
+  const selectTemplate = (template) => {
+    const machine = normalizeMachineName(template?.machineName) || "elegance";
+    const templateId = template?._id?.toString?.() || machine;
+    setSelectedTemplateId(templateId);
+    setSelectedMachineName(machine);
+    setCustomization((prev) => ({
+      ...prev,
+      ...(template?.defaultCustomization || {}),
+    }));
+  };
+
   const addItem = (setter, template) => {
     setter((prev) => [...prev, { ...template, id: String(Date.now()) }]);
   };
@@ -114,6 +664,24 @@ export default function BuilderPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!templates.length) return;
+
+    const byId = templates.find(
+      (t) => t?._id?.toString?.() === selectedTemplateId
+    );
+    const fallbackMachine =
+      selectedTemplateId && selectedTemplateId.length !== 24
+        ? normalizeMachineName(selectedTemplateId)
+        : "";
+    const resolved =
+      normalizeMachineName(byId?.machineName) || fallbackMachine || "elegance";
+
+    if (resolved !== selectedMachineName) {
+      setSelectedMachineName(resolved);
+    }
+  }, [templates, selectedTemplateId, selectedMachineName]);
 
   // Hydrate from landing flow. Defer sessionStorage.removeItem so React Strict Mode's
   // mount → effect → unmount → remount does not wipe the payload before the real mount runs.
@@ -215,7 +783,33 @@ export default function BuilderPage() {
     [profile, about, skills, experience, education]
   );
 
-  const TemplatePreview = getTemplateComponent(selectedMachineName || "elegance") || getTemplateComponent("elegance");
+  // iframe-based live preview
+  const previewIframeRef = useRef(null);
+  const previewDataRef = useRef(null);
+  previewDataRef.current = { portfolio: previewPortfolio, customization, machineName: selectedMachineName };
+
+  // When the preview iframe's useEffect runs it sends PREVIEW_READY.
+  // We respond via e.source so there's no timing race with onLoad.
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type !== "PREVIEW_READY") return;
+      e.source?.postMessage(
+        { type: "PREVIEW_UPDATE", ...previewDataRef.current },
+        window.location.origin
+      );
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
+  // Push state changes to an already-loaded preview iframe
+  useEffect(() => {
+    previewIframeRef.current?.contentWindow?.postMessage(
+      { type: "PREVIEW_UPDATE", portfolio: previewPortfolio, customization, machineName: selectedMachineName },
+      window.location.origin
+    );
+  }, [previewPortfolio, customization, selectedMachineName]);
 
   const handleProfileChange = (e) => {
     const { name, value } = e.target;
@@ -251,19 +845,24 @@ export default function BuilderPage() {
         profileImageUrl: profile.profileImageUrl,
       },
       about: { bio: about.bio, summary: about.summary },
-      skills: skills.map((s) => ({ name: s.name, level: s.level })),
-      experience: experience.map((exp) => ({
-        title: exp.title,
-        company: exp.company,
-        period: exp.period,
-        description: exp.description,
-      })),
-      education: education.map((ed) => ({
-        school: ed.school,
-        degree: ed.degree,
-        period: ed.period,
-        details: ed.details,
-      })),
+      skills: skills
+        .filter((s) => s.name?.trim())
+        .map((s) => ({ name: s.name.trim(), level: s.level || undefined })),
+      experience: experience
+        .filter((exp) => exp.title?.trim() && exp.company?.trim())
+        .map((exp) => ({
+          role: exp.title.trim(),
+          company: exp.company.trim(),
+          description: [exp.period, exp.description].filter((v) => v?.trim()).join(" — "),
+        })),
+      education: education
+        .filter((ed) => ed.school?.trim())
+        .map((ed) => ({
+          institution: ed.school.trim(),
+          school: ed.school.trim(),
+          degree: ed.degree?.trim() || undefined,
+          description: [ed.period, ed.details].filter((v) => v?.trim()).join(" — "),
+        })),
     };
   };
 
@@ -295,16 +894,12 @@ export default function BuilderPage() {
   // ── Publish button handler ────────────────────────────────────────────────
 
   const handlePublishClick = () => {
+    setShowPublishModal(true);
+    setPublishError("");
     if (session) {
-      // Already signed in — show modal and publish immediately
-      setShowPublishModal(true);
-      setPublishError("");
-      return;
+      setPublishLoading(true);
+      saveAndPublish(buildPortfolioPayload());
     }
-    // Not signed in — save payload, redirect to Google OAuth, come back with ?pending=1
-    const payload = buildPortfolioPayload();
-    localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
-    signIn("google", { callbackUrl: "/builder?pending=1" });
   };
 
   // ── Auto-publish on return from Google OAuth ──────────────────────────────
@@ -409,13 +1004,11 @@ export default function BuilderPage() {
                 key={t.machineName}
                 type="button"
                 onClick={() => {
-                  setSelectedTemplateId(t._id ?? t.machineName);
-                    setSelectedMachineName((t.machineName || "elegance").toString().trim().toLowerCase());
-                  setCustomization((prev) => ({ ...(t.defaultCustomization || {}), ...prev }));
+                  selectTemplate(t);
                   setShowTemplateChooser(false);
                 }}
                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
-                  selectedMachineName === (t.machineName || "elegance")
+                  selectedMachineName === (normalizeMachineName(t.machineName) || "elegance")
                     ? "bg-indigo-500 text-white shadow-sm scale-105"
                     : "bg-stone-800/80 text-stone-300 hover:bg-stone-700 border border-stone-600 hover:text-white"
                 }`}
@@ -595,11 +1188,11 @@ export default function BuilderPage() {
                       className="flex-1 px-4 py-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 outline-none text-stone-900 dark:text-stone-50 transition-all font-mono text-sm"
                       placeholder="e.g. jane-doe"
                     />
-                    <span className="text-stone-400 dark:text-stone-500 shrink-0">.foliocraft.com</span>
+                    <span className="text-stone-400 dark:text-stone-500 shrink-0">.{APP_CONFIG.brandDomain}</span>
                   </div>
                   {subdomain && (
                     <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 transition-colors">
-                      Preview: <span className="font-mono text-stone-700 dark:text-stone-300">{getSubdomainSlug()}.foliocraft.com</span>
+                      Preview: <span className="font-mono text-stone-700 dark:text-stone-300">{getSubdomainSlug()}.{APP_CONFIG.brandDomain}</span>
                     </p>
                   )}
                 </div>
@@ -638,12 +1231,10 @@ export default function BuilderPage() {
                       key={t.machineName}
                       type="button"
                       onClick={() => {
-                        setSelectedTemplateId(t._id ?? t.machineName);
-                    setSelectedMachineName((t.machineName || "elegance").toString().trim().toLowerCase());
-                        setCustomization((prev) => ({ ...(t.defaultCustomization || {}), ...prev }));
+                        selectTemplate(t);
                       }}
                       className={`group relative rounded-[2rem] p-2 overflow-hidden text-left transition-all duration-300 ${
-                        selectedMachineName === (t.machineName || "elegance")
+                        selectedMachineName === (normalizeMachineName(t.machineName) || "elegance")
                           ? "bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-500 shadow-xl shadow-indigo-200/30"
                           : "bg-white dark:bg-stone-900 border-2 border-stone-200 dark:border-stone-800 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-stone-50 dark:hover:bg-stone-800"
                       }`}
@@ -655,7 +1246,7 @@ export default function BuilderPage() {
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                           referrerPolicy="no-referrer"
                         />
-                        {selectedMachineName === (t.machineName || "elegance") && (
+                        {selectedMachineName === (normalizeMachineName(t.machineName) || "elegance") && (
                           <div className="absolute top-4 right-4 bg-indigo-600 text-white p-1.5 rounded-full shadow-lg">
                             <Rocket className="w-4 h-4" />
                           </div>
@@ -795,105 +1386,88 @@ export default function BuilderPage() {
           </div>
         </main>
 
-        {/* Right - Live Preview (desktop browser / tablet / phone mockups) */}
+        {/* Right - Live Preview (device mockups matching edit page style) */}
         {previewVisible && (
-          <aside className="flex-1 lg:min-w-[480px] flex flex-col overflow-hidden relative bg-stone-200/50 dark:bg-stone-900/50 lg:border-l border-stone-200 dark:border-stone-800">
-            <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-overlay pointer-events-none" />
-            <div className="flex-1 flex flex-col min-h-0 p-4 relative z-10 items-center justify-center">
-              {/* Desktop: browser-style frame */}
-              {device === "desktop" && (
-                <div className="w-full max-w-4xl flex flex-col rounded-xl overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 shadow-xl flex-1 min-h-0">
-                  <div className="flex items-center gap-3 px-4 py-2.5 border-b border-stone-200 dark:border-stone-700 bg-stone-50/90 dark:bg-stone-900/90 shrink-0">
-                    <div className="flex gap-1.5">
-                      <span className="w-3 h-3 rounded-full bg-red-400" />
-                      <span className="w-3 h-3 rounded-full bg-amber-400" />
-                      <span className="w-3 h-3 rounded-full bg-emerald-400" />
+          <aside className="flex-1 flex flex-col overflow-hidden lg:border-l border-stone-200 dark:border-stone-800">
+            {/* Scaled preview canvas */}
+            <div
+              ref={containerRef}
+              className="flex-1 min-w-0 min-h-0 bg-[#dcdce4] dark:bg-[#0a0a14] overflow-hidden flex items-center justify-center"
+            >
+              <div
+                style={{
+                  transform: `scale(${scale})`,
+                  transformOrigin: "center center",
+                  transition: "transform 0.2s ease-out",
+                }}
+                className="flex items-center justify-center"
+              >
+                {device === "desktop" && (
+                  <div className="w-[1280px] h-[800px] flex flex-col rounded-xl overflow-hidden border border-slate-300/80 dark:border-slate-700 bg-white shadow-2xl shadow-black/20">
+                    <div className="flex items-center gap-3 px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 shrink-0">
+                      <div className="flex gap-1.5">
+                        <span className="w-3 h-3 rounded-full bg-red-400/90" />
+                        <span className="w-3 h-3 rounded-full bg-amber-400/90" />
+                        <span className="w-3 h-3 rounded-full bg-emerald-400/90" />
+                      </div>
+                      <div className="flex-1 flex items-center justify-center px-4 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-400 dark:text-slate-500 font-mono truncate max-w-sm mx-auto">
+                        https://{getSubdomainSlug()}.{APP_CONFIG.brandDomain}
+                      </div>
                     </div>
-                    <div className="flex-1 flex items-center justify-center min-w-0 px-4 py-2 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-xs text-stone-500 dark:text-stone-400 font-mono truncate max-w-md mx-auto">
-                      https://{getSubdomainSlug()}.foliocraft.com
-                    </div>
+                    <iframe
+                      ref={previewIframeRef}
+                      src="/preview"
+                      className="flex-1 w-full border-0 bg-white"
+                      title="portfolio-preview"
+                    />
                   </div>
-                  <div className="bg-stone-100 dark:bg-stone-900 flex-1 overflow-y-auto min-h-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <div className="w-full min-h-full">
-                      {TemplatePreview ? (
-                        <TemplatePreview portfolio={previewPortfolio} customization={customization} />
-                      ) : (
-                        <div className="p-12 text-stone-500 dark:text-stone-400 text-center text-sm">Select a template to preview.</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* Tablet: iPad-style mockup with notch overlay */}
-              {device === "tablet" && (
-                <div className="flex flex-col items-center flex-1 min-h-0 justify-center py-4">
-                  <div className="rounded-[2rem] p-3 bg-[#1c1c1e] border-[8px] border-[#2c2c2e] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)] flex-1 min-h-0 flex flex-col max-h-[calc(100vh-8rem)]">
-                    <div className="rounded-[1.5rem] overflow-hidden bg-black relative flex-1 min-h-0" style={{ width: 768 }}>
-                      <div className="absolute inset-0 bg-stone-100 dark:bg-stone-900 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ width: 768 }}>
-                        <div style={{ width: 768, minHeight: "100%" }} className="min-w-0">
-                          {TemplatePreview ? (
-                            <TemplatePreview portfolio={previewPortfolio} customization={customization} />
-                          ) : (
-                            <div className="p-8 text-stone-500 dark:text-stone-400 text-center text-sm min-h-full flex items-center justify-center">Select a template to preview.</div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="absolute left-1/2 top-0 z-[100] -translate-x-1/2 w-[140px] h-[28px] rounded-b-[14px] bg-black flex items-center justify-center pointer-events-none">
-                        <div className="w-3 h-3 rounded-full bg-stone-700 border border-stone-600" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+                {device === "tablet" && (
+                  <IPadMockup screenWidth={820} screenType="modern" frameColor="#1c1c1e">
+                    <iframe
+                      ref={previewIframeRef}
+                      src="/preview"
+                      className="w-full h-full border-0"
+                      title="portfolio-preview"
+                    />
+                  </IPadMockup>
+                )}
 
-              {/* Mobile: iPhone-style mockup – full-height content, notch + home bar on top */}
-              {device === "mobile" && (
-                <div className="flex flex-col items-center flex-1 min-h-0 justify-center py-4">
-                  <div className="relative rounded-[3.5rem] p-1 pb-1.5 bg-[#2c2c2e] border-[6px] border-[#1f1f21] shadow-[0_40px_80px_-25px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)]">
-                    <div className="rounded-[3rem] overflow-hidden bg-black relative" style={{ width: 390, height: "calc(100vh - 11rem)", minHeight: 560 }}>
-                      <div className="absolute inset-0 bg-stone-100 dark:bg-stone-900 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ width: 390 }}>
-                        <div style={{ width: 390, minHeight: "100%" }} className="min-w-0">
-                          {TemplatePreview ? (
-                            <TemplatePreview portfolio={previewPortfolio} customization={customization} />
-                          ) : (
-                            <div className="p-8 text-stone-500 dark:text-stone-400 text-center text-sm min-h-full flex items-center justify-center">Select a template to preview.</div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="absolute left-1/2 top-4 z-[100] -translate-x-1/2 w-[125px] h-[34px] rounded-[17px] bg-black shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_2px_4px_rgba(0,0,0,0.3)] pointer-events-none" />
-                      <div className="absolute left-0 right-0 bottom-3 z-[100] pointer-events-none flex justify-center">
-                        <div className="w-36 h-1 rounded-full bg-white/90" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+                {device === "mobile" && (
+                  <IPhoneMockup screenWidth={390}>
+                    <iframe
+                      ref={previewIframeRef}
+                      src="/preview"
+                      className="w-full h-full border-0"
+                      title="portfolio-preview"
+                    />
+                  </IPhoneMockup>
+                )}
+              </div>
+            </div>
 
-              {/* Other template options - strip at bottom (full width of panel) */}
-              <div className="mt-4 shrink-0 w-full max-w-4xl">
-                <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2 px-1">Other templates</p>
-                <div className="flex gap-2 overflow-x-auto pb-2 hide-scrollbar">
-                  {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", image: "https://picsum.photos/seed/elegance/400/300" }]).map((t) => (
-                    <button
-                      key={t.machineName}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTemplateId(t._id ?? t.machineName);
-                    setSelectedMachineName((t.machineName || "elegance").toString().trim().toLowerCase());
-                        setCustomization((prev) => ({ ...(t.defaultCustomization || {}), ...prev }));
-                      }}
-                      className={`shrink-0 w-24 rounded-xl overflow-hidden border-2 transition-all ${
-                        selectedMachineName === (t.machineName || "elegance") ? "border-indigo-500 ring-2 ring-indigo-200" : "border-stone-200 hover:border-stone-300"
-                      }`}
-                    >
-                      <div className="aspect-[4/3] bg-stone-100">
-                        <img src={t.image || "https://picsum.photos/seed/folio/400/300"} alt={t.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                      </div>
-                      <p className="text-[10px] font-medium text-stone-600 truncate px-1 py-0.5 bg-white">{t.name}</p>
-                    </button>
-                  ))}
-                </div>
+            {/* Template strip at bottom */}
+            <div className="shrink-0 bg-white dark:bg-stone-900 border-t border-stone-200 dark:border-stone-800 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">Templates</p>
+              <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
+                {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", image: "https://picsum.photos/seed/elegance/400/300" }]).map((t) => (
+                  <button
+                    key={t.machineName}
+                    type="button"
+                    onClick={() => selectTemplate(t)}
+                    className={`shrink-0 w-20 rounded-xl overflow-hidden border-2 transition-all ${
+                      selectedMachineName === (normalizeMachineName(t.machineName) || "elegance")
+                        ? "border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-900"
+                        : "border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600"
+                    }`}
+                  >
+                    <div className="aspect-[4/3] bg-stone-100 dark:bg-stone-800">
+                      <img src={t.image || "https://picsum.photos/seed/folio/400/300"} alt={t.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                    </div>
+                    <p className="text-[10px] font-medium text-stone-600 dark:text-stone-400 truncate px-1 py-0.5 bg-white dark:bg-stone-900">{t.name}</p>
+                  </button>
+                ))}
               </div>
             </div>
           </aside>
@@ -902,115 +1476,190 @@ export default function BuilderPage() {
 
       {/* Publish Modal */}
       {showPublishModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 animate-in fade-in zoom-in duration-200">
-
-            {/* Success state */}
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/70 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => !publishLoading && !publishedPortfolio && setShowPublishModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-stone-950 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] ring-1 ring-stone-900/5 dark:ring-white/5 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-300 max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* ── Success state ── */}
             {publishedPortfolio ? (
-              <div className="text-center">
-                <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mx-auto mb-4 transition-colors">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
+              <div className="px-8 pt-10 pb-9 text-center relative overflow-hidden">
+                {/* decorative gradient blob */}
+                <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-100/60 dark:from-emerald-500/10 to-transparent pointer-events-none" />
+                <div className="relative">
+                  <div className="relative inline-flex items-center justify-center mb-5">
+                    <div className="absolute inset-0 bg-emerald-500/20 rounded-full blur-2xl scale-150 animate-pulse" />
+                    <div className="relative w-20 h-20 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/30 rotate-3">
+                      <CheckCircle2 className="w-10 h-10 text-white" strokeWidth={2.5} />
+                    </div>
+                  </div>
+                  <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-50 mb-1.5 tracking-tight">
+                    You&apos;re live!
+                  </h2>
+                  <p className="text-stone-500 dark:text-stone-400 mb-6 text-sm">
+                    Your portfolio is now published and shareable.
+                  </p>
+                  <div className="flex items-center gap-2.5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl px-4 py-3 mb-6">
+                    <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-white dark:bg-stone-800 shadow-sm">
+                      <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <span className="flex-1 font-mono text-sm text-stone-700 dark:text-stone-300 truncate text-left">{publishedPortfolio.url}</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 text-xs font-medium text-stone-400 dark:text-stone-500">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Redirecting to dashboard…
+                  </div>
                 </div>
-                <h2 className="text-2xl font-semibold text-stone-900 dark:text-stone-50 mb-2 transition-colors">Portfolio Published!</h2>
-                <p className="text-stone-500 dark:text-stone-400 mb-5 text-sm transition-colors">Your portfolio is live at</p>
-                <div className="flex items-center justify-center gap-2 bg-stone-100 dark:bg-stone-800 rounded-xl px-4 py-3 mb-6 transition-colors">
-                  <Globe className="w-4 h-4 text-stone-400 dark:text-stone-600 shrink-0" />
-                  <span className="font-mono text-stone-700 dark:text-stone-300 text-sm">{publishedPortfolio.url}</span>
-                </div>
-                <p className="text-sm font-medium text-muted animate-pulse transition-colors">Redirecting to dashboard…</p>
               </div>
 
-            /* Loading / publishing state */
+            /* ── Publishing state ── */
             ) : publishLoading ? (
-              <div className="text-center py-4">
-                <LoadingSpinner size="lg" className="mb-4" />
-                <p className="text-sm font-medium text-ink transition-colors">Publishing your portfolio…</p>
-                <p className="text-muted text-sm mt-1 transition-colors">This only takes a second.</p>
+              <div className="px-8 py-12 text-center">
+                <div className="relative inline-flex items-center justify-center mb-6">
+                  <div className="absolute inset-0 bg-indigo-500/20 rounded-full blur-2xl scale-150 animate-pulse" />
+                  <div className="relative w-20 h-20 bg-gradient-to-br from-indigo-400 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <Rocket className="w-10 h-10 text-white animate-bounce" strokeWidth={2} />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-stone-900 dark:text-stone-50 mb-2 tracking-tight">
+                  Publishing your portfolio
+                </h2>
+                <p className="text-sm text-stone-500 dark:text-stone-400 mb-6">
+                  Setting up your subdomain and going live…
+                </p>
+                <div className="flex justify-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" style={{ animationDelay: "300ms" }} />
+                </div>
               </div>
 
-            /* Confirm publish (already signed in) */
+            /* ── Confirm publish (already signed in) ── */
             ) : session ? (
-              <>
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-xl font-semibold text-stone-900 dark:text-stone-50">Publish portfolio</h2>
-                  <button onClick={() => setShowPublishModal(false)} className="p-2 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-full transition-colors">
-                    <X className="w-5 h-5 text-stone-400 dark:text-stone-500" />
+              <div className="relative">
+                {/* Header with gradient */}
+                <div className="relative px-7 pt-7 pb-5 border-b border-stone-100 dark:border-stone-800/60">
+                  <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/80 via-transparent to-violet-50/40 dark:from-indigo-500/[0.06] dark:via-transparent dark:to-violet-500/[0.04] rounded-t-3xl pointer-events-none" />
+                  <button
+                    onClick={() => setShowPublishModal(false)}
+                    className="absolute top-5 right-5 p-1.5 rounded-lg text-stone-400 dark:text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-700 dark:hover:text-stone-300 transition-colors z-10"
+                    aria-label="Close"
+                  >
+                    <X className="w-4 h-4" />
                   </button>
+                  <div className="relative flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+                      <Rocket className="w-5 h-5 text-white" strokeWidth={2} />
+                    </div>
+                    <div className="pt-0.5">
+                      <h2 className="text-lg font-bold text-stone-900 dark:text-stone-50 tracking-tight">
+                        Ready to publish
+                      </h2>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                        Your portfolio will be live in seconds.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                {/* User info pill */}
-                <div className="flex items-center gap-3 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl px-4 py-3 mb-5 transition-colors">
-                  {session.user.image ? (
-                    <img src={session.user.image} alt="" className="w-9 h-9 rounded-full shadow-sm" referrerPolicy="no-referrer" />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-700 dark:text-indigo-400 text-sm font-semibold transition-colors">
-                      {session.user.name?.[0]?.toUpperCase() ?? "U"}
+                {/* Body */}
+                <div className="px-7 py-5 space-y-4">
+                  {/* User card */}
+                  <div className="flex items-center gap-3 bg-stone-50/70 dark:bg-stone-900/60 border border-stone-200/70 dark:border-stone-800/60 rounded-2xl px-4 py-3">
+                    {session.user.image ? (
+                      <img
+                        src={session.user.image}
+                        alt=""
+                        className="w-10 h-10 rounded-full ring-2 ring-white dark:ring-stone-950 shadow-sm shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white text-sm font-bold ring-2 ring-white dark:ring-stone-950 shadow-sm shrink-0">
+                        {session.user.name?.[0]?.toUpperCase() ?? "U"}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-stone-900 dark:text-stone-50 truncate">{session.user.name}</p>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 truncate">{session.user.email}</p>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded-full text-[10px] font-semibold uppercase tracking-wide">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Signed in
+                    </div>
+                  </div>
+
+                  {/* URL preview */}
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2 px-1">
+                      Your portfolio URL
+                    </p>
+                    <div className="flex items-stretch border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden bg-white dark:bg-stone-900">
+                      <div className="flex items-center px-3 bg-stone-50 dark:bg-stone-900/80 border-r border-stone-200 dark:border-stone-800 text-xs font-mono text-stone-400 dark:text-stone-500">
+                        https://
+                      </div>
+                      <div className="flex-1 flex items-center px-3 py-3 min-w-0">
+                        <span className="font-mono text-sm font-semibold text-stone-900 dark:text-stone-50 truncate">
+                          <span className="text-indigo-600 dark:text-indigo-400">{getSubdomainSlug()}</span>
+                          <span className="text-stone-400 dark:text-stone-500">.{APP_CONFIG.brandDomain}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Error */}
+                  {publishError && (
+                    <div className="flex gap-2.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl px-3.5 py-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-red-900 dark:text-red-300 mb-0.5">Couldn&apos;t publish</p>
+                        <p className="text-xs text-red-700 dark:text-red-400 leading-relaxed break-words">{publishError}</p>
+                      </div>
                     </div>
                   )}
-                  <div>
-                    <p className="text-sm font-medium text-stone-900 dark:text-stone-50 transition-colors">{session.user.name}</p>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 transition-colors">{session.user.email}</p>
-                  </div>
                 </div>
 
-                <div className="bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-xl px-4 py-3 mb-5 transition-colors">
-                  <p className="text-sm text-indigo-900 dark:text-indigo-400">
-                    Will publish at <span className="font-mono font-semibold">{getSubdomainSlug()}.foliocraft.com</span>
-                  </p>
-                </div>
-
-                {publishError && (
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4">
-                    <p className="text-sm text-red-700">{publishError}</p>
-                  </div>
-                )}
-
-                <Button
-                  onClick={handleConfirmPublish}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3 rounded-xl font-medium border-0"
-                >
-                  <Rocket className="w-4 h-4 mr-2" /> Publish now
-                </Button>
-              </>
-
-            /* Sign-in prompt (not yet authenticated) */
-            ) : (
-              <>
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-xl font-semibold text-stone-900">Sign in to publish</h2>
-                  <button onClick={() => setShowPublishModal(false)} className="p-2 hover:bg-stone-100 rounded-full">
-                    <X className="w-5 h-5 text-stone-400" />
+                {/* Footer */}
+                <div className="px-7 pb-7 pt-1 space-y-2.5">
+                  <button
+                    onClick={handleConfirmPublish}
+                    className="group w-full flex items-center justify-center gap-2 bg-gradient-to-br from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white py-3.5 rounded-xl font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:scale-[0.99] transition-all"
+                  >
+                    <Rocket className="w-4 h-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    Publish now
                   </button>
-                </div>
-                <p className="text-stone-500 text-sm mb-6">
-                  Sign in with Google to save your portfolio and get a free subdomain. Your work is saved — you won&apos;t lose it.
-                </p>
-                <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 mb-6">
-                  <p className="text-sm text-indigo-900">
-                    Will publish at <span className="font-mono font-semibold">{getSubdomainSlug()}.foliocraft.com</span>
+                  <p className="text-[11px] text-center text-stone-400 dark:text-stone-500">
+                    You can update your portfolio anytime from the dashboard.
                   </p>
                 </div>
-                <button
-                  onClick={() => {
+              </div>
+
+            /* ── Sign-in / register prompt (not yet authenticated) ── */
+            ) : (
+              <div className="p-7">
+                <BuilderAuthPanel
+                  onClose={() => setShowPublishModal(false)}
+                  subdomain={`${getSubdomainSlug()}.${APP_CONFIG.brandDomain}`}
+                  onSaveAndSignIn={(provider) => {
                     const payload = buildPortfolioPayload();
                     localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
-                    signIn("google", { callbackUrl: "/builder?pending=1" });
+                    if (provider === "google") {
+                      signIn("google", { callbackUrl: "/builder?pending=1" });
+                    }
                   }}
-                  className="w-full flex items-center justify-center gap-3 px-6 py-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 transition text-stone-700 font-medium shadow-sm"
-                >
-                  {/* Google logo */}
-                  <svg className="w-5 h-5" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Continue with Google
-                </button>
-                <p className="text-xs text-stone-400 text-center mt-4">
-                  By continuing, you agree to our Terms and Privacy Policy.
-                </p>
-              </>
+                  onCredentialsSignIn={async (email, password) => {
+                    const payload = buildPortfolioPayload();
+                    localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
+                    return signIn("credentials", {
+                      redirect: true,
+                      email,
+                      password,
+                      callbackUrl: "/builder?pending=1",
+                    });
+                  }}
+                />
+              </div>
             )}
           </div>
         </div>

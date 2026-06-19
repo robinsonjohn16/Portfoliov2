@@ -2,151 +2,253 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Trash2, Briefcase, ChevronDown, ChevronUp } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Plus, Trash2, Briefcase, MapPin, X } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
 import { useDashboard } from "../../DashboardContext";
 import Link from "next/link";
-import { SectionPageLayout, SectionCard, MessageBanner, SaveBar, inputClass, labelClass } from "../SectionPageLayout";
+import {
+  SectionPageLayout,
+  StepSection,
+  EntryCard,
+  MessageBanner,
+  inputClass,
+  labelClass,
+} from "../SectionPageLayout";
+import { MonthPicker } from "@/components/ui/MonthPicker";
+import { ImageUpload } from "@/components/ui/ImageUpload";
 import { validateExperience, hasErrors } from "@/lib/validations/frontend";
 
 const JOB_TYPES = ["Full-time", "Part-time", "Contract", "Freelance", "Internship", "Volunteer"];
+const TIPS = [
+  "Use action verbs: Led, Built, Improved, Delivered.",
+  "Quantify achievements: 'Increased performance by 40%'.",
+  "List your most recent position first.",
+  "Focus on impact, not just responsibilities.",
+];
 
 const newEntry = () => ({
   id: Date.now() + Math.random(),
-  company: "", role: "", location: "", type: "Full-time",
+  company: "", role: "", logo: "", location: "", type: "Full-time",
   description: "", achievements: [], startDate: "", endDate: "", currentlyWorking: false,
 });
 
 function FieldError({ msg }) {
   if (!msg) return null;
-  return <p className="mt-1 text-xs text-red-500 dark:text-red-400">{msg}</p>;
+  return <p className="mt-1 text-[11px] font-medium text-red-500 dark:text-red-400">{msg}</p>;
 }
 
-function NoPortfolioPrompt() {
+function ExperiencePreview({ entry }) {
+  const empty = !entry?.company && !entry?.role;
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
-      <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-accent/20 to-accent/5 flex items-center justify-center mb-6 border border-accent/10 shadow-inner">
-        <Briefcase className="w-12 h-12 text-accent" />
-      </div>
-      <h2 className="text-2xl font-bold text-ink mb-2">No portfolio yet</h2>
-      <p className="text-muted mb-8 max-w-sm text-base">Create your first portfolio to start editing your Experience.</p>
-      <Link href="/"><Button className="h-12 px-8 rounded-xl font-semibold shadow-md">Create Portfolio</Button></Link>
-    </motion.div>
+    <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0f0f28] p-5">
+      <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white mb-4">Your Experience Preview</h3>
+      {empty ? (
+        <div className="flex flex-col items-center py-6 text-center">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-400 mb-3">
+            <Briefcase className="w-5 h-5" />
+          </div>
+          <p className="text-[12px] text-slate-400 dark:text-slate-500">Fill in the form to see a preview</p>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/15 dark:bg-violet-500/10 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0 overflow-hidden">
+            {entry.logo ? (
+              <img src={entry.logo} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <Briefcase className="w-5 h-5" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-slate-900 dark:text-white text-sm">{entry.role || "Your Role"}</p>
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">{entry.company || "Company"}</p>
+            {entry.location && (
+              <p className="text-[12px] text-slate-400 dark:text-slate-500 flex items-center gap-1 mt-1">
+                <MapPin className="w-3 h-3" />{entry.location}
+              </p>
+            )}
+            {(entry.startDate || entry.currentlyWorking) && (
+              <p className="text-[12px] text-slate-400 dark:text-slate-500 mt-1">
+                {entry.startDate || "—"} – {entry.currentlyWorking ? "Present" : (entry.endDate || "—")}
+              </p>
+            )}
+            {entry.type && (
+              <span className="mt-2 inline-block px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400 text-[11px] font-semibold">
+                {entry.type}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
-function ExperienceCard({ entry, errors = {}, showErrors, onChange, onRemove }) {
-  const [open, setOpen] = useState(true);
+function ExperienceEntry({ entry, index, errors, showErrors, onChange, onRemove, isOnly, portfolioId, onError }) {
   const [achInput, setAchInput] = useState("");
   const set = (field, val) => onChange({ ...entry, [field]: val });
-  const cardHasError = showErrors && hasErrors(errors);
 
-  const addAchievement = () => {
+  const step1Done = !!entry.company && !!entry.role;
+  const step2Done = !!entry.startDate;
+
+  const addAch = () => {
     const v = achInput.trim();
     if (!v) return;
     set("achievements", [...(entry.achievements || []), v]);
     setAchInput("");
   };
 
-  const removeAchievement = (i) => {
-    set("achievements", (entry.achievements || []).filter((_, idx) => idx !== i));
-  };
-
   return (
-    <div className={`rounded-xl border overflow-hidden ${cardHasError ? "border-red-400 dark:border-red-500" : "border-border bg-subtle/30"}`}>
-      <div className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-subtle/60 transition" onClick={() => setOpen((v) => !v)}>
-        <div>
-          <p className={`font-medium text-sm ${cardHasError ? "text-red-600 dark:text-red-400" : "text-ink"}`}>
-            {entry.role || "New Position"} {entry.company ? `@ ${entry.company}` : ""}
-            {cardHasError && <span className="ml-2 text-xs font-normal text-red-500">· fix required fields</span>}
-          </p>
-          <p className="text-xs text-muted mt-0.5">{entry.startDate || "–"} → {entry.currentlyWorking ? "Present" : (entry.endDate || "–")}</p>
+    <EntryCard
+      label={entry.role ? `${entry.role}${entry.company ? ` @ ${entry.company}` : ""}` : (isOnly ? "Your Position" : `Position #${index + 1}`)}
+      icon={Briefcase}
+      isOnly={isOnly}
+      onRemove={onRemove}
+    >
+      {/* Step 1 — Company Details */}
+      <StepSection number={1} title="Company Details" completed={step1Done}>
+        <div className="mb-4">
+          <ImageUpload
+            portfolioId={portfolioId}
+            value={entry.logo}
+            onChange={(url) => set("logo", url)}
+            kind="experience-logo"
+            label="Company Logo"
+            hint="PNG, JPG, or SVG — up to 5MB."
+            onError={onError}
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted hover:text-red-500 transition">
-            <Trash2 className="w-4 h-4" />
-          </button>
-          {open ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
-        </div>
-      </div>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} style={{ overflow: "hidden" }}>
-            <div className="px-5 pb-5 space-y-4 border-t border-border">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                <div>
-                  <label className={labelClass}>Company <span className="text-red-500 ml-0.5">*</span></label>
-                  <input type="text" value={entry.company} onChange={(e) => set("company", e.target.value)} placeholder="e.g. Acme Inc."
-                    className={`${inputClass} ${showErrors && errors.company ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`} />
-                  {showErrors && <FieldError msg={errors.company} />}
-                </div>
-                <div>
-                  <label className={labelClass}>Role / Title <span className="text-red-500 ml-0.5">*</span></label>
-                  <input type="text" value={entry.role} onChange={(e) => set("role", e.target.value)} placeholder="e.g. Senior Engineer"
-                    className={`${inputClass} ${showErrors && errors.role ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`} />
-                  {showErrors && <FieldError msg={errors.role} />}
-                </div>
-                <div>
-                  <label className={labelClass}>Location</label>
-                  <input type="text" value={entry.location || ""} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Remote / New York" className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>Type</label>
-                  <select value={entry.type || "Full-time"} onChange={(e) => set("type", e.target.value)} className={inputClass}>
-                    {JOB_TYPES.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Start Date</label>
-                  <input type="month" value={entry.startDate || ""} onChange={(e) => set("startDate", e.target.value)} className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>End Date</label>
-                  <input type="month" disabled={entry.currentlyWorking} value={entry.endDate || ""} onChange={(e) => set("endDate", e.target.value)} className={`${inputClass} disabled:opacity-50`} />
-                  <label className="flex items-center gap-2 mt-1.5 cursor-pointer text-xs text-muted">
-                    <input type="checkbox" checked={!!entry.currentlyWorking} onChange={(e) => set("currentlyWorking", e.target.checked)} className="accent-[var(--color-accent)]" />
-                    Currently working here
-                  </label>
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Description</label>
-                <textarea rows={3} value={entry.description || ""} onChange={(e) => set("description", e.target.value)} placeholder="Role responsibilities…" className={`${inputClass} resize-none`} />
-              </div>
-              <div>
-                <label className={`${labelClass} mb-2`}>Key Achievements</label>
-                <div className="space-y-1.5 mb-2">
-                  {(entry.achievements || []).map((a, i) => (
-                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface border border-border text-sm text-ink">
-                      <span className="flex-1">{a}</span>
-                      <button type="button" onClick={() => removeAchievement(i)} className="text-muted hover:text-red-500 transition"><Trash2 className="w-3.5 h-3.5" /></button>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input type="text" value={achInput} onChange={(e) => setAchInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addAchievement(); } }} placeholder="Add an achievement…" className={`${inputClass} flex-1`} />
-                  <Button type="button" variant="outline" size="sm" onClick={addAchievement} className="rounded-xl"><Plus className="w-4 h-4" /></Button>
-                </div>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className={labelClass}>Company <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.company}
+              onChange={(e) => set("company", e.target.value)}
+              placeholder="e.g. Acme Inc."
+              className={`${inputClass} ${showErrors && errors?.company ? "border-red-400" : ""}`} />
+            {showErrors && <FieldError msg={errors?.company} />}
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Role / Title <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.role}
+              onChange={(e) => set("role", e.target.value)}
+              placeholder="e.g. Senior Engineer"
+              className={`${inputClass} ${showErrors && errors?.role ? "border-red-400" : ""}`} />
+            {showErrors && <FieldError msg={errors?.role} />}
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Location</label>
+            <div className="relative">
+              <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <input type="text" value={entry.location || ""}
+                onChange={(e) => set("location", e.target.value)}
+                placeholder="e.g. Remote / New York"
+                className={`${inputClass} pl-10`} />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Employment Type</label>
+            <select value={entry.type || "Full-time"} onChange={(e) => set("type", e.target.value)} className={inputClass}>
+              {JOB_TYPES.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+        </div>
+      </StepSection>
+
+      {/* Step 2 — Duration */}
+      <StepSection number={2} title="Duration" completed={step2Done}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className={labelClass}>Start Date</label>
+            <MonthPicker value={entry.startDate || ""} onChange={(v) => set("startDate", v)} placeholder="Select start date" />
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>End Date</label>
+            <MonthPicker value={entry.endDate || ""} onChange={(v) => set("endDate", v)} placeholder="Select end date" disabled={entry.currentlyWorking} />
+          </div>
+        </div>
+        <label className="flex items-center gap-3 mt-3 cursor-pointer group">
+          <div className="relative">
+            <input type="checkbox" checked={!!entry.currentlyWorking}
+              onChange={(e) => { set("currentlyWorking", e.target.checked); if (e.target.checked) set("endDate", ""); }}
+              className="sr-only" />
+            <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+              entry.currentlyWorking ? "bg-violet-600 border-violet-600" : "border-slate-300 dark:border-white/[0.15] bg-white dark:bg-[#111128] group-hover:border-violet-400"
+            }`}>
+              {entry.currentlyWorking && (
+                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 12 12">
+                  <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </div>
+          </div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-300 select-none">I&apos;m currently working here</span>
+        </label>
+      </StepSection>
+
+      {/* Step 3 — Role Details */}
+      <StepSection number={3} title="Role Details">
+        <div className="space-y-1.5">
+          <label className={labelClass}>Description</label>
+          <textarea rows={3} value={entry.description || ""}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="Summarize your core responsibilities and impact…"
+            className={`${inputClass} resize-none min-h-[90px]`} />
+        </div>
+        <div className="space-y-3">
+          <label className={labelClass}>Key Achievements</label>
+          <div className="space-y-2">
+            <AnimatePresence>
+              {(entry.achievements || []).map((a, i) => (
+                <motion.div key={`${a}-${i}`} initial={{ opacity:0, x:-8 }} animate={{ opacity:1, x:0 }} exit={{ opacity:0, scale:0.95 }}
+                  className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.07] text-sm group/ach">
+                  <div className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                  <span className="flex-1 text-slate-700 dark:text-slate-300 leading-relaxed">{a}</span>
+                  <button type="button" onClick={() => set("achievements", entry.achievements.filter((_, j) => j !== i))}
+                    className="opacity-0 group-hover/ach:opacity-100 p-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-500 transition-all">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+          <div className="flex gap-2">
+            <input type="text" value={achInput} onChange={(e) => setAchInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addAch(); } }}
+              placeholder="e.g. Increased performance by 40%"
+              className={`${inputClass} flex-1`} />
+            <button type="button" onClick={addAch}
+              className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 text-[13px] font-semibold hover:bg-violet-50 hover:border-violet-300 dark:hover:bg-violet-500/10 dark:hover:border-violet-500/40 transition-all shrink-0 flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
+        </div>
+      </StepSection>
+    </EntryCard>
+  );
+}
+
+function NoPortfolioPrompt() {
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
+      <div className="w-20 h-20 rounded-3xl bg-violet-500/10 flex items-center justify-center mb-5 text-violet-500">
+        <Briefcase className="w-10 h-10" />
+      </div>
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No portfolio yet</h2>
+      <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-sm text-sm">Create your first portfolio to start editing your Experience.</p>
+      <Link href="/" className="h-10 px-6 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">Create Portfolio</Link>
+    </motion.div>
   );
 }
 
 export default function ExperiencePage() {
-  const { primaryPortfolio, showToast } = useDashboard();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "" });
+  const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
+  const [items,     setItems]     = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [saving,    setSaving]    = useState(false);
+  const [message,   setMessage]   = useState({ text: "", type: "" });
   const [submitted, setSubmitted] = useState(false);
 
   const allErrors = items.map(validateExperience);
-  const isValid = allErrors.every((e) => !hasErrors(e));
+  const isValid   = allErrors.every((e) => !hasErrors(e));
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
@@ -154,8 +256,7 @@ export default function ExperiencePage() {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/experience`);
       if (res.ok) {
         const data = await res.json();
-        const raw = Array.isArray(data.experience) ? data.experience : [];
-        setItems(raw.map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
+        setItems((Array.isArray(data.experience) ? data.experience : []).map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
       }
     } catch (_) {}
     setLoading(false);
@@ -164,71 +265,79 @@ export default function ExperiencePage() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleSave = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setSubmitted(true);
-    if (!isValid) {
-      setMessage({ text: "Please fix the errors above before saving.", type: "error" });
-      return;
-    }
+    if (!isValid) { setMessage({ text: "Please fix the errors above before saving.", type: "error" }); return; }
     setSaving(true);
     setMessage({ text: "", type: "" });
-    const payload = items.map(({ id, ...rest }) => rest);
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/experience`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(items.map(({ id, ...rest }) => rest)),
       });
       const data = await res.json();
-      if (data?.success) {
-        setMessage({ text: "Experience saved.", type: "success" });
-        setSubmitted(false);
-        showToast?.("Experience updated.", "success");
-      } else {
-        setMessage({ text: data?.error || "Save failed.", type: "error" });
-      }
-    } catch {
-      setMessage({ text: "Something went wrong.", type: "error" });
-    } finally {
-      setSaving(false);
-    }
+      if (data?.success) { setMessage({ text: "Experience saved.", type: "success" }); setSubmitted(false); showToast?.("Experience updated.", "success"); }
+      else setMessage({ text: data?.error || "Save failed.", type: "error" });
+    } catch { setMessage({ text: "Something went wrong.", type: "error" }); }
+    finally  { setSaving(false); }
   };
 
-  if (!primaryPortfolio && !loading) return <NoPortfolioPrompt />;
-  if (loading) return <LoadingPage message="Loading experience…" />;
+  if (loadingPortfolios || loading) return <LoadingPage message="Loading your experience…" />;
+  if (!primaryPortfolio) return <NoPortfolioPrompt />;
+
+  const previewEntry = items[items.length - 1] ?? null;
 
   return (
-    <SectionPageLayout title="Experience" description="Work history and professional experience.">
-      <form onSubmit={handleSave} className="space-y-6">
-        <SectionCard
-          title="Work Experience"
-          description={`${items.length} position${items.length !== 1 ? "s" : ""} added.`}
-          action={
-            <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [newEntry(), ...p])} className="rounded-xl">
-              <Plus className="w-4 h-4 mr-1.5" /> Add Position
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {items.length === 0 && <p className="text-sm text-muted text-center py-6 rounded-xl bg-subtle/30 border border-dashed border-border">No positions yet. Click &quot;Add Position&quot; to get started.</p>}
-            <AnimatePresence initial={false}>
-              {items.map((item, idx) => (
-                <motion.div key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}>
-                  <ExperienceCard
-                    entry={item}
-                    errors={allErrors[idx]}
-                    showErrors={submitted}
-                    onChange={(updated) => setItems((p) => p.map((x) => x.id === item.id ? updated : x))}
+    <form onSubmit={handleSave}>
+      <SectionPageLayout
+        title="Work Experience"
+        description="Tell the story of your professional growth and career milestones."
+        icon={<Briefcase className="w-7 h-7" />}
+        preview={<ExperiencePreview entry={previewEntry} />}
+        tips={TIPS}
+        tipsTitle="Tips for Your Experience"
+        saving={saving}
+      >
+        <div className="space-y-5">
+          <AnimatePresence initial={false}>
+            {items.length === 0 ? (
+              <motion.div key="empty" initial={{ opacity:0 }} animate={{ opacity:1 }}
+                className="flex flex-col items-center justify-center py-16 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/[0.07] text-center">
+                <div className="w-12 h-12 rounded-2xl bg-violet-500/10 flex items-center justify-center text-violet-500 mb-4">
+                  <Briefcase className="w-6 h-6" />
+                </div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">No experience listed</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Add your work history to show your professional journey.</p>
+                <button type="button" onClick={() => setItems([newEntry()])}
+                  className="h-9 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">
+                  Add your first role
+                </button>
+              </motion.div>
+            ) : (
+              items.map((item, idx) => (
+                <motion.div key={item.id} initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }}
+                  exit={{ opacity:0, scale:0.97, transition:{ duration:0.15 } }}>
+                  <ExperienceEntry
+                    entry={item} index={idx} errors={allErrors[idx]}
+                    showErrors={submitted} isOnly={items.length === 1}
+                    portfolioId={primaryPortfolio?.id}
+                    onError={(msg, type) => showToast?.(msg, type)}
+                    onChange={(u) => setItems((p) => p.map((x) => x.id === item.id ? u : x))}
                     onRemove={() => setItems((p) => p.filter((x) => x.id !== item.id))}
                   />
                 </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        </SectionCard>
-        {message.text && <MessageBanner text={message.text} type={message.type} />}
-        <SaveBar saving={saving} saveLabel="Save Experience" />
-      </form>
-    </SectionPageLayout>
+              ))
+            )}
+          </AnimatePresence>
+
+          {message.text && <MessageBanner text={message.text} type={message.type} />}
+
+          <button type="button" onClick={() => setItems((p) => [...p, newEntry()])}
+            className="w-full flex items-center justify-center gap-2 h-11 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/[0.09] text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-violet-400 dark:hover:border-violet-500/50 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-500/5 transition-all">
+            <Plus className="w-4 h-4" /> Add Another Position
+          </button>
+        </div>
+      </SectionPageLayout>
+    </form>
   );
 }

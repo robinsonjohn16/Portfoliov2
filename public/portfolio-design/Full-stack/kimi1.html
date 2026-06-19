@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alex Dev | Creative Developer Portfolio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#8b5cf6',
+                        accent: '#06b6d4',
+                        dark: '#0f172a',
+                        darker: '#020617',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #020617;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+        
+        .content-wrapper {
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8b5cf6; }
+        
+        /* Glassmorphism */
+        .glass {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(99, 102, 241, 0.1);
+        }
+        
+        .glass-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(99, 102, 241, 0.15);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .glass-card:hover {
+            border-color: rgba(99, 102, 241, 0.4);
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.15);
+        }
+        
+        /* Text Gradient */
+        .text-gradient {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        /* Glow Effects */
+        .glow {
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+        }
+        
+        .glow-text {
+            text-shadow: 0 0 30px rgba(99, 102, 241, 0.5);
+        }
+        
+        /* Magnetic Button */
+        .magnetic-btn {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .magnetic-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .magnetic-btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        /* Skill Bar Animation */
+        .skill-bar {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .skill-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            100% { left: 100%; }
+        }
+        
+        /* Floating Animation */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .float { animation: float 6s ease-in-out infinite; }
+        
+        /* Typing Cursor */
+        .cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.2em;
+            background: #6366f1;
+            margin-left: 5px;
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        
+        /* Particle Trail */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            border-radius: 50%;
+            animation: particle-fade 1s ease-out forwards;
+            z-index: 9999;
+        }
+        
+        @keyframes particle-fade {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+        
+        /* Project Card 3D Tilt */
+        .tilt-card {
+            transform-style: preserve-3d;
+            transform: perspective(1000px);
+        }
+        
+        .tilt-content {
+            transform: translateZ(20px);
+        }
+        
+        /* Timeline */
+        .timeline-line {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, #6366f1, #8b5cf6, #06b6d4);
+            transform: translateX(-50%);
+        }
+        
+        @media (max-width: 768px) {
+            .timeline-line { left: 20px; }
+        }
+        
+        /* Certificate Flip */
+        .cert-card {
+            perspective: 1000px;
+        }
+        
+        .cert-inner {
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+        }
+        
+        .cert-card:hover .cert-inner {
+            transform: rotateY(180deg);
+        }
+        
+        .cert-front, .cert-back {
+            backface-visibility: hidden;
+        }
+        
+        .cert-back {
+            transform: rotateY(180deg);
+        }
+        
+        /* Noise Overlay */
+        .noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        
+        /* Loading Screen */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: #020617;
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .loader-ring {
+            width: 64px;
+            height: 64px;
+            border: 4px solid rgba(99, 102, 241, 0.1);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Section Reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(50px);
+        }
+        
+        /* Custom Cursor */
+        .custom-cursor {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #6366f1;
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9998;
+            transition: transform 0.1s, opacity 0.3s;
+            mix-blend-mode: difference;
+        }
+        
+        .cursor-dot {
+            width: 6px;
+            height: 6px;
+            background: #6366f1;
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        /* Navigation Active State */
+        .nav-link.active {
+            color: #6366f1;
+        }
+        
+        .nav-link.active::after {
+            width: 100%;
+        }
+        
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
+            transition: width 0.3s ease;
+        }
+        
+        .nav-link:hover::after {
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-primary selection:text-white">
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="loader-ring mb-4"></div>
+        <div class="text-primary font-display text-xl font-bold tracking-wider">LOADING</div>
+        <div class="text-slate-500 text-sm mt-2">Preparing Experience...</div>
+    </div>
+
+    <!-- Custom Cursor -->
+    <div class="custom-cursor hidden md:block" id="cursor"></div>
+    <div class="cursor-dot hidden md:block" id="cursor-dot"></div>
+
+    <!-- Noise Overlay -->
+    <div class="noise"></div>
+
+    <!-- Three.js Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Main Content -->
+    <div class="content-wrapper">
+        
+        <!-- Navigation -->
+        <nav class="fixed top-0 w-full z-50 glass border-b border-white/5 transition-all duration-300" id="navbar">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-20">
+                    <a href="#" class="font-display text-2xl font-bold text-gradient tracking-tight">
+                        &lt;AlexDev /&gt;
+                    </a>
+                    
+                    <div class="hidden md:flex items-center space-x-8">
+                        <a href="#home" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">Home</a>
+                        <a href="#about" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">About</a>
+                        <a href="#skills" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">Skills</a>
+                        <a href="#projects" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">Projects</a>
+                        <a href="#experience" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">Experience</a>
+                        <a href="#certificates" class="nav-link relative text-sm font-medium text-slate-300 hover:text-white transition-colors">Certificates</a>
+                        <a href="#contact" class="magnetic-btn px-6 py-2.5 bg-gradient-to-r from-primary to-secondary rounded-full text-sm font-semibold text-white hover:shadow-lg hover:shadow-primary/25 transition-all">
+                            Let's Talk
+                        </a>
+                    </div>
+                    
+                    <button class="md:hidden text-white" id="mobile-menu-btn">
+                        <i class="fas fa-bars text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Mobile Menu -->
+            <div class="md:hidden hidden glass border-t border-white/5" id="mobile-menu">
+                <div class="px-4 pt-2 pb-6 space-y-2">
+                    <a href="#home" class="block py-3 text-slate-300 hover:text-white transition-colors">Home</a>
+                    <a href="#about" class="block py-3 text-slate-300 hover:text-white transition-colors">About</a>
+                    <a href="#skills" class="block py-3 text-slate-300 hover:text-white transition-colors">Skills</a>
+                    <a href="#projects" class="block py-3 text-slate-300 hover:text-white transition-colors">Projects</a>
+                    <a href="#experience" class="block py-3 text-slate-300 hover:text-white transition-colors">Experience</a>
+                    <a href="#certificates" class="block py-3 text-slate-300 hover:text-white transition-colors">Certificates</a>
+                    <a href="#contact" class="block py-3 text-primary font-semibold">Contact Me</a>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Hero Section -->
+        <section id="home" class="min-h-screen flex items-center justify-center relative overflow-hidden pt-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+                <div class="grid lg:grid-cols-2 gap-12 items-center">
+                    <div class="text-center lg:text-left z-10">
+                        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full glass mb-6 reveal">
+                            <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                            <span class="text-sm text-slate-300">Available for freelance work</span>
+                        </div>
+                        
+                        <h1 class="font-display text-5xl md:text-7xl lg:text-8xl font-bold leading-tight mb-6 reveal">
+                            <span class="block text-white">Creative</span>
+                            <span class="text-gradient glow-text">Developer</span>
+                            <span class="block text-white mt-2">& Designer</span>
+                        </h1>
+                        
+                        <p class="text-lg md:text-xl text-slate-400 mb-8 max-w-xl mx-auto lg:mx-0 reveal">
+                            I craft <span id="typewriter" class="text-primary font-semibold"></span><span class="cursor"></span>
+                            <br>experiences that merge art with technology.
+                        </p>
+                        
+                        <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start reveal">
+                            <a href="#projects" class="magnetic-btn px-8 py-4 bg-gradient-to-r from-primary to-secondary rounded-full font-semibold text-white hover:shadow-xl hover:shadow-primary/30 transition-all flex items-center justify-center gap-2 group">
+                                View My Work
+                                <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+                            </a>
+                            <a href="#contact" class="magnetic-btn px-8 py-4 glass rounded-full font-semibold text-white hover:bg-white/10 transition-all flex items-center justify-center gap-2">
+                                <i class="fas fa-download"></i>
+                                Download CV
+                            </a>
+                        </div>
+                        
+                        <div class="flex items-center gap-6 mt-12 justify-center lg:justify-start reveal">
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors text-2xl"><i class="fab fa-github"></i></a>
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors text-2xl"><i class="fab fa-linkedin"></i></a>
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors text-2xl"><i class="fab fa-twitter"></i></a>
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors text-2xl"><i class="fab fa-dribbble"></i></a>
+                            <div class="h-6 w-px bg-slate-700"></div>
+                            <span class="text-slate-500 text-sm">Follow me</span>
+                        </div>
+                    </div>
+                    
+                    <div class="relative hidden lg:block reveal">
+                        <div class="relative w-full aspect-square max-w-lg mx-auto float">
+                            <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-3xl blur-3xl"></div>
+                            <div class="relative glass rounded-3xl p-8 border border-white/10">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="glass-card rounded-2xl p-6 text-center">
+                                        <div class="text-3xl font-bold text-gradient mb-1">50+</div>
+                                        <div class="text-xs text-slate-400">Projects Completed</div>
+                                    </div>
+                                    <div class="glass-card rounded-2xl p-6 text-center">
+                                        <div class="text-3xl font-bold text-gradient mb-1">5+</div>
+                                        <div class="text-xs text-slate-400">Years Experience</div>
+                                    </div>
+                                    <div class="glass-card rounded-2xl p-6 text-center">
+                                        <div class="text-3xl font-bold text-gradient mb-1">30+</div>
+                                        <div class="text-xs text-slate-400">Happy Clients</div>
+                                    </div>
+                                    <div class="glass-card rounded-2xl p-6 text-center">
+                                        <div class="text-3xl font-bold text-gradient mb-1">15+</div>
+                                        <div class="text-xs text-slate-400">Awards Won</div>
+                                    </div>
+                                </div>
+                                <div class="mt-4 glass-card rounded-2xl p-4 flex items-center gap-4">
+                                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+                                        <i class="fas fa-code text-white"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-semibold text-white">Currently Working On</div>
+                                        <div class="text-sm text-slate-400">AI-Powered SaaS Platform</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Scroll Indicator -->
+            <div class="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
+                <a href="#about" class="text-slate-500 hover:text-primary transition-colors">
+                    <i class="fas fa-chevron-down text-2xl"></i>
+                </a>
+            </div>
+        </section>
+
+        <!-- About Section -->
+        <section id="about" class="py-24 relative">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid lg:grid-cols-2 gap-16 items-center">
+                    <div class="reveal">
+                        <div class="inline-block px-4 py-1 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-4 border border-primary/20">
+                            About Me
+                        </div>
+                        <h2 class="font-display text-4xl md:text-5xl font-bold mb-6">
+                            Building Digital <span class="text-gradient">Experiences</span> That Matter
+                        </h2>
+                        <p class="text-slate-400 text-lg leading-relaxed mb-6">
+                            I'm Alex, a passionate Full-Stack Developer and UI/UX Designer with over 5 years of experience creating innovative digital solutions. I specialize in building scalable web applications, immersive 3D experiences, and intuitive user interfaces.
+                        </p>
+                        <p class="text-slate-400 text-lg leading-relaxed mb-8">
+                            My journey began with a curiosity for how things work, which evolved into a career dedicated to crafting pixel-perfect, performant, and accessible web experiences. I believe in the power of clean code, thoughtful design, and continuous learning.
+                        </p>
+                        
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="glass-card rounded-xl p-4">
+                                <i class="fas fa-graduation-cap text-primary text-2xl mb-2"></i>
+                                <div class="font-semibold text-white">Education</div>
+                                <div class="text-sm text-slate-400">B.S. Computer Science<br>Stanford University</div>
+                            </div>
+                            <div class="glass-card rounded-xl p-4">
+                                <i class="fas fa-map-marker-alt text-secondary text-2xl mb-2"></i>
+                                <div class="font-semibold text-white">Location</div>
+                                <div class="text-sm text-slate-400">San Francisco, CA<br>Remote Friendly</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="relative reveal">
+                        <div class="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-3xl blur-3xl"></div>
+                        <div class="relative glass rounded-3xl p-8 border border-white/10">
+                            <div class="space-y-6">
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-laptop-code text-primary text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-white text-lg">Frontend Development</h3>
+                                        <p class="text-slate-400 text-sm mt-1">React, Vue, Next.js, Three.js, WebGL, GSAP, Tailwind CSS</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-secondary/20 flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-server text-secondary text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-white text-lg">Backend Development</h3>
+                                        <p class="text-slate-400 text-sm mt-1">Node.js, Python, PostgreSQL, MongoDB, GraphQL, AWS</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-paint-brush text-accent text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-white text-lg">UI/UX Design</h3>
+                                        <p class="text-slate-400 text-sm mt-1">Figma, Adobe XD, Prototyping, User Research, Design Systems</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-mobile-alt text-pink-500 text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-white text-lg">Mobile Development</h3>
+                                        <p class="text-slate-400 text-sm mt-1">React Native, Flutter, iOS, Android, Cross-platform</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Skills Section -->
+        <section id="skills" class="py-24 relative">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16 reveal">
+                    <div class="inline-block px-4 py-1 rounded-full bg-secondary/10 text-secondary text-sm font-semibold mb-4 border border-secondary/20">
+                        My Arsenal
+                    </div>
+                    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+                        Technical <span class="text-gradient">Skills</span>
+                    </h2>
+                    <p class="text-slate-400 max-w-2xl mx-auto">
+                        A comprehensive toolkit built over years of hands-on development and continuous learning.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Frontend -->
+                    <div class="glass-card rounded-2xl p-6 reveal tilt-card">
+                        <div class="tilt-content">
+                            <div class="flex items-center gap-3 mb-6">
+                                <div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                                    <i class="fas fa-code text-primary"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-xl text-white">Frontend</h3>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">React / Next.js</span>
+                                        <span class="text-sm text-primary">95%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-primary to-secondary rounded-full" style="width: 95%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Three.js / WebGL</span>
+                                        <span class="text-sm text-primary">90%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-primary to-secondary rounded-full" style="width: 90%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">TypeScript</span>
+                                        <span class="text-sm text-primary">92%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-primary to-secondary rounded-full" style="width: 92%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Tailwind CSS</span>
+                                        <span class="text-sm text-primary">98%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-primary to-secondary rounded-full" style="width: 98%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Backend -->
+                    <div class="glass-card rounded-2xl p-6 reveal tilt-card">
+                        <div class="tilt-content">
+                            <div class="flex items-center gap-3 mb-6">
+                                <div class="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center">
+                                    <i class="fas fa-database text-secondary"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-xl text-white">Backend</h3>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Node.js / Express</span>
+                                        <span class="text-sm text-secondary">93%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-secondary to-accent rounded-full" style="width: 93%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Python / Django</span>
+                                        <span class="text-sm text-secondary">85%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-secondary to-accent rounded-full" style="width: 85%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">PostgreSQL / MongoDB</span>
+                                        <span class="text-sm text-secondary">88%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-secondary to-accent rounded-full" style="width: 88%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">GraphQL / REST</span>
+                                        <span class="text-sm text-secondary">90%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-secondary to-accent rounded-full" style="width: 90%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- DevOps & Tools -->
+                    <div class="glass-card rounded-2xl p-6 reveal tilt-card">
+                        <div class="tilt-content">
+                            <div class="flex items-center gap-3 mb-6">
+                                <div class="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
+                                    <i class="fas fa-tools text-accent"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-xl text-white">DevOps & Tools</h3>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Docker / Kubernetes</span>
+                                        <span class="text-sm text-accent">82%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-accent to-primary rounded-full" style="width: 82%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">AWS / Cloud</span>
+                                        <span class="text-sm text-accent">86%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-accent to-primary rounded-full" style="width: 86%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">CI/CD Pipelines</span>
+                                        <span class="text-sm text-accent">80%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-accent to-primary rounded-full" style="width: 80%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm text-slate-300">Git / GitHub</span>
+                                        <span class="text-sm text-accent">95%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="skill-bar h-full bg-gradient-to-r from-accent to-primary rounded-full" style="width: 95%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Tech Stack Icons -->
+                <div class="mt-16 reveal">
+                    <div class="glass rounded-2xl p-8 border border-white/10">
+                        <div class="text-center mb-8">
+                            <h3 class="font-display text-2xl font-bold text-white mb-2">Technologies I Work With</h3>
+                            <p class="text-slate-400">Always expanding my toolkit with modern technologies</p>
+                        </div>
+                        <div class="flex flex-wrap justify-center gap-4">
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-react text-[#61DAFB] text-xl"></i>
+                                <span class="text-sm font-medium">React</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-vuejs text-[#4FC08D] text-xl"></i>
+                                <span class="text-sm font-medium">Vue</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-js text-[#F7DF1E] text-xl"></i>
+                                <span class="text-sm font-medium">JavaScript</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-python text-[#3776AB] text-xl"></i>
+                                <span class="text-sm font-medium">Python</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-node text-[#339933] text-xl"></i>
+                                <span class="text-sm font-medium">Node.js</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fas fa-database text-[#47A248] text-xl"></i>
+                                <span class="text-sm font-medium">MongoDB</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-docker text-[#2496ED] text-xl"></i>
+                                <span class="text-sm font-medium">Docker</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-aws text-[#FF9900] text-xl"></i>
+                                <span class="text-sm font-medium">AWS</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-figma text-[#F24E1E] text-xl"></i>
+                                <span class="text-sm font-medium">Figma</span>
+                            </div>
+                            <div class="glass-card px-6 py-3 rounded-full flex items-center gap-2">
+                                <i class="fab fa-git-alt text-[#F05032] text-xl"></i>
+                                <span class="text-sm font-medium">Git</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Projects Section -->
+        <section id="projects" class="py-24 relative">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16 reveal">
+                    <div class="inline-block px-4 py-1 rounded-full bg-accent/10 text-accent text-sm font-semibold mb-4 border border-accent/20">
+                        Portfolio
+                    </div>
+                    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+                        Featured <span class="text-gradient">Projects</span>
+                    </h2>
+                    <p class="text-slate-400 max-w-2xl mx-auto">
+                        A selection of my recent work, showcasing my expertise in web development, 3D graphics, and UI/UX design.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- Project 1 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-shopping-cart text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-semibold border border-primary/20">React</span>
+                                <span class="px-3 py-1 rounded-full bg-secondary/20 text-secondary text-xs font-semibold border border-secondary/20">Node.js</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">E-Commerce Platform</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                Full-stack e-commerce solution with real-time inventory, AI recommendations, and seamless payment integration. Built with React, Node.js, and PostgreSQL.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2024</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Project 2 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-secondary/20 to-accent/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-chart-line text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-accent/20 text-accent text-xs font-semibold border border-accent/20">Next.js</span>
+                                <span class="px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-semibold border border-primary/20">D3.js</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">Analytics Dashboard</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                Real-time data visualization dashboard with interactive charts, custom reports, and predictive analytics. Features dark mode and export capabilities.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2024</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Project 3 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-accent/20 to-primary/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-vr-cardboard text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-semibold border border-primary/20">Three.js</span>
+                                <span class="px-3 py-1 rounded-full bg-secondary/20 text-secondary text-xs font-semibold border border-secondary/20">WebGL</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">3D Virtual Showroom</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                Immersive 3D product showroom with WebGL rendering, physics-based materials, and VR support. Users can interact with products in real-time 3D space.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2023</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Project 4 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-pink-500/20 to-purple-500/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-mobile-alt text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-pink-500/20 text-pink-400 text-xs font-semibold border border-pink-500/20">React Native</span>
+                                <span class="px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 text-xs font-semibold border border-purple-500/20">Firebase</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">Social Media App</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                Cross-platform mobile app with real-time messaging, stories, and AI-powered content recommendations. 100K+ downloads on App Store and Play Store.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2023</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Project 5 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-green-500/20 to-teal-500/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-brain text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-semibold border border-green-500/20">Python</span>
+                                <span class="px-3 py-1 rounded-full bg-teal-500/20 text-teal-400 text-xs font-semibold border border-teal-500/20">TensorFlow</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">AI Content Generator</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                AI-powered SaaS platform for generating marketing copy, blog posts, and social media content. Uses GPT-4 and custom fine-tuned models.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2024</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Project 6 -->
+                    <div class="group glass-card rounded-2xl overflow-hidden reveal tilt-card">
+                        <div class="relative h-48 overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-br from-orange-500/20 to-red-500/20"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-gamepad text-6xl text-white/20 group-hover:scale-110 transition-transform duration-500"></i>
+                            </div>
+                            <div class="absolute top-4 right-4 flex gap-2">
+                                <span class="px-3 py-1 rounded-full bg-orange-500/20 text-orange-400 text-xs font-semibold border border-orange-500/20">Unity</span>
+                                <span class="px-3 py-1 rounded-full bg-red-500/20 text-red-400 text-xs font-semibold border border-red-500/20">C#</span>
+                            </div>
+                        </div>
+                        <div class="p-6 tilt-content">
+                            <h3 class="font-display text-xl font-bold text-white mb-2 group-hover:text-primary transition-colors">Browser-Based Game</h3>
+                            <p class="text-slate-400 text-sm mb-4 line-clamp-2">
+                                Multiplayer web game with real-time physics, WebSocket communication, and procedural level generation. 10K+ monthly active players.
+                            </p>
+                            <div class="flex items-center justify-between">
+                                <div class="flex gap-3">
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fab fa-github text-lg"></i></a>
+                                    <a href="#" class="text-slate-400 hover:text-primary transition-colors"><i class="fas fa-external-link-alt text-lg"></i></a>
+                                </div>
+                                <span class="text-xs text-slate-500">2023</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center mt-12 reveal">
+                    <a href="#" class="magnetic-btn inline-flex items-center gap-2 px-8 py-4 glass rounded-full font-semibold text-white hover:bg-white/10 transition-all">
+                        View All Projects
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Experience Section -->
+        <section id="experience" class="py-24 relative">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16 reveal">
+                    <div class="inline-block px-4 py-1 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-4 border border-primary/20">
+                        Career Path
+                    </div>
+                    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+                        Work <span class="text-gradient">Experience</span>
+                    </h2>
+                    <p class="text-slate-400 max-w-2xl mx-auto">
+                        My professional journey and the amazing companies I've had the privilege to work with.
+                    </p>
+                </div>
+                
+                <div class="relative">
+                    <div class="timeline-line"></div>
+                    
+                    <!-- Experience 1 -->
+                    <div class="relative mb-12 reveal">
+                        <div class="md:flex items-center justify-between">
+                            <div class="md:w-5/12 md:text-right md:pr-8 mb-4 md:mb-0">
+                                <div class="glass-card rounded-xl p-6 inline-block text-left md:text-right">
+                                    <div class="text-primary font-semibold mb-1">2023 - Present</div>
+                                    <h3 class="font-display text-xl font-bold text-white mb-2">Senior Full-Stack Developer</h3>
+                                    <div class="text-slate-400 mb-3">TechCorp Inc.</div>
+                                    <p class="text-slate-500 text-sm">
+                                        Leading a team of 5 developers, architecting scalable solutions, and implementing CI/CD pipelines. Reduced load times by 40%.
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="absolute left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-primary border-4 border-dark hidden md:block"></div>
+                            <div class="md:w-5/12 md:pl-8"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Experience 2 -->
+                    <div class="relative mb-12 reveal">
+                        <div class="md:flex items-center justify-between">
+                            <div class="md:w-5/12 md:pr-8"></div>
+                            <div class="absolute left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-secondary border-4 border-dark hidden md:block"></div>
+                            <div class="md:w-5/12 md:pl-8 mb-4 md:mb-0">
+                                <div class="glass-card rounded-xl p-6">
+                                    <div class="text-secondary font-semibold mb-1">2021 - 2023</div>
+                                    <h3 class="font-display text-xl font-bold text-white mb-2">Frontend Developer</h3>
+                                    <div class="text-slate-400 mb-3">Digital Agency XYZ</div>
+                                    <p class="text-slate-500 text-sm">
+                                        Developed 20+ client websites using React and Three.js. Won "Best Interactive Experience" award at Awwwards 2022.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Experience 3 -->
+                    <div class="relative mb-12 reveal">
+                        <div class="md:flex items-center justify-between">
+                            <div class="md:w-5/12 md:text-right md:pr-8 mb-4 md:mb-0">
+                                <div class="glass-card rounded-xl p-6 inline-block text-left md:text-right">
+                                    <div class="text-accent font-semibold mb-1">2020 - 2021</div>
+                                    <h3 class="font-display text-xl font-bold text-white mb-2">Junior Web Developer</h3>
+                                    <div class="text-slate-400 mb-3">StartupHub</div>
+                                    <p class="text-slate-500 text-sm">
+                                        Built MVP for 3 startups from scratch. Implemented responsive designs and REST APIs. Learned Agile methodology.
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="absolute left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-accent border-4 border-dark hidden md:block"></div>
+                            <div class="md:w-5/12 md:pl-8"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Experience 4 -->
+                    <div class="relative reveal">
+                        <div class="md:flex items-center justify-between">
+                            <div class="md:w-5/12 md:pr-8"></div>
+                            <div class="absolute left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-pink-500 border-4 border-dark hidden md:block"></div>
+                            <div class="md:w-5/12 md:pl-8 mb-4 md:mb-0">
+                                <div class="glass-card rounded-xl p-6">
+                                    <div class="text-pink-400 font-semibold mb-1">2019 - 2020</div>
+                                    <h3 class="font-display text-xl font-bold text-white mb-2">Freelance Developer</h3>
+                                    <div class="text-slate-400 mb-3">Self-Employed</div>
+                                    <p class="text-slate-500 text-sm">
+                                        Completed 15+ freelance projects for clients worldwide. Specialized in WordPress customization and landing page optimization.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Certificates Section -->
+        <section id="certificates" class="py-24 relative">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16 reveal">
+                    <div class="inline-block px-4 py-1 rounded-full bg-secondary/10 text-secondary text-sm font-semibold mb-4 border border-secondary/20">
+                        Credentials
+                    </div>
+                    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+                        Certificates & <span class="text-gradient">Achievements</span>
+                    </h2>
+                    <p class="text-slate-400 max-w-2xl mx-auto">
+                        Continuous learning and professional development through industry-recognized certifications.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Certificate 1 -->
+                    <div class="cert-card h-80 reveal">
+                        <div class="cert-inner relative w-full h-full">
+                            <div class="cert-front absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+                                <div class="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mb-4">
+                                    <i class="fab fa-aws text-4xl text-primary"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">AWS Solutions Architect</h3>
+                                <p class="text-slate-400 text-sm">Amazon Web Services</p>
+                                <div class="mt-4 px-4 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">2024</div>
+                            </div>
+                            <div class="cert-back absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center border-primary/30">
+                                <i class="fas fa-check-circle text-5xl text-green-400 mb-4"></i>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Verified</h3>
+                                <p class="text-slate-400 text-sm mb-4">Credential ID: AWS-123456</p>
+                                <a href="#" class="px-4 py-2 bg-primary rounded-full text-sm font-semibold text-white hover:bg-primary/80 transition-colors">View Certificate</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Certificate 2 -->
+                    <div class="cert-card h-80 reveal">
+                        <div class="cert-inner relative w-full h-full">
+                            <div class="cert-front absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+                                <div class="w-20 h-20 rounded-full bg-secondary/20 flex items-center justify-center mb-4">
+                                    <i class="fab fa-google text-4xl text-secondary"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Google Cloud Professional</h3>
+                                <p class="text-slate-400 text-sm">Google Cloud Platform</p>
+                                <div class="mt-4 px-4 py-1 rounded-full bg-secondary/10 text-secondary text-xs font-semibold">2023</div>
+                            </div>
+                            <div class="cert-back absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center border-secondary/30">
+                                <i class="fas fa-check-circle text-5xl text-green-400 mb-4"></i>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Verified</h3>
+                                <p class="text-slate-400 text-sm mb-4">Credential ID: GCP-789012</p>
+                                <a href="#" class="px-4 py-2 bg-secondary rounded-full text-sm font-semibold text-white hover:bg-secondary/80 transition-colors">View Certificate</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Certificate 3 -->
+                    <div class="cert-card h-80 reveal">
+                        <div class="cert-inner relative w-full h-full">
+                            <div class="cert-front absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+                                <div class="w-20 h-20 rounded-full bg-accent/20 flex items-center justify-center mb-4">
+                                    <i class="fab fa-react text-4xl text-accent"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">React Advanced Patterns</h3>
+                                <p class="text-slate-400 text-sm">Meta (Facebook)</p>
+                                <div class="mt-4 px-4 py-1 rounded-full bg-accent/10 text-accent text-xs font-semibold">2023</div>
+                            </div>
+                            <div class="cert-back absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center border-accent/30">
+                                <i class="fas fa-check-circle text-5xl text-green-400 mb-4"></i>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Verified</h3>
+                                <p class="text-slate-400 text-sm mb-4">Credential ID: META-345678</p>
+                                <a href="#" class="px-4 py-2 bg-accent rounded-full text-sm font-semibold text-white hover:bg-accent/80 transition-colors">View Certificate</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Certificate 4 -->
+                    <div class="cert-card h-80 reveal">
+                        <div class="cert-inner relative w-full h-full">
+                            <div class="cert-front absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+                                <div class="w-20 h-20 rounded-full bg-pink-500/20 flex items-center justify-center mb-4">
+                                    <i class="fas fa-shield-alt text-4xl text-pink-500"></i>
+                                </div>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Cybersecurity Fundamentals</h3>
+                                <p class="text-slate-400 text-sm">CompTIA Security+</p>
+                                <div class="mt-4 px-4 py-1 rounded-full bg-pink-500/10 text-pink-400 text-xs font-semibold">2024</div>
+                            </div>
+                            <div class="cert-back absolute inset-0 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center border-pink-500/30">
+                                <i class="fas fa-check-circle text-5xl text-green-400 mb-4"></i>
+                                <h3 class="font-display font-bold text-lg text-white mb-2">Verified</h3>
+                                <p class="text-slate-400 text-sm mb-4">Credential ID: COMP-901234</p>
+                                <a href="#" class="px-4 py-2 bg-pink-500 rounded-full text-sm font-semibold text-white hover:bg-pink-500/80 transition-colors">View Certificate</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Additional Achievements -->
+                <div class="mt-12 grid md:grid-cols-3 gap-6 reveal">
+                    <div class="glass-card rounded-xl p-6 text-center">
+                        <i class="fas fa-trophy text-yellow-400 text-3xl mb-3"></i>
+                        <h4 class="font-semibold text-white mb-1">Hackathon Winner</h4>
+                        <p class="text-slate-400 text-sm">1st Place - TechCrunch Disrupt 2023</p>
+                    </div>
+                    <div class="glass-card rounded-xl p-6 text-center">
+                        <i class="fas fa-award text-primary text-3xl mb-3"></i>
+                        <h4 class="font-semibold text-white mb-1">Top Contributor</h4>
+                        <p class="text-slate-400 text-sm">Open Source - 500+ GitHub Stars</p>
+                    </div>
+                    <div class="glass-card rounded-xl p-6 text-center">
+                        <i class="fas fa-star text-secondary text-3xl mb-3"></i>
+                        <h4 class="font-semibold text-white mb-1">Best Portfolio</h4>
+                        <p class="text-slate-400 text-sm">Awwwards - Honorable Mention 2024</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contact Section -->
+        <section id="contact" class="py-24 relative">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16 reveal">
+                    <div class="inline-block px-4 py-1 rounded-full bg-accent/10 text-accent text-sm font-semibold mb-4 border border-accent/20">
+                        Get In Touch
+                    </div>
+                    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+                        Let's Work <span class="text-gradient">Together</span>
+                    </h2>
+                    <p class="text-slate-400 max-w-2xl mx-auto">
+                        Have a project in mind or want to discuss opportunities? I'd love to hear from you.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-12">
+                    <div class="reveal">
+                        <div class="space-y-6">
+                            <div class="glass-card rounded-xl p-6 flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-envelope text-primary text-xl"></i>
+                                </div>
+                                <div>
+                                    <div class="text-sm text-slate-400">Email</div>
+                                    <a href="mailto:alex@developer.com" class="text-white font-semibold hover:text-primary transition-colors">alex@developer.com</a>
+                                </div>
+                            </div>
+                            
+                            <div class="glass-card rounded-xl p-6 flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-full bg-secondary/20 flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-phone text-secondary text-xl"></i>
+                                </div>
+                                <div>
+                                    <div class="text-sm text-slate-400">Phone</div>
+                                    <a href="tel:+1234567890" class="text-white font-semibold hover:text-secondary transition-colors">+1 (234) 567-890</a>
+                                </div>
+                            </div>
+                            
+                            <div class="glass-card rounded-xl p-6 flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-map-marker-alt text-accent text-xl"></i>
+                                </div>
+                                <div>
+                                    <div class="text-sm text-slate-400">Location</div>
+                                    <span class="text-white font-semibold">San Francisco, CA</span>
+                                </div>
+                            </div>
+                            
+                            <div class="glass-card rounded-xl p-6">
+                                <h3 class="font-display font-bold text-white mb-4">Follow Me</h3>
+                                <div class="flex gap-4">
+                                    <a href="#" class="w-10 h-10 rounded-full glass flex items-center justify-center text-slate-400 hover:text-primary hover:border-primary/30 transition-all">
+                                        <i class="fab fa-github"></i>
+                                    </a>
+                                    <a href="#" class="w-10 h-10 rounded-full glass flex items-center justify-center text-slate-400 hover:text-primary hover:border-primary/30 transition-all">
+                                        <i class="fab fa-linkedin-in"></i>
+                                    </a>
+                                    <a href="#" class="w-10 h-10 rounded-full glass flex items-center justify-center text-slate-400 hover:text-primary hover:border-primary/30 transition-all">
+                                        <i class="fab fa-twitter"></i>
+                                    </a>
+                                    <a href="#" class="w-10 h-10 rounded-full glass flex items-center justify-center text-slate-400 hover:text-primary hover:border-primary/30 transition-all">
+                                        <i class="fab fa-dribbble"></i>
+                                    </a>
+                                    <a href="#" class="w-10 h-10 rounded-full glass flex items-center justify-center text-slate-400 hover:text-primary hover:border-primary/30 transition-all">
+                                        <i class="fab fa-instagram"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="reveal">
+                        <form class="glass rounded-2xl p-8 border border-white/10" id="contact-form">
+                            <div class="space-y-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Your Name</label>
+                                    <input type="text" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="John Doe">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Email Address</label>
+                                    <input type="email" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="john@example.com">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Subject</label>
+                                    <select class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                                        <option>Project Inquiry</option>
+                                        <option>Job Opportunity</option>
+                                        <option>Collaboration</option>
+                                        <option>Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Message</label>
+                                    <textarea rows="4" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all resize-none" placeholder="Tell me about your project..."></textarea>
+                                </div>
+                                <button type="submit" class="w-full magnetic-btn py-4 bg-gradient-to-r from-primary to-secondary rounded-xl font-semibold text-white hover:shadow-lg hover:shadow-primary/30 transition-all flex items-center justify-center gap-2 group">
+                                    Send Message
+                                    <i class="fas fa-paper-plane group-hover:translate-x-1 transition-transform"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="py-12 border-t border-white/5">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="text-center md:text-left">
+                        <a href="#" class="font-display text-2xl font-bold text-gradient tracking-tight">
+                            &lt;AlexDev /&gt;
+                        </a>
+                        <p class="text-slate-500 text-sm mt-2">Crafting digital experiences with passion and precision.</p>
+                    </div>
+                    
+                    <div class="flex items-center gap-6">
+                        <a href="#" class="text-slate-400 hover:text-primary transition-colors">Privacy</a>
+                        <a href="#" class="text-slate-400 hover:text-primary transition-colors">Terms</a>
+                        <a href="#" class="text-slate-400 hover:text-primary transition-colors">Sitemap</a>
+                    </div>
+                    
+                    <div class="text-slate-500 text-sm">
+                        © 2024 AlexDev. All rights reserved.
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // ==========================================
+        // THREE.JS BACKGROUND
+        // ==========================================
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Create particles
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 800;
+        const posArray = new Float32Array(particlesCount * 3);
+        const colorArray = new Float32Array(particlesCount * 3);
+
+        for(let i = 0; i < particlesCount * 3; i += 3) {
+            posArray[i] = (Math.random() - 0.5) * 50;
+            posArray[i+1] = (Math.random() - 0.5) * 50;
+            posArray[i+2] = (Math.random() - 0.5) * 50;
+            
+            // Gradient colors (indigo to cyan)
+            colorArray[i] = 0.39 + Math.random() * 0.2;
+            colorArray[i+1] = 0.4 + Math.random() * 0.2;
+            colorArray[i+2] = 0.9 + Math.random() * 0.1;
+        }
+
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        particlesGeometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.05,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // Create connecting lines
+        const linesGeometry = new THREE.BufferGeometry();
+        const linesMaterial = new THREE.LineBasicMaterial({
+            color: 0x6366f1,
+            transparent: true,
+            opacity: 0.05
+        });
+        const linesMesh = new THREE.LineSegments(linesGeometry, linesMaterial);
+        scene.add(linesMesh);
+
+        camera.position.z = 30;
+
+        // Mouse interaction
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - windowHalfX) / 100;
+            mouseY = (event.clientY - windowHalfY) / 100;
+        });
+
+        // Animation
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const elapsedTime = clock.getElapsedTime();
+            
+            targetX = mouseX * 0.5;
+            targetY = mouseY * 0.5;
+            
+            particlesMesh.rotation.y += 0.001;
+            particlesMesh.rotation.x += 0.0005;
+            
+            particlesMesh.rotation.y += (targetX - particlesMesh.rotation.y) * 0.05;
+            particlesMesh.rotation.x += (targetY - particlesMesh.rotation.x) * 0.05;
+            
+            // Wave effect
+            const positions = particlesGeometry.attributes.position.array;
+            for(let i = 1; i < particlesCount * 3; i += 3) {
+                positions[i] += Math.sin(elapsedTime + positions[i-1] * 0.5) * 0.01;
+            }
+            particlesGeometry.attributes.position.needsUpdate = true;
+            
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // GSAP ANIMATIONS
+        // ==========================================
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Loading screen
+        window.addEventListener('load', () => {
+            const loader = document.getElementById('loader');
+            gsap.to(loader, {
+                opacity: 0,
+                duration: 0.8,
+                delay: 1.5,
+                onComplete: () => {
+                    loader.style.display = 'none';
+                    initAnimations();
+                }
+            });
+        });
+
+        function initAnimations() {
+            // Reveal animations
+            gsap.utils.toArray('.reveal').forEach((element) => {
+                gsap.to(element, {
+                    scrollTrigger: {
+                        trigger: element,
+                        start: 'top 85%',
+                        toggleActions: 'play none none none'
+                    },
+                    opacity: 1,
+                    y: 0,
+                    duration: 1,
+                    ease: 'power3.out'
+                });
+            });
+
+            // Skill bars animation
+            gsap.utils.toArray('.skill-bar').forEach((bar) => {
+                const width = bar.style.width;
+                bar.style.width = '0%';
+                gsap.to(bar, {
+                    scrollTrigger: {
+                        trigger: bar,
+                        start: 'top 90%'
+                    },
+                    width: width,
+                    duration: 1.5,
+                    ease: 'power2.out'
+                });
+            });
+
+            // Hero text stagger
+            gsap.from('#home h1 span', {
+                y: 100,
+                opacity: 0,
+                duration: 1.2,
+                stagger: 0.2,
+                ease: 'power4.out',
+                delay: 0.5
+            });
+        }
+
+        // ==========================================
+        // TYPEWRITER EFFECT
+        // ==========================================
+        const words = ['Interactive', 'Immersive', 'Innovative', 'Intuitive'];
+        let wordIndex = 0;
+        let charIndex = 0;
+        let isDeleting = false;
+        const typewriterElement = document.getElementById('typewriter');
+
+        function typeWriter() {
+            const currentWord = words[wordIndex];
+            
+            if (isDeleting) {
+                typewriterElement.textContent = currentWord.substring(0, charIndex - 1);
+                charIndex--;
+            } else {
+                typewriterElement.textContent = currentWord.substring(0, charIndex + 1);
+                charIndex++;
+            }
+
+            let typeSpeed = isDeleting ? 50 : 100;
+
+            if (!isDeleting && charIndex === currentWord.length) {
+                typeSpeed = 2000;
+                isDeleting = true;
+            } else if (isDeleting && charIndex === 0) {
+                isDeleting = false;
+                wordIndex = (wordIndex + 1) % words.length;
+                typeSpeed = 500;
+            }
+
+            setTimeout(typeWriter, typeSpeed);
+        }
+
+        setTimeout(typeWriter, 1000);
+
+        // ==========================================
+        // CUSTOM CURSOR
+        // ==========================================
+        const cursor = document.getElementById('cursor');
+        const cursorDot = document.getElementById('cursor-dot');
+
+        document.addEventListener('mousemove', (e) => {
+            gsap.to(cursor, {
+                x: e.clientX - 10,
+                y: e.clientY - 10,
+                duration: 0.1
+            });
+            gsap.to(cursorDot, {
+                x: e.clientX - 3,
+                y: e.clientY - 3,
+                duration: 0.5
+            });
+        });
+
+        document.querySelectorAll('a, button, .glass-card').forEach((el) => {
+            el.addEventListener('mouseenter', () => {
+                gsap.to(cursor, { scale: 2, opacity: 0.5, duration: 0.3 });
+            });
+            el.addEventListener('mouseleave', () => {
+                gsap.to(cursor, { scale: 1, opacity: 1, duration: 0.3 });
+            });
+        });
+
+        // ==========================================
+        // 3D TILT EFFECT FOR CARDS
+        // ==========================================
+        document.querySelectorAll('.tilt-card').forEach((card) => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                const rotateX = (y - centerY) / 20;
+                const rotateY = (centerX - x) / 20;
+                
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            });
+            
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0)';
+            });
+        });
+
+        // ==========================================
+        // PARTICLE TRAIL ON CLICK
+        // ==========================================
+        document.addEventListener('click', (e) => {
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                const size = Math.random() * 8 + 4;
+                const color = ['#6366f1', '#8b5cf6', '#06b6d4'][Math.floor(Math.random() * 3)];
+                
+                particle.style.cssText = `
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${color};
+                    left: ${e.clientX}px;
+                    top: ${e.clientY}px;
+                    --tx: ${(Math.random() - 0.5) * 200}px;
+                    --ty: ${(Math.random() - 0.5) * 200}px;
+                `;
+                
+                document.body.appendChild(particle);
+                setTimeout(() => particle.remove(), 1000);
+            }
+        });
+
+        // ==========================================
+        // NAVIGATION
+        // ==========================================
+        const navbar = document.getElementById('navbar');
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                navbar.classList.add('glass');
+                navbar.classList.remove('bg-transparent');
+            } else {
+                navbar.classList.remove('glass');
+                navbar.classList.add('bg-transparent');
+            }
+        });
+
+        mobileMenuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+
+        // Smooth scroll for navigation links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    mobileMenu.classList.add('hidden');
+                }
+            });
+        });
+
+        // Active navigation highlighting
+        const sections = document.querySelectorAll('section');
+        const navLinks = document.querySelectorAll('.nav-link');
+
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (scrollY >= sectionTop - 200) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === `#${current}`) {
+                    link.classList.add('active');
+                }
+            });
+        });
+
+        // ==========================================
+        // CONTACT FORM
+        // ==========================================
+        document.getElementById('contact-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-check"></i> Message Sent!';
+                btn.classList.remove('from-primary', 'to-secondary');
+                btn.classList.add('bg-green-500');
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    btn.classList.add('from-primary', 'to-secondary');
+                    btn.classList.remove('bg-green-500');
+                    e.target.reset();
+                }, 2000);
+            }, 1500);
+        });
+
+        // ==========================================
+        // MAGNETIC BUTTON EFFECT
+        // ==========================================
+        document.querySelectorAll('.magnetic-btn').forEach((btn) => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                
+                btn.style.transform = `translate(${x * 0.2}px, ${y * 0.2}px)`;
+            });
+            
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'translate(0, 0)';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-# Dependencies
-node_modules
+# ─── Dependencies ───────────────────────────────────────────────────────────
+node_modules/
 .pnp
 .pnp.*
 .yarn/*
@@ -8,48 +8,89 @@ node_modules
 !.yarn/releases
 !.yarn/versions
 
-# Build / Next.js
-.next
-out
-build
-.turbo
+# ─── Next.js / build output ───────────────────────────────────────────────────
+.next/
+out/
+build/
+dist/
+.turbo/
+.swc/
 
-# Testing
-coverage
-
-# Environment (do not commit secrets)
+# ─── Environment & secrets (never commit) ─────────────────────────────────────
 .env
 .env.*
 !.env.example
 
-# Debug / logs
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+secrets.json
+
+# ─── Logs & debug ─────────────────────────────────────────────────────────────
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-*.log
+lerna-debug.log*
 
-# OS / misc
+# ─── Testing & coverage ───────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+.playwright/
+
+# ─── TypeScript ───────────────────────────────────────────────────────────────
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── Lint / format cache ──────────────────────────────────────────────────────
+.eslintcache
+.prettiercache
+.stylelintcache
+
+# ─── Deploy platforms ─────────────────────────────────────────────────────────
+.vercel/
+.netlify/
+
+# ─── User-generated uploads (stored at runtime) ───────────────────────────────
+public/uploads/
+
+# ─── OS files ─────────────────────────────────────────────────────────────────
 .DS_Store
-*.pem
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 
-# IDE / editors
-.idea
+# ─── Editor / IDE (local only) ────────────────────────────────────────────────
+.idea/
+*.swp
+*.swo
+*~
+
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
 
-# Vercel
-.vercel
+.cursor/
+.claude/
 
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
+Claude.md
 
-# Cache
-.cache
-*.local
-
-# User uploads (stored in public/uploads)
-public/uploads
+# ─── Misc local / backup files ────────────────────────────────────────────────
+.cache/
+*.bak
+*.tmp
+*.original.md
+PORTFOLIO_TYPES_CATALOG.md
+TEMPLATE_AUTHORING_GUIDE.md

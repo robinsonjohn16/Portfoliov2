@@ -23,6 +23,8 @@ const analyticsEventSchema = new mongoose.Schema(
     userAgent: { type: String, default: "" },
     /** Optional: country from geo in worker */
     country: { type: String, default: "" },
+    /** Device type parsed from userAgent */
+    device: { type: String, default: "desktop", enum: ["desktop", "mobile", "tablet"] },
     /** For unique visitor approximation (hash of ip + ua or cookie) */
     visitorKey: { type: String, default: "", index: true },
   },
@@ -33,7 +35,8 @@ const analyticsEventSchema = new mongoose.Schema(
 );
 
 analyticsEventSchema.index({ portfolioId: 1, createdAt: -1 });
-// Optional: add TTL in MongoDB to auto-delete old raw events, e.g. db.analyticsevents.createIndex({ createdAt: 1 }, { expireAfterSeconds: 7776000 })
+// Auto-delete raw events after 90 days to prevent unbounded collection growth
+analyticsEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7_776_000 });
 
 export const AnalyticsEvent =
   mongoose.models?.AnalyticsEvent ||

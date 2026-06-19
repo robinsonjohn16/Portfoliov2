@@ -13,7 +13,10 @@ export async function GET() {
     const templates = await Template.find({})
       .sort({ order: 1, name: 1 })
       .lean();
-    return NextResponse.json({ templates });
+    return NextResponse.json(
+      { templates },
+      { headers: { "Cache-Control": "s-maxage=3600, stale-while-revalidate=86400" } }
+    );
   } catch (error) {
     console.error("GET /api/templates error:", error);
     return NextResponse.json(

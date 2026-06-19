@@ -2,42 +2,80 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Trash2, FolderOpen, ChevronDown, ChevronUp, X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Plus, Trash2, FolderOpen, Globe, Github, X, Star } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
 import { useDashboard } from "../../DashboardContext";
 import Link from "next/link";
-import { SectionPageLayout, SectionCard, MessageBanner, SaveBar, inputClass, labelClass } from "../SectionPageLayout";
+import { SectionPageLayout, StepSection, EntryCard, MessageBanner, inputClass, labelClass } from "../SectionPageLayout";
+import { ImageUpload } from "@/components/ui/ImageUpload";
 import { validateProject, hasErrors } from "@/lib/validations/frontend";
+
+const TIPS = [
+  "Highlight your best 3–5 projects — quality over quantity.",
+  "Include a live demo link whenever possible.",
+  "List the key technologies used in each project.",
+  "Mark your best projects as Featured to highlight them.",
+];
 
 const newEntry = () => ({
   id: Date.now() + Math.random(),
-  title: "", description: "", technologies: [], liveUrl: "", githubUrl: "", featured: false,
+  title: "", description: "", thumbnail: "", technologies: [], liveUrl: "", githubUrl: "", featured: false,
 });
 
 function FieldError({ msg }) {
   if (!msg) return null;
-  return <p className="mt-1 text-xs text-red-500 dark:text-red-400">{msg}</p>;
+  return <p className="mt-1 text-[11px] font-medium text-red-500 dark:text-red-400">{msg}</p>;
 }
 
-function NoPortfolioPrompt() {
+function ProjectPreview({ entry }) {
+  const empty = !entry?.title;
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
-      <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-accent/20 to-accent/5 flex items-center justify-center mb-6 border border-accent/10 shadow-inner">
-        <FolderOpen className="w-12 h-12 text-accent" />
-      </div>
-      <h2 className="text-2xl font-bold text-ink mb-2">No portfolio yet</h2>
-      <p className="text-muted mb-8 max-w-sm text-base">Create your first portfolio to start editing your Projects.</p>
-      <Link href="/"><Button className="h-12 px-8 rounded-xl font-semibold shadow-md">Create Portfolio</Button></Link>
-    </motion.div>
+    <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0f0f28] p-5">
+      <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white mb-4">Your Project Preview</h3>
+      {empty ? (
+        <div className="flex flex-col items-center py-6 text-center">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-400 mb-3">
+            <FolderOpen className="w-5 h-5" />
+          </div>
+          <p className="text-[12px] text-slate-400 dark:text-slate-500">Fill in the form to see a preview</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {entry.thumbnail && (
+            <img src={entry.thumbnail} alt="" className="w-full h-28 object-cover rounded-lg border border-slate-200 dark:border-white/[0.08]" />
+          )}
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-violet-500/10 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
+              <FolderOpen className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{entry.title}</p>
+              {entry.featured && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  <Star className="w-2.5 h-2.5 fill-current" /> Featured
+                </span>
+              )}
+            </div>
+          </div>
+          {entry.description && <p className="text-[12px] text-slate-500 dark:text-slate-400 line-clamp-2">{entry.description}</p>}
+          {(entry.technologies || []).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {entry.technologies.slice(0, 4).map((t, i) => (
+                <span key={i} className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-400 text-[11px]">{t}</span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
-function ProjectsCard({ entry, errors = {}, showErrors, onChange, onRemove }) {
-  const [open, setOpen] = useState(true);
+function ProjectEntry({ entry, index, errors, showErrors, onChange, onRemove, isOnly, portfolioId, onError }) {
   const [techInput, setTechInput] = useState("");
   const set = (field, val) => onChange({ ...entry, [field]: val });
-  const cardHasError = showErrors && hasErrors(errors);
+  const step1Done = !!entry.title;
+  const step2Done = !!(entry.liveUrl || entry.githubUrl);
 
   const addTech = () => {
     const v = techInput.trim();
@@ -46,91 +84,129 @@ function ProjectsCard({ entry, errors = {}, showErrors, onChange, onRemove }) {
     setTechInput("");
   };
 
-  const removeTech = (i) => {
-    set("technologies", (entry.technologies || []).filter((_, idx) => idx !== i));
-  };
-
   return (
-    <div className={`rounded-xl border overflow-hidden ${cardHasError ? "border-red-400 dark:border-red-500" : "border-border bg-subtle/30"}`}>
-      <div className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-subtle/60 transition" onClick={() => setOpen((v) => !v)}>
-        <div>
-          <p className={`font-medium text-sm ${cardHasError ? "text-red-600 dark:text-red-400" : "text-ink"}`}>
-            {entry.title || "New Project"}
-            {cardHasError && <span className="ml-2 text-xs font-normal text-red-500">· fix required fields</span>}
-          </p>
-          <p className="text-xs text-muted mt-0.5 truncate max-w-[200px]">{entry.liveUrl || entry.githubUrl || "—"}</p>
+    <EntryCard
+      label={entry.title || (isOnly ? "Your Project" : `Project #${index + 1}`)}
+      icon={FolderOpen}
+      isOnly={isOnly}
+      onRemove={onRemove}
+    >
+      {/* Step 1 — Project Details */}
+      <StepSection number={1} title="Project Details" completed={step1Done}>
+        <div className="space-y-4">
+          <ImageUpload
+            portfolioId={portfolioId}
+            value={entry.thumbnail}
+            onChange={(url) => set("thumbnail", url)}
+            kind="project-thumbnail"
+            label="Project Thumbnail"
+            hint="PNG, JPG, or WebP — up to 5MB."
+            onError={onError}
+          />
+          <div className="space-y-1.5">
+            <label className={labelClass}>Project Title <span className="text-red-400">*</span></label>
+            <input type="text" value={entry.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder="e.g. E-commerce Dashboard"
+              className={`${inputClass} ${showErrors && errors?.title ? "border-red-400" : ""}`} />
+            {showErrors && <FieldError msg={errors?.title} />}
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Description</label>
+            <textarea rows={3} value={entry.description || ""}
+              onChange={(e) => set("description", e.target.value)}
+              placeholder="Describe what this project does and the problem it solves…"
+              className={`${inputClass} resize-none min-h-[90px]`} />
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <div className="relative">
+                <input type="checkbox" checked={!!entry.featured}
+                  onChange={(e) => set("featured", e.target.checked)} className="sr-only" />
+                <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+                  entry.featured ? "bg-amber-500 border-amber-500" : "border-slate-300 dark:border-white/[0.15] bg-white dark:bg-[#111128] group-hover:border-amber-400"
+                }`}>
+                  {entry.featured && <Star className="w-2.5 h-2.5 text-white fill-white" />}
+                </div>
+              </div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300 select-none">Mark as Featured</span>
+            </label>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {entry.featured && <span className="text-[10px] font-bold uppercase text-accent">Featured</span>}
-          <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted hover:text-red-500 transition">
-            <Trash2 className="w-4 h-4" />
-          </button>
-          {open ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
+      </StepSection>
+
+      {/* Step 2 — Links */}
+      <StepSection number={2} title="Links & URLs" completed={step2Done}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className={`${labelClass} flex items-center gap-1.5`}><Globe className="w-3.5 h-3.5" /> Live Demo URL</label>
+            <input type="url" value={entry.liveUrl || ""}
+              onChange={(e) => set("liveUrl", e.target.value)}
+              placeholder="https://your-project.com" className={inputClass} />
+          </div>
+          <div className="space-y-1.5">
+            <label className={`${labelClass} flex items-center gap-1.5`}><Github className="w-3.5 h-3.5" /> GitHub Repository</label>
+            <input type="url" value={entry.githubUrl || ""}
+              onChange={(e) => set("githubUrl", e.target.value)}
+              placeholder="https://github.com/you/repo" className={inputClass} />
+          </div>
         </div>
+      </StepSection>
+
+      {/* Step 3 — Technologies */}
+      <StepSection number={3} title="Technologies & Tags">
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <AnimatePresence>
+              {(entry.technologies || []).map((t, i) => (
+                <motion.span key={`${t}-${i}`} initial={{ opacity:0, scale:0.9 }} animate={{ opacity:1, scale:1 }} exit={{ opacity:0, scale:0.9 }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/20 text-[12px] font-medium">
+                  {t}
+                  <button type="button" onClick={() => set("technologies", entry.technologies.filter((_, j) => j !== i))}
+                    className="opacity-50 hover:opacity-100"><X className="w-3 h-3" /></button>
+                </motion.span>
+              ))}
+            </AnimatePresence>
+          </div>
+          <div className="flex gap-2">
+            <input type="text" value={techInput} onChange={(e) => setTechInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTech(); } }}
+              placeholder="e.g. React, Node.js, PostgreSQL"
+              className={`${inputClass} flex-1`} />
+            <button type="button" onClick={addTech}
+              className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 text-[13px] font-semibold hover:bg-violet-50 hover:border-violet-300 dark:hover:bg-violet-500/10 dark:hover:border-violet-500/40 transition-all shrink-0 flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
+        </div>
+      </StepSection>
+    </EntryCard>
+  );
+}
+
+function NoPortfolioPrompt() {
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
+      <div className="w-20 h-20 rounded-3xl bg-violet-500/10 flex items-center justify-center mb-5 text-violet-500">
+        <FolderOpen className="w-10 h-10" />
       </div>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} style={{ overflow: "hidden" }}>
-            <div className="px-5 pb-5 space-y-4 border-t border-border">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Title <span className="text-red-500 ml-0.5">*</span></label>
-                  <input type="text" value={entry.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. E-commerce Platform"
-                    className={`${inputClass} ${showErrors && errors.title ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`} />
-                  {showErrors && <FieldError msg={errors.title} />}
-                </div>
-                <div>
-                  <label className={labelClass}>Live URL</label>
-                  <input type="url" value={entry.liveUrl || ""} onChange={(e) => set("liveUrl", e.target.value)} placeholder="https://…" className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>GitHub URL</label>
-                  <input type="url" value={entry.githubUrl || ""} onChange={(e) => set("githubUrl", e.target.value)} placeholder="https://github.com/…" className={inputClass} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-muted">
-                    <input type="checkbox" checked={!!entry.featured} onChange={(e) => set("featured", e.target.checked)} className="accent-[var(--color-accent)]" />
-                    Featured project
-                  </label>
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Description</label>
-                <textarea rows={3} value={entry.description || ""} onChange={(e) => set("description", e.target.value)} placeholder="What the project does…" className={`${inputClass} resize-none`} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted mb-2">Technologies</label>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {(entry.technologies || []).map((t, i) => (
-                    <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/10 text-accent rounded-full text-xs font-medium">
-                      {t}
-                      <button type="button" onClick={() => removeTech(i)} className="hover:opacity-70"><X className="w-3 h-3" /></button>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input type="text" value={techInput} onChange={(e) => setTechInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTech(); } }} placeholder="Add technology…" className={`${inputClass} flex-1`} />
-                  <Button type="button" variant="outline" size="sm" onClick={addTech} className="rounded-xl"><Plus className="w-4 h-4" /></Button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No portfolio yet</h2>
+      <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-sm text-sm">Create your first portfolio to start editing Projects.</p>
+      <Link href="/" className="h-10 px-6 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">Create Portfolio</Link>
+    </motion.div>
   );
 }
 
 export default function ProjectsPage() {
-  const { primaryPortfolio, showToast } = useDashboard();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "" });
+  const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
+  const [items,     setItems]     = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [saving,    setSaving]    = useState(false);
+  const [message,   setMessage]   = useState({ text: "", type: "" });
   const [submitted, setSubmitted] = useState(false);
 
   const allErrors = items.map(validateProject);
-  const isValid = allErrors.every((e) => !hasErrors(e));
+  const isValid   = allErrors.every((e) => !hasErrors(e));
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
@@ -138,8 +214,7 @@ export default function ProjectsPage() {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/projects`);
       if (res.ok) {
         const data = await res.json();
-        const raw = Array.isArray(data.projects) ? data.projects : [];
-        setItems(raw.map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
+        setItems((Array.isArray(data.projects) ? data.projects : []).map((e) => ({ ...e, id: e._id || e.id || Date.now() + Math.random() })));
       }
     } catch (_) {}
     setLoading(false);
@@ -148,71 +223,66 @@ export default function ProjectsPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleSave = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setSubmitted(true);
-    if (!isValid) {
-      setMessage({ text: "Please fix the errors above before saving.", type: "error" });
-      return;
-    }
+    if (!isValid) { setMessage({ text: "Please fix the errors above before saving.", type: "error" }); return; }
     setSaving(true);
     setMessage({ text: "", type: "" });
-    const payload = items.map(({ id, ...rest }) => rest);
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/projects`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(items.map(({ id, ...rest }) => rest)),
       });
       const data = await res.json();
-      if (data?.success) {
-        setMessage({ text: "Projects saved.", type: "success" });
-        setSubmitted(false);
-        showToast?.("Projects updated.", "success");
-      } else {
-        setMessage({ text: data?.error || "Save failed.", type: "error" });
-      }
-    } catch {
-      setMessage({ text: "Something went wrong.", type: "error" });
-    } finally {
-      setSaving(false);
-    }
+      if (data?.success) { setMessage({ text: "Projects saved.", type: "success" }); setSubmitted(false); showToast?.("Projects updated.", "success"); }
+      else setMessage({ text: data?.error || "Save failed.", type: "error" });
+    } catch { setMessage({ text: "Something went wrong.", type: "error" }); }
+    finally  { setSaving(false); }
   };
 
-  if (!primaryPortfolio && !loading) return <NoPortfolioPrompt />;
-  if (loading) return <LoadingPage message="Loading projects…" />;
+  if (loadingPortfolios || loading) return <LoadingPage message="Loading your projects…" />;
+  if (!primaryPortfolio) return <NoPortfolioPrompt />;
 
   return (
-    <SectionPageLayout title="Projects" description="Portfolio projects with links and technologies.">
-      <form onSubmit={handleSave} className="space-y-6">
-        <SectionCard
-          title="Projects"
-          description={`${items.length} project${items.length !== 1 ? "s" : ""} added.`}
-          action={
-            <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [newEntry(), ...p])} className="rounded-xl">
-              <Plus className="w-4 h-4 mr-1.5" /> Add Project
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {items.length === 0 && <p className="text-sm text-muted text-center py-6 rounded-xl bg-subtle/30 border border-dashed border-border">No projects yet. Click &quot;Add Project&quot; to get started.</p>}
-            <AnimatePresence initial={false}>
-              {items.map((item, idx) => (
-                <motion.div key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}>
-                  <ProjectsCard
-                    entry={item}
-                    errors={allErrors[idx]}
-                    showErrors={submitted}
-                    onChange={(updated) => setItems((p) => p.map((x) => x.id === item.id ? updated : x))}
-                    onRemove={() => setItems((p) => p.filter((x) => x.id !== item.id))}
-                  />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        </SectionCard>
-        {message.text && <MessageBanner text={message.text} type={message.type} />}
-        <SaveBar saving={saving} saveLabel="Save Projects" />
-      </form>
-    </SectionPageLayout>
+    <form onSubmit={handleSave}>
+      <SectionPageLayout
+        title="Projects"
+        description="Showcase the work you're most proud of."
+        icon={<FolderOpen className="w-7 h-7" />}
+        preview={<ProjectPreview entry={items[items.length - 1] ?? null} />}
+        tips={TIPS}
+        tipsTitle="Tips for Your Projects"
+        saving={saving}
+      >
+        <div className="space-y-5">
+          <AnimatePresence initial={false}>
+            {items.length === 0 ? (
+              <motion.div key="empty" initial={{ opacity:0 }} animate={{ opacity:1 }}
+                className="flex flex-col items-center justify-center py-16 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/[0.07] text-center">
+                <div className="w-12 h-12 rounded-2xl bg-violet-500/10 flex items-center justify-center text-violet-500 mb-4"><FolderOpen className="w-6 h-6" /></div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">No projects yet</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Add your best work to impress visitors.</p>
+                <button type="button" onClick={() => setItems([newEntry()])}
+                  className="h-9 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">Add your first project</button>
+              </motion.div>
+            ) : items.map((item, idx) => (
+              <motion.div key={item.id} initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, scale:0.97, transition:{ duration:0.15 } }}>
+                <ProjectEntry entry={item} index={idx} errors={allErrors[idx]} showErrors={submitted} isOnly={items.length === 1}
+                  portfolioId={primaryPortfolio?.id} onError={(msg, type) => showToast?.(msg, type)}
+                  onChange={(u) => setItems((p) => p.map((x) => x.id === item.id ? u : x))}
+                  onRemove={() => setItems((p) => p.filter((x) => x.id !== item.id))} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
+          {message.text && <MessageBanner text={message.text} type={message.type} />}
+
+          <button type="button" onClick={() => setItems((p) => [...p, newEntry()])}
+            className="w-full flex items-center justify-center gap-2 h-11 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/[0.09] text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-violet-400 dark:hover:border-violet-500/50 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-500/5 transition-all">
+            <Plus className="w-4 h-4" /> Add Another Project
+          </button>
+        </div>
+      </SectionPageLayout>
+    </form>
   );
 }

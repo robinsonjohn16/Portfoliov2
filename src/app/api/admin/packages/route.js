@@ -1,14 +1,7 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { Package } from "@/models/package.model";
-
-async function requireAdmin(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  if (token.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
-  return { ok: true };
-}
+import { requireAdmin, apiError } from "@/lib/api-helpers";
 
 /**
  * GET /api/admin/packages
@@ -17,9 +10,7 @@ async function requireAdmin(request) {
 export async function GET(request) {
   try {
     const auth = await requireAdmin(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
-    }
+    if (!auth.ok) return apiError(auth.error, auth.status);
     await connectDB();
     const packages = await Package.find({}).sort({ order: 1 }).select("_id name slug isTrial").lean();
     return NextResponse.json({

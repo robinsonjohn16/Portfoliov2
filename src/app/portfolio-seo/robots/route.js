@@ -3,14 +3,9 @@ import { headers } from "next/headers";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { Portfolio } from "@/models/portfolio.model";
+import { APP_CONFIG } from "@/lib/config";
 
-const MAIN_DOMAIN = (
-  process.env.NEXT_PUBLIC_MAIN_DOMAIN ||
-  process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
-  "localhost:3000"
-)
-  .trim()
-  .toLowerCase();
+const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
 function extractSubdomain(host) {
   const rootDomain = MAIN_DOMAIN.split(":")[0];

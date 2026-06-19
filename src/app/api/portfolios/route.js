@@ -6,6 +6,7 @@ import { Domain } from "@/models/domain.model";
 import { Template } from "@/models/template.model";
 import { resolveTemplateId, getDefaultTemplateId } from "@/lib/template-resolve";
 import { createPortfolioSchema, formatZodError } from "@/lib/validations/portfolio.schemas";
+import { APP_CONFIG } from "@/lib/config";
 
 function isValidObjectId(v) {
   return v && typeof v === "string" && v.length === 24 && /^[a-f0-9]{24}$/i.test(v);
@@ -63,12 +64,21 @@ export async function POST(request) {
       );
     }
 
+    // One portfolio per user — hard limit enforced server-side
+    const existingPortfolio = await Portfolio.findOne({ userId }).select("_id").lean();
+    if (existingPortfolio) {
+      return NextResponse.json(
+        { error: "You already have a portfolio. Edit your existing one instead of creating a new one." },
+        { status: 409 }
+      );
+    }
+
     const templateIdResolved = portfolioData.templateId
       ? await resolveTemplateId(portfolioData.templateId, Template)
       : await getDefaultTemplateId(Template);
 
     // Unique slug: subdomain must be unique (stored only in Domain)
-    const rootHost = (process.env.NEXT_PUBLIC_MAIN_DOMAIN || process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000").split(":")[0];
+    const rootHost = APP_CONFIG.mainDomain.split(":")[0];
     const subdomainHost = `${slug}.${rootHost}`;
     const existingDomain = await Domain.findOne({ type: "subdomain", $or: [{ slug }, { domain: subdomainHost }] });
     if (existingDomain) {
@@ -201,19 +211,6 @@ export async function GET(request) {
 
     const portfolioIds = portfolios.map((p) => p._id);
 
-    // 2. Slug: portfolioId → subdomain Domain → slug
-    const subdomainDomains = await Domain.find({
-      portfolioId: { $in: portfolioIds },
-      type: "subdomain",
-    })
-      .select("portfolioId slug")
-      .lean();
-    const slugByPortfolioId = {};
-    subdomainDomains.forEach((d) => {
-      slugByPortfolioId[d.portfolioId.toString()] = d.slug || "";
-    });
-
-    // 3. machineName: templateId (ObjectId) → Template → machineName
     const templateIdSet = [
       ...new Set(
         portfolios
@@ -221,9 +218,21 @@ export async function GET(request) {
           .filter((id) => id && isValidObjectId(id))
       ),
     ];
-    const templateDocs = templateIdSet.length
-      ? await Template.find({ _id: { $in: templateIdSet } }).select("_id machineName").lean()
-      : [];
+
+    // 2 & 3 — run in parallel; neither depends on the other
+    const [subdomainDomains, templateDocs] = await Promise.all([
+      Domain.find({ portfolioId: { $in: portfolioIds }, type: "subdomain" })
+        .select("portfolioId slug")
+        .lean(),
+      templateIdSet.length
+        ? Template.find({ _id: { $in: templateIdSet } }).select("_id machineName").lean()
+        : Promise.resolve([]),
+    ]);
+
+    const slugByPortfolioId = {};
+    subdomainDomains.forEach((d) => {
+      slugByPortfolioId[d.portfolioId.toString()] = d.slug || "";
+    });
     const machineNameById = {};
     templateDocs.forEach((t) => {
       machineNameById[t._id.toString()] = t.machineName.trim().toLowerCase();

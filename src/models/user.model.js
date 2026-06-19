@@ -68,11 +68,39 @@ const userSchema = new mongoose.Schema(
       default: 50,
       min: 0,
     },
+
+    // Last one-time payment record (filled by /api/payments/razorpay/verify)
+    payment: {
+      razorpayOrderId:   { type: String, default: null },
+      razorpayPaymentId: { type: String, default: null },
+      planId:            { type: String, default: null },
+      billing:           { type: String, default: null },
+      paidAt:            { type: Date,   default: null },
+    },
+
+    // Recurring subscription (filled by webhook or subscription checkout)
+    subscription: {
+      razorpaySubscriptionId: { type: String, default: null },
+      // active | cancelled | halted | pending | null
+      status:             { type: String, default: null },
+      planId:             { type: String, default: null },
+      billing:            { type: String, default: null },
+      currentPeriodStart: { type: Date,   default: null },
+      currentPeriodEnd:   { type: Date,   default: null },
+      // true = access continues until period end, then stops
+      cancelAtPeriodEnd:  { type: Boolean, default: false },
+    },
   },
   {
     timestamps: true,
   }
 );
+
+// Explicit (MongoDB would create one for unique:true, but explicit is unambiguous)
+userSchema.index({ email: 1 });
+// Admin user-list queries filter by package and role frequently
+userSchema.index({ packageId: 1 });
+userSchema.index({ role: 1 });
 
 export const User =
   mongoose.models?.User || mongoose.model("User", userSchema);

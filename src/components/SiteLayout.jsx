@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Briefcase, LogIn, User, Sparkles, ArrowRight, Moon, Sun } from "lucide-react";
+import { APP_CONFIG, STORAGE_KEYS } from "@/lib/config";
 
 export function SiteLayout({ children }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -17,6 +19,7 @@ export function SiteLayout({ children }) {
   const isPortfolioPage = pathname?.startsWith("/portfolio");
   const isHome = pathname === "/";
   const isLoginPage = pathname === "/login";
+  const isEmbeddedPreview = searchParams?.get("previewMode") === "1";
   const [user, setUser] = useState(null);
 
   useEffect(() => {
@@ -25,7 +28,7 @@ export function SiteLayout({ children }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw = localStorage.getItem("foliocraft_user");
+      const raw = localStorage.getItem(STORAGE_KEYS.user);
       if (raw) setUser(JSON.parse(raw));
     } catch (_) {}
   }, []);
@@ -34,7 +37,7 @@ export function SiteLayout({ children }) {
   const toggleTheme = () => setTheme(isDark ? "light" : "dark");
 
   // Portfolio (subdomain) pages render their own full layout — no app shell
-  if (isEditPage || isBuilderPage || isPortfolioPage) {
+  if (isEditPage || isBuilderPage || isPortfolioPage || isEmbeddedPreview) {
     return <>{children}</>;
   }
 
@@ -60,9 +63,14 @@ export function SiteLayout({ children }) {
               className="flex items-center gap-2 font-display font-semibold tracking-tight text-lg text-[var(--color-ink)] hover:opacity-80 transition-opacity"
             >
               <Briefcase className="h-5 w-5 text-[var(--color-accent)]" />
-              <span>FolioCraft</span>
+              <span>{APP_CONFIG.appName}</span>
             </Link>
             <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[var(--color-muted)]">
+              {isHome && (
+                <Link href="/#features" className="hover:text-[var(--color-ink)] transition-colors">
+                  Features
+                </Link>
+              )}
               <Link href="/templates" className="hover:text-[var(--color-ink)] transition-colors">
                 Templates
               </Link>
@@ -131,7 +139,7 @@ export function SiteLayout({ children }) {
               <div className="md:col-span-2">
                 <Link href="/" className="inline-flex items-center gap-2 font-display font-semibold text-xl text-[var(--color-ink)] mb-4">
                   <Sparkles className="h-5 w-5 text-[var(--color-accent)]" />
-                  FolioCraft
+                  {APP_CONFIG.appName}
                 </Link>
                 <p className="text-sm text-[var(--color-muted)] max-w-xs leading-relaxed">
                   Your portfolio, crafted in seconds. No code, no hassle—just your best work, one link away.
@@ -157,7 +165,7 @@ export function SiteLayout({ children }) {
               </div>
             </div>
             <div className="mt-12 pt-8 border-t border-[var(--color-border)] flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[var(--color-muted)]">
-              <span>&copy; {new Date().getFullYear()} FolioCraft. All rights reserved.</span>
+              <span>&copy; {new Date().getFullYear()} {APP_CONFIG.appName}. All rights reserved.</span>
               <span className="text-[var(--color-ink)]/70">Built for professionals who ship.</span>
             </div>
           </div>

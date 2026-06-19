@@ -20,6 +20,18 @@ const analyticsDailySchema = new mongoose.Schema(
     pageCounts: { type: mongoose.Schema.Types.Mixed, default: {} },
     /** Map of referrer (domain or "direct") -> count */
     referrerCounts: { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Device breakdown counts */
+    deviceCounts: {
+      desktop: { type: Number, default: 0 },
+      mobile:  { type: Number, default: 0 },
+      tablet:  { type: Number, default: 0 },
+    },
+    /** ISO 3166-1 alpha-2 country code → count (from CF-IPCountry header) */
+    countryCounts:  { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Hour of day (0–23 as string key) → count (UTC) */
+    hourCounts:     { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Browser name → count (Chrome, Firefox, Safari, Edge, Opera, Other) */
+    browserCounts:  { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   {
     timestamps: true,

@@ -16,7 +16,17 @@ import { Pricing } from "../src/models/pricing.model.js";
 
 // ─── Seed data ────────────────────────────────────────────────────────────────
 
-const SEED_EMAIL = "robinson@foliocraft.demo";
+const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "portfolify.io").trim();
+const BRAND_DOMAIN = (
+  process.env.NEXT_PUBLIC_BRAND_DOMAIN ||
+  process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
+  process.env.NEXT_PUBLIC_MAIN_DOMAIN ||
+  "portfolify.io"
+)
+  .trim()
+  .toLowerCase()
+  .split(":")[0];
+const SEED_EMAIL = process.env.SEED_EMAIL || `robinson@${BRAND_DOMAIN}.demo`;
 const SEED_PASSWORD = "Robinson@123";
 const SEED_SLUG = "robinson";
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
@@ -32,7 +42,7 @@ const PORTFOLIO_DATA = {
     tagline: "I turn complex problems into elegant, user-friendly experiences.",
     avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=robinson",
     location: "Mumbai, India",
-    email: "robinson@foliocraft.demo",
+    email: SEED_EMAIL,
     phone: "+91 98765 43210",
     website: "https://robinson.localhost:3000",
     resumeUrl: "",
@@ -309,6 +319,26 @@ async function seed() {
         letterSpacing:   "0",
       },
     },
+    {
+      name: "Aurora",
+      machineName: "aurora",
+      description: "Premium, modern personal portfolio with bold typography, animated aurora hero, and smooth interactions. Built for professionals who want to stand out.",
+      image: "https://picsum.photos/seed/aurora/800/600",
+      order: 3,
+      defaultCustomization: {
+        primaryColor:    "#7c3aed",
+        secondaryColor:  "#06b6d4",
+        backgroundColor: "#ffffff",
+        textColor:       "#0b1020",
+        textMutedColor:  "#5b6477",
+        borderRadius:    "18px",
+        headingFont:     "",
+        bodyFont:        "",
+        fontSize:        "16",
+        lineHeight:      "1.6",
+        letterSpacing:   "0",
+      },
+    },
   ];
   for (const t of TEMPLATES_SEED) {
     await Template.findOneAndUpdate(
@@ -325,12 +355,12 @@ async function seed() {
       name: "Free",
       machineName: "free",
       tagline: "Get started in seconds",
-      description: "Perfect for trying FolioCraft and sharing your work with a single portfolio.",
+      description: `Perfect for trying ${APP_NAME} and sharing your work with a single portfolio.`,
       priceMonthly: 0,
       priceYearly: 0,
       features: [
         "1 portfolio",
-        "FolioCraft subdomain (you.foliocraft.com)",
+        `${APP_NAME} subdomain (you.${BRAND_DOMAIN})`,
         "All core templates",
         "AI-powered generation from resume",
         "Basic customization",

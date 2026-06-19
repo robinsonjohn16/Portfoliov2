@@ -58,6 +58,7 @@ const skillsSchema = z.array(skillSchema).optional();
 const experienceSchema = z.object({
   role: z.string().min(1, "Role / Title is required"),
   company: z.string().min(1, "Company is required"),
+  logo: z.string().optional(),
   location: z.string().optional(),
   type: z.string().optional(),
   description: z.string().optional(),
@@ -71,6 +72,7 @@ const experienceArraySchema = z.array(experienceSchema).optional();
 
 const educationSchema = z.object({
   institution: z.string().min(1, "Institution is required"),
+  logo: z.string().optional(),
   school: z.string().optional(),
   degree: z.string().optional(),
   field: z.string().optional(),
@@ -105,6 +107,7 @@ const projectsSchema = z.array(projectSchema).optional();
 const certificationSchema = z.object({
   title: z.string().min(1, "Title is required"),
   issuer: z.string().optional(),
+  logo: z.string().optional(),
   issueDate: z.string().optional(),
   expiryDate: z.string().optional(),
   credentialUrl: z.string().optional(),

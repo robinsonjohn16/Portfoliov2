@@ -1,75 +1,102 @@
 import GoogleProvider from "next-auth/providers/google";
+import CredentialsProvider from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Package } from "@/models/package.model";
+import { TRIAL_DAYS } from "@/lib/config";
 
-/**
- * NextAuth configuration.
- *
- * Strategy : JWT (no DB session table)
- * Provider : Google only
- * Flow     : On first sign-in → upsert User doc + Account doc in MongoDB,
- *            then store MongoDB user _id in the JWT so every API route can
- *            verify the caller without a DB round-trip.
- */
 export const authOptions = {
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
       authorization: {
-        params: {
-          // Always show account chooser so users can switch accounts
-          prompt: "select_account",
-        },
+        params: { prompt: "select_account" },
+      },
+    }),
+
+    CredentialsProvider({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+
+        await connectDB();
+
+        const user = await User.findOne({
+          email: credentials.email.trim().toLowerCase(),
+        }).select("+password");
+
+        if (!user || !user.password) return null;
+
+        const valid = await bcrypt.compare(credentials.password, user.password);
+        if (!valid) return null;
+
+        if (!user.isActive) throw new Error("AccountDisabled");
+
+        if (!user.emailVerified) throw new Error("EmailNotVerified");
+
+        return {
+          id: user._id.toString(),
+          name: user.name,
+          email: user.email,
+          image: user.image ?? null,
+          role: user.role || "user",
+          trialEndsAt: user.trialEndsAt ?? null,
+        };
       },
     }),
   ],
 
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 30 * 24 * 60 * 60,
   },
 
   secret: process.env.NEXTAUTH_SECRET,
 
   callbacks: {
-    /**
-     * Runs after a successful OAuth sign-in, BEFORE the JWT is created.
-     * Upserts the User and Account documents and attaches the MongoDB _id
-     * to the NextAuth `user` object so the `jwt` callback can embed it.
-     */
     async signIn({ user, account }) {
+      // Credentials flow: authorize() already validated everything
+      if (account?.type === "credentials") return true;
+
+      // OAuth flow
       try {
         await connectDB();
 
-        // 1. Upsert user
         let dbUser = await User.findOne({
           email: user.email.trim().toLowerCase(),
         });
 
         if (!dbUser) {
+          // First-time Google sign-in: auto-create account with trial
           const trialPackage = await Package.findOne({ slug: "trial" }).select("_id").lean();
-          const packageId = trialPackage?._id ?? null;
           dbUser = await User.create({
-            name: user.name || "User",
+            name: user.name || user.email.split("@")[0],
             email: user.email.trim().toLowerCase(),
             image: user.image ?? null,
             emailVerified: new Date(),
             role: "user",
             isActive: true,
-            packageId,
+            packageId: trialPackage?._id ?? null,
+            trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
           });
-        } else if (!dbUser.emailVerified) {
-          // Back-fill emailVerified for existing users signing in via Google
+        }
+
+        if (!dbUser.isActive) return "/login?error=AccountDisabled";
+
+        if (!dbUser.emailVerified) {
           await User.updateOne(
             { _id: dbUser._id },
             { $set: { emailVerified: new Date(), image: user.image ?? dbUser.image } }
           );
         }
 
-        // 2. Upsert account
         const accountExists = await Account.exists({
           provider: account.provider,
           providerAccountId: account.providerAccountId,
@@ -83,10 +110,10 @@ export const authOptions = {
           });
         }
 
-        // 3. Attach MongoDB _id and role so jwt() callback can embed them in the token
         user.id = dbUser._id.toString();
         user.image = user.image ?? dbUser.image;
         user.role = dbUser.role || "user";
+        user.trialEndsAt = dbUser.trialEndsAt ?? null;
 
         return true;
       } catch (err) {
@@ -95,24 +122,18 @@ export const authOptions = {
       }
     },
 
-    /**
-     * Called every time a JWT is created or refreshed.
-     * `user` is only present on the very first call (right after signIn).
-     */
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;          // MongoDB _id
+        token.id = user.id;
         token.name = user.name;
         token.email = user.email;
         token.picture = user.image;
         token.role = user.role || "user";
+        token.trialEndsAt = user.trialEndsAt ?? null;
       }
       return token;
     },
 
-    /**
-     * Shapes the session object exposed to the client via `useSession()`.
-     */
     async session({ session, token }) {
       if (session?.user) {
         session.user.id = token.id;
@@ -120,6 +141,7 @@ export const authOptions = {
         session.user.email = token.email;
         session.user.image = token.picture;
         session.user.role = token.role || "user";
+        session.user.trialEndsAt = token.trialEndsAt ?? null;
       }
       return session;
     },

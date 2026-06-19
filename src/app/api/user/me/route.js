@@ -1,51 +1,36 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
-import { Package } from "@/models/package.model";
+import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
 
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
-
-// GET /api/user/me — get current user profile and linked providers
+// GET /api/user/me — current user profile with linked providers
 export async function GET(request) {
   try {
     const userId = await getAuthenticatedUserId(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-    }
+    if (!userId) return apiError("Unauthorized.", 401);
 
     await connectDB();
-    const user = await User.findById(userId)
-      .select("name email image phonecode phone role packageId trialEndsAt aiTokens createdAt +password")
-      .lean();
-    if (!user) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
-    }
 
-    const accounts = await Account.find({ userId }).select("provider").lean();
+    // Parallel: user (with package populated) + OAuth accounts
+    const [user, accounts] = await Promise.all([
+      User.findById(userId)
+        .select("name email image phonecode phone role packageId trialEndsAt aiTokens createdAt +password")
+        .populate("packageId", "_id name slug isTrial")
+        .lean(),
+      Account.find({ userId }).select("provider").lean(),
+    ]);
+
+    if (!user) return apiError("User not found.", 404);
+
     const providers = (accounts || []).map((a) => a.provider?.toLowerCase()).filter(Boolean);
     const hasPassword = !!user.password;
     delete user.password;
 
-    // Resolve package (trial vs paid) for the user
-    let packageInfo = null;
-    if (user.packageId) {
-      const pkg = await Package.findById(user.packageId)
-        .select("_id name slug isTrial")
-        .lean();
-      if (pkg) {
-        packageInfo = {
-          id: pkg._id.toString(),
-          name: pkg.name,
-          slug: pkg.slug,
-          isTrial: pkg.isTrial,
-        };
-      }
-    }
+    const pkg = user.packageId;
+    const packageInfo = pkg
+      ? { id: pkg._id.toString(), name: pkg.name, slug: pkg.slug, isTrial: pkg.isTrial }
+      : null;
 
     return NextResponse.json({
       user: {
@@ -66,23 +51,21 @@ export async function GET(request) {
     });
   } catch (error) {
     console.error("[GET /api/user/me]", error);
-    return NextResponse.json({ error: "Failed to fetch user." }, { status: 500 });
+    return apiError("Failed to fetch user.", 500);
   }
 }
 
-// PATCH /api/user/me — update current user profile
+// PATCH /api/user/me — update name, image, phone
 export async function PATCH(request) {
   try {
     const userId = await getAuthenticatedUserId(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-    }
+    if (!userId) return apiError("Unauthorized.", 401);
 
     let body;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+      return apiError("Invalid request body.");
     }
 
     await connectDB();
@@ -94,14 +77,13 @@ export async function PATCH(request) {
     if (body.phone !== undefined) updateData.phone = body.phone?.trim() || null;
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: "No valid fields to update." }, { status: 400 });
+      return apiError("No valid fields to update.");
     }
 
-    const updated = await User.findByIdAndUpdate(
-      userId,
-      { $set: updateData },
-      { new: true, runValidators: true }
-    ).select("name email image phonecode phone").lean();
+    const updated = await User.findByIdAndUpdate(userId, { $set: updateData }, {
+      new: true,
+      runValidators: true,
+    }).select("name email image phonecode phone").lean();
 
     return NextResponse.json({
       success: true,
@@ -116,6 +98,6 @@ export async function PATCH(request) {
     });
   } catch (error) {
     console.error("[PATCH /api/user/me]", error);
-    return NextResponse.json({ error: "Failed to update user." }, { status: 500 });
+    return apiError("Failed to update user.", 500);
   }
 }
