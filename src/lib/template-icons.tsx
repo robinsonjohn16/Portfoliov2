@@ -128,6 +128,35 @@ export const PLATFORM_REGISTRY: Record<string, PlatformDef> = {
       "M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm0 1.5a8.5 8.5 0 0 1 5.47 2A13.3 13.3 0 0 1 14.7 7H9.3a13.3 13.3 0 0 1 2.7-3.5zm-2.15.36A14.8 14.8 0 0 0 7.7 7H4.5a8.52 8.52 0 0 1 5.35-3.14zm4.3 0A8.52 8.52 0 0 1 19.5 7h-3.2a14.8 14.8 0 0 0-2.15-3.14zM3.87 8.5h3.67A19.9 19.9 0 0 0 7.2 12c0 1.2.1 2.35.34 3.5H3.87A8.47 8.47 0 0 1 3.5 12c0-1.22.13-2.4.37-3.5zm5.2 0h5.86A18.4 18.4 0 0 1 15.3 12a18.4 18.4 0 0 1-.37 3.5H9.07A18.4 18.4 0 0 1 8.7 12c0-1.22.12-2.4.37-3.5zm7.39 0h3.67c.24 1.1.37 2.28.37 3.5s-.13 2.4-.37 3.5h-3.67c.24-1.15.34-2.3.34-3.5a19.9 19.9 0 0 0-.34-3.5zM4.5 17h3.2a14.8 14.8 0 0 0 2.15 3.14A8.52 8.52 0 0 1 4.5 17zm4.8 0h5.4a13.3 13.3 0 0 1-2.7 3.5A13.3 13.3 0 0 1 9.3 17zm7.2 0h3.2a8.52 8.52 0 0 1-5.35 3.14A14.8 14.8 0 0 0 16.5 17z",
     ],
   },
+  link: {
+    label: "Link",
+    brandColor: "#64748b",
+    brandColorLight: "#94a3b8",
+    viewBox: "0 0 24 24",
+    paths: [
+      "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
+      "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+    ],
+  },
+  email: {
+    label: "Email",
+    brandColor: "#6366f1",
+    brandColorLight: "#818cf8",
+    viewBox: "0 0 24 24",
+    paths: [
+      "M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z",
+      "M22 6l-10 7L2 6",
+    ],
+  },
+  award: {
+    label: "Award",
+    brandColor: "#d97706",
+    brandColorLight: "#f59e0b",
+    viewBox: "0 0 24 24",
+    paths: [
+      "M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.3L12 14.8 7.2 16.8l.9-5.3L4.2 7.7l5.4-.8L12 2z",
+    ],
+  },
 };
 
 // canonical render order for social link rows
@@ -334,6 +363,18 @@ export function getPlatformColor(platform: string): string {
  */
 export function getPlatformLabel(platform: string): string {
   return PLATFORM_REGISTRY[platform?.toLowerCase?.() ?? ""]?.label ?? platform;
+}
+
+/** Match a custom link label/url to a known platform key for template icons. */
+export function resolvePlatformFromLabel(label = "", url = ""): string {
+  const haystack = `${label} ${url}`.toLowerCase();
+  for (const key of SOCIAL_ORDER) {
+    if (haystack.includes(key)) return key;
+  }
+  if (haystack.includes("twitter.com") || haystack.includes("x.com")) return "twitter";
+  if (haystack.includes("mailto:") || haystack.includes("email")) return "email";
+  if (haystack.includes("http") || haystack.includes("www.")) return "website";
+  return "link";
 }
 
 /**

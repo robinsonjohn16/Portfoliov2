@@ -1,29 +1,25 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import {
-  CreditCard, ShieldCheck, Zap, ExternalLink, Download,
-  CheckCircle2, AlertTriangle, RefreshCw, Loader2, XCircle,
-} from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Loader2, XCircle, Download, Mail, HelpCircle } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { APP_CONFIG } from "@/lib/config";
-import { useRouter } from "next/navigation";
+import { PLAN_NAMES, PLAN_PRICES, formatAmount as formatPaise, hasBoughtPlan } from "@/lib/plans";
+import { LoadingPage } from "@/components/ui/Loading";
+import { useDashboard } from "../DashboardContext";
+import { dashBtnPrimary, dashBtnSecondary, dashInput, dashLabel } from "@/components/dashboard/ui";
+import PricingView from "../pricing/PricingView";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+const AI_TOKEN_CAP = 50;
+const SUPPORT_EMAIL = `support@${APP_CONFIG.brandDomain || "portfolify.io"}`;
 
 function formatDate(date) {
   if (!date) return "—";
   return new Date(date).toLocaleDateString("en-IN", {
-    year: "numeric", month: "short", day: "numeric",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
   });
-}
-
-function formatAmount(paise, currency = "INR") {
-  const amount = (paise ?? 0) / 100;
-  try {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amount);
-  } catch {
-    return `₹${amount.toFixed(2)}`;
-  }
 }
 
 function capitalize(str) {
@@ -31,85 +27,57 @@ function capitalize(str) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-const PLAN_NAMES = { starter: "Starter", pro: "Pro", business: "Business" };
-
-function planDisplayName(planId, billing) {
-  const name   = PLAN_NAMES[planId] ?? capitalize(planId ?? "");
-  const period = billing === "yearly" ? "Annual" : "Monthly";
-  if (!name) return "—";
-  return `${APP_CONFIG.appName} ${name} (${period})`;
+function formatCardLine(method) {
+  if (method?.last4) {
+    const brand = method.brand ? capitalize(String(method.brand)) : "Card";
+    return `${brand}  •••• ${method.last4}`;
+  }
+  return null;
 }
 
-// ─── Status badge ─────────────────────────────────────────────────────────────
-
-function StatusBadge({ status, cancelAtPeriodEnd }) {
-  if (cancelAtPeriodEnd && status !== "halted") {
-    return (
-      <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-amber-200">
-        <AlertTriangle className="w-3 h-3" />
-        Cancels at period end
-      </span>
-    );
-  }
-  switch (status) {
-    case "active":
-      return (
-        <span className="inline-flex items-center gap-1.5 bg-white text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-blue-200">
-          <ShieldCheck className="w-3 h-3" />
-          Active
-        </span>
-      );
-    case "cancelled":
-      return (
-        <span className="inline-flex items-center gap-1.5 bg-slate-50 text-slate-600 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-slate-200">
-          <XCircle className="w-3 h-3" />
-          Cancelled
-        </span>
-      );
-    case "halted":
-      return (
-        <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-red-200">
-          <AlertTriangle className="w-3 h-3" />
-          Payment failed
-        </span>
-      );
-    default:
-      return null;
-  }
+function formatExpiry(method) {
+  if (!method?.expMonth || !method?.expYear) return null;
+  const mm = String(method.expMonth).padStart(2, "0");
+  const yy = String(method.expYear).slice(-2);
+  return `${mm}/${yy}`;
 }
-
-// ─── Cancel modal ─────────────────────────────────────────────────────────────
 
 function CancelModal({ periodEnd, onConfirm, onClose, cancelling }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
-          <XCircle className="w-6 h-6 text-red-500" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm">
+      <div className="builder-card w-full max-w-sm p-6 shadow-xl">
+        <div className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-500/15 flex items-center justify-center mx-auto mb-4">
+          <XCircle className="w-6 h-6 text-rose-500 dark:text-rose-400" />
         </div>
-        <h3 className="text-[17px] font-semibold text-slate-900 text-center mb-2">
+        <h3 className="text-[17px] font-semibold text-ink text-center mb-2">
           Cancel subscription?
         </h3>
-        <p className="text-[13px] text-slate-500 text-center leading-relaxed mb-6">
+        <p className="text-[13px] text-muted text-center leading-relaxed mb-6">
           Your access continues until{" "}
-          <strong className="text-slate-700">{formatDate(periodEnd)}</strong>.
+          <strong className="text-ink">{formatDate(periodEnd)}</strong>.
           After that your account reverts to the free plan.
         </p>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 h-10 rounded-lg border border-slate-200 text-slate-700 text-[13px] font-semibold hover:border-slate-300 transition-colors"
+            className="flex-1 h-10 rounded-[12px] builder-glass text-[13px] font-semibold text-[#6b7196] dark:text-muted"
           >
             Keep subscription
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={cancelling}
-            className="flex-1 h-10 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+            className="flex-1 h-10 rounded-[12px] bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
           >
             {cancelling ? (
-              <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Cancelling…</>
-            ) : "Yes, cancel"}
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Cancelling…
+              </>
+            ) : (
+              "Yes, cancel"
+            )}
           </button>
         </div>
       </div>
@@ -117,38 +85,98 @@ function CancelModal({ periodEnd, onConfirm, onClose, cancelling }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+function UsageCard({ label, value, pct, note }) {
+  const width = Math.max(0, Math.min(100, Number(pct) || 0));
+  return (
+    <div className="builder-card p-[22px_24px]">
+      <div className="text-[12.5px] font-semibold text-[#8d93b4] dark:text-muted">{label}</div>
+      <div className="text-[26px] font-bold text-ink tracking-[-0.7px] mt-1.5">{value}</div>
+      <div className="h-[7px] rounded-[4px] bg-[#edeef7] dark:bg-white/[0.08] mt-3.5 overflow-hidden">
+        <div
+          className="h-full rounded-[4px] bg-gradient-to-r from-[#4b85ff] to-[#2b6cff] transition-[width] duration-500"
+          style={{ width: `${width}%` }}
+        />
+      </div>
+      <div className="text-[11.5px] text-[#a2a8c6] dark:text-muted font-medium mt-2">{note}</div>
+    </div>
+  );
+}
 
 export default function BillingPage() {
-  const router = useRouter();
+  return (
+    <Suspense fallback={<LoadingPage message="Loading billing…" />}>
+      <BillingPageInner />
+    </Suspense>
+  );
+}
 
-  const [billing, setBilling]     = useState(null);   // subscription data
-  const [invoices, setInvoices]   = useState([]);
-  const [loading, setLoading]     = useState(true);
+function BillingPageInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const forcePlans = searchParams.get("view") === "plans";
+  const {
+    showToast,
+    packageInfo,
+    trialEndsAt: ctxTrialEndsAt,
+    userProfile,
+    portfolios,
+    primaryPortfolio,
+    user,
+  } = useDashboard();
+
+  const [billing, setBilling] = useState(null);
+  const [invoices, setInvoices] = useState([]);
+  const [storage, setStorage] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [toast, setToast]         = useState(null);   // { msg, type }
+  const [showBillingDetails, setShowBillingDetails] = useState(false);
+  const [savingBilling, setSavingBilling] = useState(false);
+  const [billingInfo, setBillingInfo] = useState({
+    company: "",
+    vat: "",
+    address: "",
+    email: "",
+  });
+  const [paymentMethod, setPaymentMethod] = useState(null);
 
-  const showToast = useCallback((msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 4000);
-  }, []);
-
-  // Fetch both subscription info and invoices
   useEffect(() => {
     async function load() {
       try {
-        const [subRes, invRes] = await Promise.all([
+        const calls = [
           fetch("/api/billing/subscription"),
           fetch("/api/billing/invoices"),
-        ]);
+          fetch("/api/billing/info"),
+          fetch("/api/billing/payment-method"),
+        ];
+        if (primaryPortfolio?.id) {
+          calls.push(
+            fetch(
+              `/api/portfolios/${primaryPortfolio.id}/contact-form/submissions?limit=1`
+            )
+          );
+        }
+
+        const [subRes, invRes, infoRes, pmRes, storageRes] = await Promise.all(calls);
+
         if (subRes.ok) {
-          const data = await subRes.json();
-          setBilling(data);
+          setBilling(await subRes.json());
         }
         if (invRes.ok) {
           const data = await invRes.json();
           setInvoices(data.invoices ?? []);
+        }
+        if (infoRes.ok) {
+          const data = await infoRes.json();
+          if (data.billingInfo) setBillingInfo(data.billingInfo);
+        }
+        if (pmRes.ok) {
+          const data = await pmRes.json();
+          setPaymentMethod(data.paymentMethod ?? null);
+        }
+        if (storageRes?.ok) {
+          const data = await storageRes.json();
+          setStorage(data.storage ?? null);
         }
       } catch (err) {
         console.error("Billing load error:", err);
@@ -157,19 +185,19 @@ export default function BillingPage() {
       }
     }
     load();
-  }, []);
+  }, [primaryPortfolio?.id]);
 
   async function handleCancel() {
     setCancelling(true);
     try {
-      const res  = await fetch("/api/billing/subscription", { method: "DELETE" });
+      const res = await fetch("/api/billing/subscription", { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
         setBilling((prev) => ({
           ...prev,
           subscription: {
             ...prev?.subscription,
-            status:            "cancelled",
+            status: "cancelled",
             cancelAtPeriodEnd: true,
           },
         }));
@@ -185,50 +213,131 @@ export default function BillingPage() {
     }
   }
 
-  // Derived values
-  const sub        = billing?.subscription ?? {};
-  const pkg        = billing?.package      ?? {};
-  const payment    = billing?.payment      ?? {};
-  const trialEndsAt = billing?.trialEndsAt;
-  const isActive   = sub.status === "active" || (!sub.status && (pkg.slug === "paid" || !!payment.paidAt));
-  const isTrial    = pkg?.isTrial === true;
-  const planId     = sub.planId  ?? payment.planId ?? null;
+  async function saveBillingInfo() {
+    setSavingBilling(true);
+    try {
+      const res = await fetch("/api/billing/info", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(billingInfo),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Could not save billing details.", "error");
+        return;
+      }
+      if (data.billingInfo) setBillingInfo(data.billingInfo);
+      showToast("Billing details saved.");
+      setShowBillingDetails(false);
+    } catch {
+      showToast("Could not save billing details.", "error");
+    } finally {
+      setSavingBilling(false);
+    }
+  }
+
+  function handleUpdateCard() {
+    // PCI: never collect PAN/CVC here — Razorpay checkout updates the method
+    showToast("You'll update your card securely via Razorpay checkout.", "info");
+    router.push("/dashboard/billing?view=plans");
+  }
+
+  const sub = billing?.subscription ?? {};
+  const pkg = billing?.package ?? packageInfo ?? {};
+  const payment = billing?.payment ?? {};
+  const trialEndsAt = billing?.trialEndsAt ?? ctxTrialEndsAt;
+  const isActive =
+    sub.status === "active" ||
+    (!sub.status && (pkg.slug === "paid" || !!payment.paidAt));
+  const isTrial = pkg?.isTrial === true;
+  const planId = sub.planId ?? payment.planId ?? null;
   const billingCycle = sub.billing ?? payment.billing ?? null;
-  const periodEnd  = sub.currentPeriodEnd ?? trialEndsAt ?? null;
+  const periodEnd = sub.currentPeriodEnd ?? trialEndsAt ?? null;
   const hasAnyPlan = isActive || isTrial;
+  const canCancel = isActive && !isTrial && !sub.cancelAtPeriodEnd;
 
-  const displayName = hasAnyPlan
-    ? (isTrial ? `${APP_CONFIG.appName} Trial` : planDisplayName(planId, billingCycle))
-    : "Free Plan";
+  const planTitle = useMemo(() => {
+    if (isTrial) return `${APP_CONFIG.appName} Trial`;
+    if (!hasAnyPlan) return "Free";
+    const name = PLAN_NAMES[planId] ?? capitalize(planId) ?? "Paid";
+    const pricePaise = PLAN_PRICES[planId]?.[billingCycle === "yearly" ? "yearly" : "monthly"];
+    if (pricePaise != null) {
+      const label = formatPaise(pricePaise, "INR", { decimals: 0 });
+      const per = billingCycle === "yearly" ? "yr" : "mo";
+      return `${name} · ${label}/${per}`;
+    }
+    return name;
+  }, [isTrial, hasAnyPlan, planId, billingCycle]);
 
-  // Price display from invoices (last paid amount)
-  const lastInvoice  = invoices[0] ?? null;
-  const priceDisplay = lastInvoice
-    ? formatAmount(lastInvoice.amount, lastInvoice.currency)
-    : null;
+  const renewLine = useMemo(() => {
+    const parts = [];
+    if (periodEnd) {
+      if (sub.cancelAtPeriodEnd) parts.push(`Access until ${formatDate(periodEnd)}`);
+      else if (isActive) parts.push(`Renews ${formatDate(periodEnd)}`);
+      else if (isTrial) parts.push(`Trial ends ${formatDate(periodEnd)}`);
+      else parts.push(`Expires ${formatDate(periodEnd)}`);
+    } else if (!hasAnyPlan) {
+      parts.push("No active subscription");
+    }
+    parts.push("Razorpay");
+    return parts.join(" · ");
+  }, [periodEnd, sub.cancelAtPeriodEnd, isActive, isTrial, hasAnyPlan]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
-      </div>
-    );
+  const aiRemaining = Number(userProfile?.aiTokens ?? 50);
+  const aiUsed = Math.max(0, AI_TOKEN_CAP - Math.min(aiRemaining, AI_TOKEN_CAP));
+  const aiPct = Math.min(100, Math.round((aiUsed / AI_TOKEN_CAP) * 100));
+
+  const storageUsed = storage?.usedMB ?? 0;
+  const storageLimit = storage?.limitMB ?? 50;
+  const storagePct = Math.min(
+    100,
+    Math.round((storageUsed / Math.max(storageLimit, 1)) * 100)
+  );
+
+  const usageCards = [
+    {
+      label: "AI generations",
+      value:
+        aiRemaining > AI_TOKEN_CAP
+          ? `${aiRemaining} tokens`
+          : `${aiUsed} / ${AI_TOKEN_CAP}`,
+      pct: aiRemaining > AI_TOKEN_CAP ? 8 : aiPct,
+      note:
+        aiRemaining > AI_TOKEN_CAP
+          ? "Extra tokens available"
+          : `${aiRemaining} tokens left`,
+    },
+    {
+      label: "Storage",
+      value: `${storageUsed} / ${storageLimit} MB`,
+      pct: storagePct,
+      note:
+        portfolios.length > 0
+          ? `${portfolios.length} portfolio${portfolios.length === 1 ? "" : "s"} · files & uploads`
+          : "Images and PDFs",
+    },
+  ];
+
+  const cardholder = userProfile?.name || user?.name || "Your name";
+  const cardEmail = userProfile?.email || user?.email || "";
+
+  if (loading) return <LoadingPage message="Loading billing…" />;
+
+  // Unpaid / trial → plans & pricing on this same route
+  // Paid users can open ?view=plans to change plan
+  if (
+    forcePlans ||
+    !hasBoughtPlan({
+      package: billing?.package ?? packageInfo,
+      subscription: billing?.subscription,
+      payment: billing?.payment,
+    })
+  ) {
+    return <PricingView />;
   }
 
   return (
-    <div className="space-y-7 pb-10 w-full max-w-[1280px]">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-[13px] font-medium ${
-          toast.type === "error"
-            ? "bg-red-50 text-red-700 border border-red-200"
-            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-        }`}>
-          {toast.type === "error" ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-          {toast.msg}
-        </div>
-      )}
-
+    <div className="flex flex-col gap-5 pb-10">
       {showCancel && (
         <CancelModal
           periodEnd={periodEnd}
@@ -238,219 +347,251 @@ export default function BillingPage() {
         />
       )}
 
-      {/* Header */}
-      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 px-6 md:px-8 py-7 text-white shadow-lg shadow-blue-500/20">
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-12 w-56 h-56 bg-violet-400/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative">
-          <div className="flex items-center gap-2 text-blue-100/90 text-[12px] font-medium mb-2">
-            <CreditCard className="w-3.5 h-3.5" />
-            <span>Subscription</span>
-          </div>
-          <h1 className="text-[26px] md:text-[30px] font-semibold tracking-tight leading-tight">
-            Billing &amp; payments
-          </h1>
-          <p className="text-blue-100/90 mt-1 text-[14px]">
-            Manage your plan, payment method, and history.
-          </p>
-        </div>
-      </header>
-
-      <div className="grid lg:grid-cols-3 gap-5">
-        {/* ── Plan card ── */}
-        <div className="lg:col-span-2 relative overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 p-6 md:p-7">
-          <div className="absolute top-0 right-0 p-6 opacity-[0.06]">
-            <Zap className="w-32 h-32 text-blue-700 fill-current" />
-          </div>
-          <div className="relative">
-            <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-              <StatusBadge
-                status={sub.status ?? (isActive ? "active" : null)}
-                cancelAtPeriodEnd={sub.cancelAtPeriodEnd}
-              />
-              {priceDisplay && (
-                <div className="text-right">
-                  <span className="text-[26px] font-semibold text-slate-900 tabular-nums">
-                    {priceDisplay}
-                  </span>
-                  <span className="text-[13px] text-slate-500 font-medium">
-                    /{billingCycle === "yearly" ? "year" : "month"}
-                  </span>
-                </div>
-              )}
+      {/* Top: plan + usage */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1fr] gap-[18px]">
+        <div className="rounded-[22px] bg-gradient-to-br from-[#5a68d6] to-[#4553c4] dark:from-[#4f5cc8] dark:to-[#3a48a8] shadow-[0_14px_32px_rgba(69,83,196,0.28)] dark:shadow-[0_14px_32px_rgba(0,0,0,0.35)] p-6 md:p-[24px_26px] text-white">
+          <div className="text-[12.5px] font-semibold opacity-85">Current plan</div>
+          <div className="text-[26px] font-bold tracking-[-0.6px] mt-1.5">{planTitle}</div>
+          <div className="text-[12.5px] opacity-85 mt-2">{renewLine}</div>
+          {sub.cancelAtPeriodEnd && (
+            <div className="mt-2 text-[11.5px] font-semibold bg-white/15 inline-flex px-2.5 py-1 rounded-lg">
+              Cancels at period end
             </div>
-
-            <h2 className="text-[22px] font-semibold text-slate-900 tracking-tight">
-              {displayName}
-            </h2>
-
-            {periodEnd && (
-              <p className="text-slate-600 mt-1.5 text-[13px]">
-                {sub.cancelAtPeriodEnd
-                  ? `Access until ${formatDate(periodEnd)}.`
-                  : isActive
-                    ? `Renews on ${formatDate(periodEnd)}.`
-                    : `Expires on ${formatDate(periodEnd)}.`}
-              </p>
-            )}
-
-            {isActive && !isTrial && (
-              <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {["Unlimited custom domains", "Premium templates", "HD image exports", "Priority support 24/7"].map(
-                  (feat) => (
-                    <li key={feat} className="flex items-center gap-2 text-[13px] text-slate-700">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      {feat}
-                    </li>
-                  )
-                )}
-              </ul>
-            )}
-
-            <div className="mt-6 flex flex-wrap gap-2">
-              {!hasAnyPlan || isTrial ? (
-                <button
-                  onClick={() => router.push("/dashboard/pricing")}
-                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm shadow-blue-500/25"
-                >
-                  Upgrade plan
-                </button>
-              ) : (
-                <>
-                  {billingCycle === "monthly" && !sub.cancelAtPeriodEnd && (
-                    <button
-                      onClick={() => router.push("/dashboard/pricing")}
-                      className="inline-flex items-center gap-1.5 h-10 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm shadow-blue-500/25"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      Switch to yearly
-                    </button>
-                  )}
-                  {isActive && !sub.cancelAtPeriodEnd && (
-                    <button
-                      onClick={() => setShowCancel(true)}
-                      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-md bg-white border border-slate-200 hover:border-red-300 hover:text-red-600 text-slate-700 text-[13px] font-medium transition-colors"
-                    >
-                      Cancel plan
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Side cards ── */}
-        <div className="space-y-5">
-          {/* Payment method (static — Razorpay manages the card) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-semibold text-slate-900">Payment method</h3>
-              <div className="w-7 h-7 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center">
-                <CreditCard className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-md border border-slate-200 bg-slate-50">
-              <div className="w-10 h-7 bg-white border border-slate-200 rounded flex items-center justify-center shrink-0">
-                <span className="font-black text-blue-700 text-[10px] tracking-tighter italic">RZP</span>
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-slate-900 text-[13px]">Razorpay</p>
-                <p className="text-[11px] text-slate-500">Managed securely by Razorpay</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Support */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-[15px] font-semibold text-slate-900 mb-1">Need help?</h3>
-            <p className="text-[13px] text-slate-500 leading-relaxed mb-3">
-              Questions about invoices or your subscription? Our team is here.
-            </p>
-            <a
-              href={`mailto:support@${APP_CONFIG.brandDomain || "portfolify.io"}`}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-semibold transition-colors"
+          )}
+          <div className="flex flex-wrap gap-2.5 mt-[18px]">
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard/billing?view=plans")}
+              className="h-[38px] px-4 rounded-[12px] bg-white/95 text-[#3f4ec9] text-[12.5px] font-bold"
             >
-              Contact support
-              <ExternalLink className="w-3 h-3" />
-            </a>
+              Change plan
+            </button>
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={() => setShowCancel(true)}
+                className="h-[38px] px-4 rounded-[12px] bg-white/18 text-white text-[12.5px] font-semibold hover:bg-white/25 transition-colors"
+              >
+                Cancel
+              </button>
+            ) : !hasAnyPlan || isTrial ? (
+              <button
+                type="button"
+                onClick={() => router.push("/dashboard/billing?view=plans")}
+                className="h-[38px] px-4 rounded-[12px] bg-white/18 text-white text-[12.5px] font-semibold hover:bg-white/25 transition-colors"
+              >
+                Upgrade
+              </button>
+            ) : null}
           </div>
+        </div>
+
+        {usageCards.map((u) => (
+          <UsageCard key={u.label} {...u} />
+        ))}
+      </div>
+
+      {/* Bottom: invoices + payment */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-[18px] items-start">
+        <div className="builder-card p-[22px_24px_10px]">
+          <div className="flex items-center">
+            <div className="text-[15px] font-bold text-ink">Invoices</div>
+            <div className="flex-1" />
+            {invoices.length > 0 && (
+              <a
+                href={`/api/billing/invoices/${invoices[0]._id}/download`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[12.5px] font-semibold text-accent hover:underline"
+              >
+                Download latest
+              </a>
+            )}
+          </div>
+
+          <div className="grid grid-cols-[1.2fr_1fr_1fr_80px] py-3.5 pb-2.5 text-[11px] font-bold text-[#a2a8c6] dark:text-muted uppercase tracking-[0.07em]">
+            <div>Invoice</div>
+            <div>Date</div>
+            <div>Amount</div>
+            <div className="text-right">Status</div>
+          </div>
+
+          {invoices.length === 0 ? (
+            <div className="py-10 text-center border-t border-[#f1f2f9] dark:border-white/10">
+              <p className="text-[13px] text-muted">No invoices yet.</p>
+              <p className="text-[12px] text-[#a2a8c6] dark:text-muted mt-1">
+                Paid invoices will appear here after checkout.
+              </p>
+            </div>
+          ) : (
+            invoices.map((inv) => (
+              <div
+                key={inv._id}
+                className="grid grid-cols-[1.2fr_1fr_1fr_80px] items-center py-3.5 border-t border-[#f1f2f9] dark:border-white/10"
+              >
+                <div className="text-[13px] font-semibold text-ink truncate pr-2">
+                  {inv.invoiceNumber || inv._id}
+                </div>
+                <div className="text-[13px] text-[#6b7196] dark:text-muted">
+                  {formatDate(inv.paidAt)}
+                </div>
+                <div className="text-[13px] font-semibold text-ink tabular-nums">
+                  {formatPaise(inv.amount, inv.currency || "INR")}
+                </div>
+                <div className="text-right flex items-center justify-end gap-1.5">
+                  <span
+                    className={`text-[11.5px] font-bold rounded-lg px-2.5 py-1 ${
+                      inv.status === "paid"
+                        ? "text-[#22a37c] bg-[#e6f8f1] dark:bg-emerald-500/15 dark:text-emerald-400"
+                        : inv.status === "refunded"
+                          ? "text-[#e08234] bg-[#fff2e4] dark:bg-amber-500/15 dark:text-amber-400"
+                          : "text-[#c4425a] bg-[#fdeaee] dark:bg-rose-500/15 dark:text-rose-400"
+                    }`}
+                  >
+                    {capitalize(inv.status || "paid")}
+                  </span>
+                  <a
+                    href={`/api/billing/invoices/${inv._id}/download`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 rounded-lg grid place-items-center text-muted hover:text-accent hover:bg-[#eef0fe] dark:hover:bg-white/10 transition-colors"
+                    title="Download"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="builder-card p-[22px_24px]">
+          <div className="text-[15px] font-bold text-ink">Payment method</div>
+
+          <div className="rounded-2xl bg-gradient-to-br from-[#2b3163] to-[#1f2450] p-5 mt-4 text-white">
+            <div className="flex items-center">
+              <div className="w-[30px] h-5 rounded-[5px] bg-white/30" />
+              <div className="flex-1" />
+              <div className="text-[12px] font-bold opacity-80">RZP</div>
+            </div>
+            <div className="text-[16px] font-semibold tracking-[2.5px] mt-[22px]">
+              {formatCardLine(paymentMethod) ||
+                (hasAnyPlan && !isTrial ? "•••• •••• •••• Razorpay" : "No card on file")}
+            </div>
+            <div className="flex mt-3.5 text-[11.5px] opacity-80">
+              <div className="truncate">{cardholder}</div>
+              <div className="flex-1" />
+              <div>
+                {formatExpiry(paymentMethod) ||
+                  (isActive && !isTrial ? "Managed" : "—")}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2.5 mt-4">
+            <button
+              type="button"
+              onClick={handleUpdateCard}
+              className="flex-1 h-10 rounded-[12px] bg-[#f1f2f9] dark:bg-white/[0.06] text-[12.5px] font-semibold text-[#2b3163] dark:text-ink"
+            >
+              Update card
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowBillingDetails((v) => !v);
+                if (!billingInfo.email && cardEmail) {
+                  setBillingInfo((prev) => ({ ...prev, email: prev.email || cardEmail }));
+                }
+              }}
+              className="flex-1 h-10 rounded-[12px] builder-glass text-[12.5px] font-semibold text-[#6b7196] dark:text-muted"
+            >
+              Billing info
+            </button>
+          </div>
+
+          <p className="mt-3 text-[11.5px] text-muted leading-relaxed">
+            Cards are stored securely by Razorpay — we never see your full card number. Update card opens checkout to change your payment method.
+          </p>
+
+          {showBillingDetails && (
+            <div className="mt-4 rounded-2xl bg-[#f7f8fd] dark:bg-white/[0.03] border border-[#e6e8f3] dark:border-white/10 p-4 flex flex-col gap-3">
+              {[
+                { key: "company", label: "Company" },
+                { key: "vat", label: "VAT / Tax ID" },
+                { key: "address", label: "Billing address" },
+                { key: "email", label: "Billing email" },
+              ].map((f) => (
+                <div key={f.key}>
+                  <label className={dashLabel}>{f.label}</label>
+                  <input
+                    value={billingInfo[f.key] || ""}
+                    onChange={(e) =>
+                      setBillingInfo((prev) => ({ ...prev, [f.key]: e.target.value }))
+                    }
+                    className={dashInput}
+                  />
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={saveBillingInfo}
+                  disabled={savingBilling}
+                  className="flex-1 h-[42px] rounded-[12px] bg-[#2b3163] dark:bg-accent text-white text-[13px] font-bold disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                >
+                  {savingBilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  {savingBilling ? "Saving…" : "Save details"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBillingDetails(false)}
+                  className="h-[42px] px-4 rounded-[12px] builder-glass text-[#6b7196] dark:text-muted text-[13px] font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ── Billing history ── */}
-      <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100">
-          <h2 className="text-[15px] font-semibold text-slate-900">Billing history</h2>
-          <p className="text-[13px] text-slate-500 mt-0.5">Download invoices and review past charges.</p>
+      {/* Contact / billing support */}
+      <div className="builder-card !rounded-[22px] p-6 md:p-[24px_26px]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+          <div className="w-11 h-11 rounded-[14px] bg-accent-soft dark:bg-accent-muted grid place-items-center text-accent shrink-0">
+            <HelpCircle className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[15px] font-bold text-ink">Questions about billing?</h2>
+            <p className="text-[13px] text-[#6b7196] dark:text-muted mt-1 leading-relaxed">
+              Invoices, plan changes, refunds, or seat upgrades — email us and we&apos;ll help.
+            </p>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="inline-flex items-center gap-1.5 mt-2 text-[13px] font-semibold text-accent hover:underline"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {SUPPORT_EMAIL}
+            </a>
+          </div>
+          <div className="flex flex-wrap gap-2.5 shrink-0">
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Billing support")}`}
+              className={`${dashBtnPrimary} !h-10 !px-4 inline-flex items-center`}
+            >
+              Contact support
+            </a>
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard/billing?view=plans")}
+              className={`${dashBtnSecondary} !h-10 !px-4`}
+            >
+              View plans
+            </button>
+          </div>
         </div>
-
-        {invoices.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <p className="text-[13px] text-slate-400">No invoices yet.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="bg-slate-50 text-slate-500">
-                  <th className="text-left px-5 py-3 font-medium">Date</th>
-                  <th className="text-left px-5 py-3 font-medium">Invoice #</th>
-                  <th className="text-left px-5 py-3 font-medium">Description</th>
-                  <th className="text-left px-5 py-3 font-medium">Amount</th>
-                  <th className="text-left px-5 py-3 font-medium">Status</th>
-                  <th className="text-right px-5 py-3 font-medium">Invoice</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv._id} className="border-t border-slate-100 hover:bg-slate-50/60 transition-colors">
-                    <td className="px-5 py-3.5 text-slate-900 font-medium whitespace-nowrap">
-                      {formatDate(inv.paidAt)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-500 font-mono text-[12px]">
-                      {inv.invoiceNumber}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">{inv.description}</td>
-                    <td className="px-5 py-3.5 text-slate-900 font-semibold tabular-nums whitespace-nowrap">
-                      {formatAmount(inv.amount, inv.currency)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ring-1 ${
-                        inv.status === "paid"
-                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                          : inv.status === "refunded"
-                            ? "bg-amber-50 text-amber-700 ring-amber-200"
-                            : "bg-red-50 text-red-700 ring-red-200"
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${
-                          inv.status === "paid"
-                            ? "bg-emerald-500"
-                            : inv.status === "refunded"
-                              ? "bg-amber-500"
-                              : "bg-red-500"
-                        }`} />
-                        {capitalize(inv.status)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <a
-                        href={`/api/billing/invoices/${inv._id}/download`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-8 h-8 rounded-md border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-500 hover:text-blue-600 flex items-center justify-center ml-auto transition-colors"
-                        title={`Download ${inv.invoiceNumber}`}
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      </div>
     </div>
   );
 }

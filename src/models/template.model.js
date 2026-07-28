@@ -34,6 +34,15 @@ const templateSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: () => ({}),
     },
+    customizationFields: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: () => [],
+    },
+    /** Curated color combos — applied into portfolio.customization on click */
+    colorPresets: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: () => [],
+    },
     isDarkMode: {
       type: Boolean,
       default: false,
@@ -41,6 +50,11 @@ const templateSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Next.js hot reload can keep a stale compiled model missing newer paths (e.g. colorPresets).
+if (mongoose.models?.Template && !mongoose.models.Template.schema.path("colorPresets")) {
+  delete mongoose.models.Template;
+}
 
 export const Template =
   mongoose.models?.Template || mongoose.model("Template", templateSchema);

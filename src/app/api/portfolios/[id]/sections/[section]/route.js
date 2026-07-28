@@ -4,24 +4,27 @@ import { Portfolio } from "@/models/portfolio.model";
 import { Domain } from "@/models/domain.model";
 import { Template } from "@/models/template.model";
 import { resolveTemplateDoc, resolveTemplateId } from "@/lib/template-resolve";
-import { getEffectiveCustomization } from "@/lib/template-registry";
+import { getEffectiveCustomization, pickCustomizationForFields } from "@/lib/template-customization";
+import { resolveTemplateColorPresets } from "@/lib/template-color-presets";
 import { sectionSchemas, formatZodError } from "@/lib/validations/portfolio.schemas";
 import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { APP_CONFIG } from "@/lib/config";
+import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
 
 const SECTION_KEYS = [
   "profile", "about", "skills", "experience", "education", "projects",
-  "certifications", "achievements", "testimonials", "socialLinks", "customization",
+  "certifications", "achievements", "testimonials", "publications", "services",
+  "socialLinks", "seo", "sectionVisibility", "sectionOrder", "sectionTitles", "navbar", "customization",
 ];
 const META_KEYS = ["title", "description", "status", "visibility", "templateId"];
 
 function normalizeSectionKey(rawSection) {
   const value = String(rawSection || "").trim();
   if (!value) return "";
-  const lowered = value.toLowerCase();
-  const aliases = { sociallinks: "socialLinks" };
-  return aliases[lowered] || lowered;
+  if (value === "meta") return "meta";
+  const match = SECTION_KEYS.find((key) => key.toLowerCase() === value.toLowerCase());
+  return match || "";
 }
 
 // GET /api/portfolios/[id]/sections/[section] — fetch one section (owner only)
@@ -99,18 +102,20 @@ export async function PATCH(request, { params }) {
     if (!portfolio) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
+    const staleCacheKeys = [];
     const updateData = {};
 
     if (sectionKey === "meta") {
+      const subdomainDomain = await Domain.findOne({ portfolioId: id, type: "subdomain" }).lean();
+      const currentSlug = subdomainDomain?.slug ?? "";
+      const rootHost = APP_CONFIG.mainDomain.split(":")[0];
+
       for (const key of META_KEYS) {
         if (body[key] !== undefined) updateData[key] = body[key];
       }
       if (body.templateId !== undefined) {
         updateData.templateId = await resolveTemplateId(body.templateId, Template);
       }
-
-      const subdomainDomain = await Domain.findOne({ portfolioId: id, type: "subdomain" }).lean();
-      const currentSlug = subdomainDomain?.slug ?? "";
 
       if (body.slug != null && body.slug !== currentSlug) {
         const newSlug = normalizeSlug(body.slug);
@@ -119,14 +124,28 @@ export async function PATCH(request, { params }) {
         if (existingWithSlug && existingWithSlug.portfolioId.toString() !== id) {
           return apiError("A portfolio with this URL slug already exists.", 409);
         }
-        const rootHost = APP_CONFIG.mainDomain.split(":")[0];
+        if (currentSlug) {
+          staleCacheKeys.push(currentSlug, subdomainDomain?.domain, `${currentSlug}.${rootHost}`);
+        }
         await Domain.updateOne(
           { portfolioId: id, type: "subdomain" },
           { $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug } }
         );
       }
     } else if (SECTION_KEYS.includes(sectionKey)) {
-      updateData[sectionKey] = body;
+      if (sectionKey === "customization") {
+        const templateDoc = await resolveTemplateDoc(portfolio, Template);
+        updateData[sectionKey] = pickCustomizationForFields(
+          body,
+          templateDoc?.customizationFields ?? []
+        );
+      } else if (sectionKey === "sectionTitles") {
+        // Always replace the whole map so cleared headings don't linger.
+        updateData.sectionTitles =
+          body && typeof body === "object" && !Array.isArray(body) ? body : {};
+      } else {
+        updateData[sectionKey] = body;
+      }
     } else {
       return apiError("Invalid section.");
     }
@@ -135,11 +154,34 @@ export async function PATCH(request, { params }) {
       return apiError("No valid fields to update.");
     }
 
+    // Mixed paths (sectionTitles / sectionVisibility) can be dropped by a stale
+    // compiled model during Next hot reload — force the schema path to exist.
+    if (updateData.sectionTitles !== undefined && !Portfolio.schema.path("sectionTitles")) {
+      return apiError("Server schema out of date. Restart the app and try again.", 500);
+    }
+
     const updated = await Portfolio.findByIdAndUpdate(
       id,
       { $set: updateData },
       { new: true, runValidators: true }
     ).lean();
+
+    if (updateData.sectionTitles !== undefined && updated) {
+      const persisted = updated.sectionTitles;
+      const expectedKeys = Object.keys(updateData.sectionTitles);
+      const missing =
+        !persisted ||
+        typeof persisted !== "object" ||
+        expectedKeys.some((key) => persisted[key] !== updateData.sectionTitles[key]);
+      if (missing && expectedKeys.length > 0) {
+        // Fallback write if strict mode silently stripped the Mixed path.
+        await Portfolio.collection.updateOne(
+          { _id: portfolio._id },
+          { $set: { sectionTitles: updateData.sectionTitles } }
+        );
+        updated.sectionTitles = updateData.sectionTitles;
+      }
+    }
 
     // Parallel: domain slug + full template doc (replaces 3 sequential queries)
     const [domainAfter, templateDoc] = await Promise.all([
@@ -147,10 +189,18 @@ export async function PATCH(request, { params }) {
       resolveTemplateDoc(updated, Template),
     ]);
     const machineName = templateDoc?.machineName?.trim()?.toLowerCase() ?? "elegance";
-    const effectiveCustomization = getEffectiveCustomization(
+    const customizationFields = templateDoc?.customizationFields ?? [];
+    const templateDefaultCustomization = pickCustomizationForFields(
       templateDoc?.defaultCustomization ?? {},
-      updated.customization
+      customizationFields
     );
+    const effectiveCustomization = getEffectiveCustomization(
+      templateDefaultCustomization,
+      updated.customization,
+      customizationFields
+    );
+
+    await flushPortfolioCacheForPortfolio(id, staleCacheKeys);
 
     return NextResponse.json({
       success: true,
@@ -161,7 +211,9 @@ export async function PATCH(request, { params }) {
         machineName,
         slug: domainAfter?.slug ?? "",
         templateIsDarkMode: Boolean(templateDoc?.isDarkMode),
-        templateDefaultCustomization: templateDoc?.defaultCustomization ?? {},
+        templateDefaultCustomization,
+        templateCustomizationFields: customizationFields,
+        templateColorPresets: resolveTemplateColorPresets(templateDoc),
         customization: effectiveCustomization,
       },
     });

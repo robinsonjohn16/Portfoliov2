@@ -7,6 +7,9 @@ import { Template } from "@/models/template.model";
 import { resolveTemplateId, getDefaultTemplateId } from "@/lib/template-resolve";
 import { createPortfolioSchema, formatZodError } from "@/lib/validations/portfolio.schemas";
 import { APP_CONFIG } from "@/lib/config";
+import { normalizeSlug } from "@/lib/slug-helpers";
+import { getPublishAccessForUserId } from "@/lib/trial";
+import { activePortfolioFilter } from "@/lib/portfolio-soft-delete";
 
 function isValidObjectId(v) {
   return v && typeof v === "string" && v.length === 24 && /^[a-f0-9]{24}$/i.test(v);
@@ -46,7 +49,16 @@ export async function POST(request) {
       );
     }
     const portfolioData = parsed.data;
-    const slug = portfolioData.slug;
+    const slug = normalizeSlug(portfolioData.slug);
+    if (!slug) {
+      return NextResponse.json(
+        {
+          error: "Choose a valid subdomain. Use letters, numbers, and hyphens — reserved names aren’t allowed.",
+          code: "INVALID_SLUG",
+        },
+        { status: 400 }
+      );
+    }
     const profile = portfolioData.profile || {};
     const about = portfolioData.about || {};
     const skills = portfolioData.skills || [];
@@ -64,11 +76,29 @@ export async function POST(request) {
       );
     }
 
-    // One portfolio per user — hard limit enforced server-side
-    const existingPortfolio = await Portfolio.findOne({ userId }).select("_id").lean();
+    // Trial / paid gate — expired trial cannot publish a new live site
+    const access = await getPublishAccessForUserId(userId);
+    if (!access.ok) {
+      return NextResponse.json(
+        { error: access.reason, code: access.code },
+        { status: 402 }
+      );
+    }
+
+    // One active portfolio per user. Soft-deleted portfolios do not block a new create.
+    const existingPortfolio = await Portfolio.findOne({
+      userId,
+      ...activePortfolioFilter,
+    })
+      .select("_id")
+      .lean();
     if (existingPortfolio) {
       return NextResponse.json(
-        { error: "You already have a portfolio. Edit your existing one instead of creating a new one." },
+        {
+          error: "You already have a portfolio. Edit your existing one instead of creating a new one.",
+          code: "PORTFOLIO_EXISTS",
+          portfolioId: existingPortfolio._id?.toString?.() || existingPortfolio._id,
+        },
         { status: 409 }
       );
     }
@@ -83,7 +113,10 @@ export async function POST(request) {
     const existingDomain = await Domain.findOne({ type: "subdomain", $or: [{ slug }, { domain: subdomainHost }] });
     if (existingDomain) {
       return NextResponse.json(
-        { error: "You already have a portfolio at this URL. Choose a different subdomain." },
+        {
+          error: "That subdomain is already taken. Try another name.",
+          code: "SLUG_TAKEN",
+        },
         { status: 409 }
       );
     }
@@ -103,7 +136,7 @@ export async function POST(request) {
         headline: profile.professionalTitle || profile.headline || "",
         tagline: profile.tagline || "",
         avatar: profile.profileImageUrl || profile.avatar || null,
-        coverImage: profile.coverImage || null,
+        logo: profile.logo || null,
         location: profile.location || "",
         email: profile.email || "",
         phone: profile.phone || "",
@@ -203,8 +236,8 @@ export async function GET(request) {
 
     await connectDB();
 
-    // 1. User's portfolios
-    const portfolios = await Portfolio.find({ userId: token.id })
+    // 1. User's active portfolios (soft-deleted excluded)
+    const portfolios = await Portfolio.find({ userId: token.id, ...activePortfolioFilter })
       .select("title status visibility templateId createdAt updatedAt")
       .sort({ createdAt: -1 })
       .lean();
@@ -235,7 +268,10 @@ export async function GET(request) {
     });
     const machineNameById = {};
     templateDocs.forEach((t) => {
-      machineNameById[t._id.toString()] = t.machineName.trim().toLowerCase();
+      machineNameById[t._id.toString()] =
+        t.machineName?.trim?.().toLowerCase?.() === "elegance"
+          ? "elegance"
+          : "elegance";
     });
 
     // 4. Build response

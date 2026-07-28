@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
+import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
 
 async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -43,6 +44,8 @@ export async function PATCH(request, { params }) {
     if (body.verified !== undefined) updateData.verified = body.verified;
 
     const updated = await Domain.findByIdAndUpdate(id, { $set: updateData }, { new: true }).lean();
+
+    await flushPortfolioCacheForPortfolio(domain.portfolioId.toString());
 
     return NextResponse.json({
       success: true,
@@ -86,6 +89,7 @@ export async function DELETE(request, { params }) {
     }
 
     await Domain.findByIdAndDelete(id);
+    await flushPortfolioCacheForPortfolio(domain.portfolioId.toString(), [domain.domain]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE /api/domains/[id]]", error);

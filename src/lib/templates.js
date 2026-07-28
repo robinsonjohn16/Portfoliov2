@@ -1,44 +1,47 @@
+/**
+ * Static template catalog for marketing pages (/templates, /payments).
+ * Live builder uses GET /api/templates from DB.
+ */
+
 export const TEMPLATES = [
-    {
-      id: "t1",
-      name: "The Minimalist",
-      description: "Clean, typography-focused layout perfect for developers and designers.",
-      image: "https://picsum.photos/seed/minimal/800/600",
-    },
-    {
-      id: "t2",
-      name: "Creative Studio",
-      description: "Bold colors and large imagery for creative professionals.",
-      image: "https://picsum.photos/seed/creative/400/300",
-    },
-    {
-      id: "t3",
-      name: "Executive",
-      description: "Traditional, structured layout for corporate roles.",
-      image: "https://picsum.photos/seed/executive/400/300",
-    },
-    {
-      id: "t4",
-      name: "Dark Mode Pro",
-      description: "Sleek dark theme with neon accents.",
-      image: "https://picsum.photos/seed/dark/400/300",
-    },
-    {
-      id: "t5",
-      name: "Editorial",
-      description: "Magazine-style layout with strong typography.",
-      image: "https://picsum.photos/seed/editorial/400/300",
-    },
-    {
-      id: "t6",
-      name: "Startup",
-      description: "Modern, energetic design for tech founders.",
-      image: "https://picsum.photos/seed/startup/400/300",
-    },
-  ];
-  
-  export function getTemplateById(id) {
-    if (!id) return undefined;
-    return TEMPLATES.find((t) => t.id === id);
-  }
-  
+  {
+    id: "elegance",
+    machineName: "elegance",
+    name: "Elegance",
+    description:
+      "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
+    image: "https://picsum.photos/seed/elegance/800/600",
+  },
+  {
+    id: "writer",
+    machineName: "writer",
+    name: "Writer",
+    description:
+      "Editorial monochrome, Playfair headlines, asymmetric card corners, grayscale image hover.",
+    image: "https://picsum.photos/seed/writer/800/600",
+  },
+  {
+    id: "creative",
+    machineName: "creative",
+    name: "Creative",
+    description:
+      "Bold orange accents, parallax hero cards, motion-rich layout for designers and makers.",
+    image: "https://picsum.photos/seed/creative/800/600",
+  },
+  {
+    id: "care",
+    machineName: "care",
+    name: "Care",
+    description:
+      "Soft clinical blues, floating pill nav, portrait hero. Built for doctors, therapists, and clinics.",
+    image: "https://picsum.photos/seed/care/800/600",
+  },
+];
+
+export function getTemplateById(id) {
+  if (id == null || id === "") return null;
+  const key = String(id).trim().toLowerCase();
+  return (
+    TEMPLATES.find((t) => t.id === key || t.machineName === key) ?? null
+  );
+}

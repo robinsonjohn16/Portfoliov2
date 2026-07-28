@@ -7,15 +7,18 @@
  *
  * Cache-aside pattern:
  *   READ  → try Redis → on miss, hit DB → populate Redis (fire-and-forget)
- *   WRITE → invalidate Redis keys for all known identifiers of that portfolio
+ *   WRITE → flushPortfolioCacheForPortfolio() after any portfolio mutation
  */
 
+import { revalidatePath } from "next/cache";
 import { getRedis } from "./redis";
+import connectDB from "./db";
+import { Domain } from "@/models/domain.model";
 
 const TTL = 3600;
 const PREFIX = "pf:full:v1:";
 
-function key(identifier) {
+function cacheKey(identifier) {
   return `${PREFIX}${identifier.toLowerCase()}`;
 }
 
@@ -32,10 +35,10 @@ export async function getCachedPageData(identifiers) {
   for (const id of identifiers) {
     if (!id) continue;
     try {
-      const hit = await redis.get(key(id));
-      if (hit) return hit; // Upstash returns the parsed object directly
+      const hit = await redis.get(cacheKey(id));
+      if (hit) return hit;
     } catch {
-      return null; // Redis unavailable — fall through to DB
+      return null;
     }
   }
   return null;
@@ -44,7 +47,6 @@ export async function getCachedPageData(identifiers) {
 /**
  * Persist full page data to Redis.
  * Stored under both domainDoc.domain and domainDoc.slug so either lookup hits cache.
- * Called fire-and-forget — never awaited on the hot path.
  */
 export async function setCachedPageData(domainDoc, portfolio, templateDoc) {
   const redis = getRedis();
@@ -54,27 +56,55 @@ export async function setCachedPageData(domainDoc, portfolio, templateDoc) {
   const pipeline = redis.pipeline();
 
   if (domainDoc?.domain) {
-    pipeline.set(key(domainDoc.domain), payload, { ex: TTL });
+    pipeline.set(cacheKey(domainDoc.domain), payload, { ex: TTL });
   }
   if (domainDoc?.slug && domainDoc.slug !== domainDoc.domain) {
-    pipeline.set(key(domainDoc.slug), payload, { ex: TTL });
+    pipeline.set(cacheKey(domainDoc.slug), payload, { ex: TTL });
   }
 
   pipeline.exec().catch(() => {});
 }
 
 /**
- * Delete all cached entries for a portfolio.
- * Pass every domain/slug identifier you know about (current + any that were just changed).
- * Called fire-and-forget after writes.
- *
- * @param {string[]} identifiers - domain strings and slugs to evict
+ * Delete Redis keys by identifier (domain host, slug, etc.).
  */
 export function invalidatePortfolioCache(identifiers) {
   const redis = getRedis();
   if (!redis || !identifiers.length) return;
 
-  const keys = identifiers.filter(Boolean).map(key);
+  const keys = [...new Set(identifiers.filter(Boolean).map(cacheKey))];
   if (!keys.length) return;
   redis.del(...keys).catch(() => {});
+}
+
+/**
+ * Flush all caches for a portfolio after any data change.
+ * - Redis: current domains/slugs + any stale keys (e.g. old slug after rename)
+ * - Next.js: revalidate rendered portfolio pages
+ *
+ * @param {string} portfolioId
+ * @param {string[]} [extraIdentifiers] - stale keys to evict (old slug/domain)
+ */
+export async function flushPortfolioCacheForPortfolio(portfolioId, extraIdentifiers = []) {
+  if (!portfolioId) return;
+
+  await connectDB();
+  const domains = await Domain.find({ portfolioId }).select("domain slug").lean();
+
+  const identifiers = [
+    ...extraIdentifiers,
+    ...domains.flatMap((d) => [d.domain, d.slug]),
+  ];
+
+  invalidatePortfolioCache(identifiers);
+
+  for (const d of domains) {
+    if (d.slug) {
+      try {
+        revalidatePath(`/portfolio/${d.slug}`);
+      } catch {
+        // revalidatePath only works in server contexts; ignore if unavailable
+      }
+    }
+  }
 }

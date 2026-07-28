@@ -32,6 +32,8 @@ const analyticsDailySchema = new mongoose.Schema(
     hourCounts:     { type: mongoose.Schema.Types.Mixed, default: {} },
     /** Browser name → count (Chrome, Firefox, Safari, Edge, Opera, Other) */
     browserCounts:  { type: mongoose.Schema.Types.Mixed, default: {} },
+    /** Customer-useful conversion actions (contact, resume, project, service, form). */
+    eventCounts: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   {
     timestamps: true,

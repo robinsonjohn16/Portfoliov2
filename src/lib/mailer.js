@@ -18,14 +18,15 @@ function getTransport() {
 }
 
 /**
- * @param {{ from?: string, to: string, subject: string, html: string }} options
+ * @param {{ from?: string, to: string, subject: string, html: string, replyTo?: string }} options
  */
-export async function sendMail({ from, to, subject, html }) {
+export async function sendMail({ from, to, subject, html, replyTo }) {
   const defaultFrom = `"${process.env.NEXT_PUBLIC_APP_NAME || "App"}" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`;
   await getTransport().sendMail({
     from: from ?? defaultFrom,
     to,
     subject,
     html,
+    ...(replyTo ? { replyTo } : {}),
   });
 }

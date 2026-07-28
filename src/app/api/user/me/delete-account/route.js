@@ -4,9 +4,9 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Portfolio } from "@/models/portfolio.model";
-import { Domain } from "@/models/domain.model";
 import { AnalyticsEvent } from "@/models/analytics-event.model";
 import { AnalyticsDaily } from "@/models/analytics-daily.model";
+import { softDeletePortfolio } from "@/lib/portfolio-soft-delete";
 
 async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -15,7 +15,7 @@ async function getAuthenticatedUserId(request) {
 
 /**
  * DELETE /api/user/me/delete-account
- * Permanently deletes the current user and all related data.
+ * Soft-deletes portfolios (kept for admin restore), then removes the user account.
  */
 export async function DELETE(request) {
   try {
@@ -26,15 +26,18 @@ export async function DELETE(request) {
 
     await connectDB();
 
-    const portfolios = await Portfolio.find({ userId }).select("_id").lean();
+    const portfolios = await Portfolio.find({ userId }).lean();
     const portfolioIds = portfolios.map((p) => p._id);
+
+    for (const p of portfolios.filter((item) => !item.deletedAt)) {
+      await softDeletePortfolio(p, { deletedBy: userId });
+    }
 
     if (portfolioIds.length > 0) {
       await AnalyticsEvent.deleteMany({ portfolioId: { $in: portfolioIds } });
       await AnalyticsDaily.deleteMany({ portfolioId: { $in: portfolioIds } });
     }
-    await Domain.deleteMany({ userId });
-    await Portfolio.deleteMany({ userId });
+
     await Account.deleteMany({ userId });
     await User.deleteOne({ _id: userId });
 

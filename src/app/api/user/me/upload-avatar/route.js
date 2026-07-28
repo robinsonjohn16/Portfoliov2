@@ -4,8 +4,8 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import path from "path";
 import fs from "fs/promises";
-
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
+import { processUploadedImage } from "@/lib/image-process";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const EXT_MAP = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
 
@@ -35,21 +35,22 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-    if (size > MAX_SIZE) {
+    if (size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
-        { error: "File too large. Maximum size is 5MB." },
+        { error: `File too large. Maximum size is ${MAX_UPLOAD_LABEL}.` },
         { status: 400 }
       );
     }
 
-    const ext = EXT_MAP[type] || "jpg";
     const dir = path.join(process.cwd(), "public", "uploads", "users", userId);
     await fs.mkdir(dir, { recursive: true });
 
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const processed = await processUploadedImage(rawBuffer, type);
+    const ext = processed.ext || EXT_MAP[type] || "webp";
     const filename = `avatar.${ext}`;
     const filepath = path.join(dir, filename);
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(filepath, Buffer.from(bytes));
+    await fs.writeFile(filepath, processed.buffer);
 
     const url = `/uploads/users/${userId}/${filename}`;
 

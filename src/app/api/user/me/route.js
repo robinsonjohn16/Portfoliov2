@@ -4,6 +4,8 @@ import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
 
+const TOUR_ID_RE = /^[a-z0-9_-]{1,40}$/i;
+
 // GET /api/user/me — current user profile with linked providers
 export async function GET(request) {
   try {
@@ -15,7 +17,7 @@ export async function GET(request) {
     // Parallel: user (with package populated) + OAuth accounts
     const [user, accounts] = await Promise.all([
       User.findById(userId)
-        .select("name email image phonecode phone role packageId trialEndsAt aiTokens createdAt +password")
+        .select("name email image phonecode phone role packageId trialEndsAt aiTokens completedTours createdAt +password")
         .populate("packageId", "_id name slug isTrial")
         .lean(),
       Account.find({ userId }).select("provider").lean(),
@@ -47,6 +49,7 @@ export async function GET(request) {
         trialEndsAt: user.trialEndsAt ?? null,
         role: user.role ?? "user",
         aiTokens: user.aiTokens ?? 50,
+        completedTours: Array.isArray(user.completedTours) ? user.completedTours : [],
       },
     });
   } catch (error) {
@@ -55,7 +58,7 @@ export async function GET(request) {
   }
 }
 
-// PATCH /api/user/me — update name, image, phone
+// PATCH /api/user/me — update name, image, phone, or mark a tour complete
 export async function PATCH(request) {
   try {
     const userId = await getAuthenticatedUserId(request);
@@ -76,14 +79,22 @@ export async function PATCH(request) {
     if (body.phonecode !== undefined) updateData.phonecode = body.phonecode?.trim() || null;
     if (body.phone !== undefined) updateData.phone = body.phone?.trim() || null;
 
-    if (Object.keys(updateData).length === 0) {
+    const tourId =
+      typeof body.completedTour === "string" ? body.completedTour.trim() : "";
+    const addTour = tourId && TOUR_ID_RE.test(tourId) ? tourId : null;
+
+    if (Object.keys(updateData).length === 0 && !addTour) {
       return apiError("No valid fields to update.");
     }
 
-    const updated = await User.findByIdAndUpdate(userId, { $set: updateData }, {
+    const update = {};
+    if (Object.keys(updateData).length) update.$set = updateData;
+    if (addTour) update.$addToSet = { completedTours: addTour };
+
+    const updated = await User.findByIdAndUpdate(userId, update, {
       new: true,
       runValidators: true,
-    }).select("name email image phonecode phone").lean();
+    }).select("name email image phonecode phone completedTours").lean();
 
     return NextResponse.json({
       success: true,
@@ -94,6 +105,7 @@ export async function PATCH(request) {
         image: updated.image,
         phonecode: updated.phonecode,
         phone: updated.phone,
+        completedTours: Array.isArray(updated.completedTours) ? updated.completedTours : [],
       },
     });
   } catch (error) {

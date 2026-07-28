@@ -4,8 +4,9 @@ import path from "path";
 import fs from "fs/promises";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
-
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
+import { processUploadedImage } from "@/lib/image-process";
 const ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
@@ -31,7 +32,7 @@ async function getAuthenticatedUserId(request) {
 }
 
 // POST /api/portfolios/[id]/upload-logo
-// Saves logo file and persists customization.logoUrl.
+// Saves logo to profile.logo — used for nav, favicon, and Open Graph preview.
 export async function POST(request, { params }) {
   try {
     const { id } = await params;
@@ -52,8 +53,8 @@ export async function POST(request, { params }) {
         { status: 400 }
       );
     }
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: "File too large. Maximum size is 5MB." }, { status: 400 });
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: `File too large. Maximum size is ${MAX_UPLOAD_LABEL}.` }, { status: 400 });
     }
 
     await connectDB();
@@ -65,23 +66,25 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
-    const ext = EXT_MAP[file.type] || "png";
     const dir = path.join(process.cwd(), "public", "uploads", "portfolios", id);
     await fs.mkdir(dir, { recursive: true });
 
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const processed = await processUploadedImage(rawBuffer, file.type);
+    const ext = processed.ext || EXT_MAP[file.type] || "webp";
     const filename = `logo.${ext}`;
     const filepath = path.join(dir, filename);
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(filepath, Buffer.from(bytes));
+    await fs.writeFile(filepath, processed.buffer);
 
     const logoUrl = `/uploads/portfolios/${id}/${filename}`;
-    portfolio.customization = {
-      ...(portfolio.customization || {}),
-      logoUrl,
-      faviconUrl: logoUrl,
-      ogImageUrl: logoUrl,
+    portfolio.profile = {
+      ...(portfolio.profile || {}),
+      logo: logoUrl,
     };
+
     await portfolio.save();
+
+    await flushPortfolioCacheForPortfolio(id);
 
     const portfolioObj = portfolio.toObject();
     return NextResponse.json({

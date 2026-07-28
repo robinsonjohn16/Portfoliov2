@@ -5,47 +5,43 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
-  Plus,
+  Menu,
   ExternalLink,
   ArrowUpRight,
   ArrowDownRight,
-  Sparkles,
-  Wand2,
-  LayoutTemplate,
-  Upload,
-  Link2,
   Check,
   ArrowRight,
-  ChevronDown,
-  Trophy,
   Eye,
   Users,
   Rocket,
   CheckCircle2,
   MoreVertical,
-  Globe,
   Edit3,
   Lightbulb,
-  Headphones,
   Layout,
-  FileText,
   BarChart3,
-  MousePointer2,
-  Clock,
   AlertTriangle,
   Zap,
 } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
+import {
+  DashCard,
+  dashBtnPrimary,
+  dashBtnSecondary,
+  dashBadge,
+  dashWell,
+} from "@/components/dashboard/ui";
+import GlassTooltip from "@/components/ui/GlassTooltip";
+import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
+import { OVERVIEW_TOUR } from "@/lib/dashboard-tours";
 import { useDashboard } from "../DashboardContext";
 import { getPortfolioSubdomainUrl, getPortfolioSubdomainHost } from "@/lib/portfolio-url";
 import Sparkline from "./_components/Sparkline";
+import UpgradeProCard from "./_components/UpgradeProCard";
 
 const TEMPLATE_GRADIENTS = {
   elegance: "from-slate-700 via-slate-800 to-slate-900",
-  minimal: "from-stone-400 via-stone-500 to-stone-600",
-  care: "from-rose-400 via-pink-500 to-fuchsia-600",
-  nebula: "from-indigo-600 via-violet-600 to-purple-800",
-  default: "from-violet-500 via-purple-600 to-fuchsia-600",
+  default: "from-slate-700 via-slate-800 to-blue-900",
 };
 
 function formatNumber(n) {
@@ -103,7 +99,7 @@ function CircularProgress({ percentage, size = 88, strokeWidth = 7 }) {
           stroke="currentColor"
           strokeWidth={strokeWidth}
           fill="transparent"
-          className="text-slate-100"
+          className="text-muted dark:text-white/[0.08]"
         />
         <circle
           cx={size / 2}
@@ -115,10 +111,10 @@ function CircularProgress({ percentage, size = 88, strokeWidth = 7 }) {
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="text-violet-600 transition-all duration-500"
+          className="text-accent transition-all duration-500"
         />
       </svg>
-      <span className="absolute text-base font-bold text-slate-900 dark:text-white tabular-nums">{percentage}%</span>
+      <span className="absolute text-base font-bold text-ink tabular-nums">{percentage}%</span>
     </div>
   );
 }
@@ -130,6 +126,7 @@ export default function OverviewPage() {
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
   const [analyticsError, setAnalyticsError] = useState(null);
   const [fullPortfolio, setFullPortfolio] = useState(null);
+  const [tourRun, setTourRun] = useState(false);
   const previewContainerRef = useRef(null);
   const [previewLoaded, setPreviewLoaded] = useState(false);
 
@@ -211,14 +208,14 @@ export default function OverviewPage() {
   const templateGradient =
     TEMPLATE_GRADIENTS[primaryPortfolio?.machineName] || TEMPLATE_GRADIENTS.default;
 
-  const hasCustomDomain = !!(fullPortfolio?.url && !fullPortfolio.url.includes("portfolia.com") && !fullPortfolio.url.includes("localhost"));
   const hasSkills = !!(fullPortfolio?.skills?.length > 0 || fullPortfolio?.about?.summary);
   const hasProfilePicture = Boolean(user?.image);
+  const projectCount = fullPortfolio?.projects?.length || 0;
 
   const progressItems = [
-    { label: "Add a custom domain",   done: hasCustomDomain },
     { label: "Add a profile picture", done: hasProfilePicture },
     { label: "Add content & skills",  done: hasSkills },
+    { label: "Add a project", done: projectCount > 0 },
     { label: "Publish your portfolio", done: isLive },
   ];
 
@@ -231,22 +228,24 @@ export default function OverviewPage() {
       value: formatNumber(totals.views),
       trend: viewsTrend,
       series: viewSeries,
-      sparkStroke: "#8b5cf6",
-      sparkFill: "rgba(139, 92, 246, 0.15)",
+      sparkStroke: "#3b82f6",
+      sparkFill: "rgba(59, 130, 246, 0.15)",
       icon: Eye,
-      iconColor: "text-violet-500",
-      iconBg: "bg-violet-50",
+      iconColor: "text-accent",
+      iconBg: "bg-accent-soft dark:bg-accent-muted",
+      href: "/dashboard/analytics",
     },
     {
       label: "Visitors",
       value: formatNumber(totals.uniqueVisitors),
       trend: visitorsTrend,
       series: visitorSeries,
-      sparkStroke: "#3b82f6",
-      sparkFill: "rgba(59, 130, 246, 0.15)",
+      sparkStroke: "#6366f1",
+      sparkFill: "rgba(99, 102, 241, 0.15)",
       icon: Users,
-      iconColor: "text-blue-500",
-      iconBg: "bg-blue-50",
+      iconColor: "text-accent",
+      iconBg: "bg-accent-soft dark:bg-accent-muted",
+      href: "/dashboard/analytics",
     },
     {
       label: "Published",
@@ -256,8 +255,9 @@ export default function OverviewPage() {
       sparkStroke: "#f59e0b",
       sparkFill: "rgba(245, 158, 11, 0.15)",
       icon: Rocket,
-      iconColor: "text-orange-500",
-      iconBg: "bg-orange-50",
+      iconColor: "text-orange-500 dark:text-orange-400",
+      iconBg: "bg-orange-50 dark:bg-orange-500/15",
+      href: "/dashboard/portfolio",
     },
     {
       label: "Completion",
@@ -265,18 +265,18 @@ export default function OverviewPage() {
       trend: null,
       progressBar: completion,
       icon: CheckCircle2,
-      iconColor: "text-emerald-500",
-      iconBg: "bg-emerald-50",
+      iconColor: "text-emerald-500 dark:text-emerald-400",
+      iconBg: "bg-emerald-50 dark:bg-emerald-500/15",
+      href: "/dashboard/portfolio",
     },
   ];
 
   const quickActions = [
-    { label: "Choose Template", icon: Layout, color: "bg-violet-50 text-violet-600" },
-    { label: "AI Content", icon: Sparkles, color: "bg-blue-50 text-blue-600" },
-    { label: "Add Section", icon: Plus, color: "bg-emerald-50 text-emerald-600" },
-    { label: "Analytics", icon: BarChart3, color: "bg-orange-50 text-orange-600" },
-    { label: "Custom Domain", icon: Globe, color: "bg-indigo-50 text-indigo-600" },
-    { label: "More Options", icon: MoreVertical, color: "bg-slate-50 text-slate-600" },
+    { label: "Choose Template", icon: Layout, color: "bg-accent-soft dark:bg-accent-muted text-accent", href: "/dashboard/templates" },
+    { label: "Edit profile", icon: Edit3, color: "bg-accent-soft dark:bg-accent-muted text-accent", href: "/dashboard/portfolio/profile" },
+    { label: "Site menu", icon: Menu, color: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", href: "/dashboard/portfolio/navbar" },
+    { label: "Analytics", icon: BarChart3, color: "bg-orange-50 dark:bg-orange-500/15 text-orange-500 dark:text-orange-400", href: "/dashboard/analytics" },
+    { label: "More Options", icon: MoreVertical, color: "builder-glass text-muted", href: "/dashboard/portfolio" },
   ];
 
   const trialDaysLeft = trialEndsAt ? Math.ceil((new Date(trialEndsAt) - Date.now()) / MS_PER_DAY) : null;
@@ -286,79 +286,149 @@ export default function OverviewPage() {
   const trialUrgent = trialActive && trialDaysLeft <= 2;
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-6 pb-12 font-sans">
+    <div className="max-w-[1400px] mx-auto space-y-6 pb-12 font-builder">
+      <div className="flex items-center justify-end">
+        <TourTrigger onClick={() => setTourRun(true)} label="Dashboard tour" />
+      </div>
 
-      {/* Trial Banner */}
+      {/* Trial Banner — high-attention upgrade nudge */}
       {(trialActive || trialExpired) && (
         <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`flex items-center gap-3 px-4 py-3 rounded-2xl border text-sm font-medium ${
+          initial={{ opacity: 0, y: -10, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: "spring", damping: 22, stiffness: 280 }}
+          className={`relative overflow-hidden rounded-[20px] border ${
             trialExpired
-              ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300"
+              ? "border-rose-400/50 dark:border-rose-500/40"
               : trialUrgent
-              ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300"
-              : "bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-violet-500/30 text-violet-800 dark:text-violet-300"
+              ? "border-amber-400/60 dark:border-amber-500/45"
+              : "border-accent/40 dark:border-accent/35"
           }`}
         >
-          {trialExpired ? (
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
-          ) : (
-            <Clock className="w-4 h-4 shrink-0 text-violet-500" />
-          )}
-          <span>
-            {trialExpired
-              ? "Your free trial has expired. Upgrade to restore full access."
-              : trialUrgent
-              ? `Your trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} — upgrade now to avoid losing access.`
-              : `You have ${trialDaysLeft} days left in your free trial.`}
-          </span>
-          <Link
-            href="/dashboard/pricing"
-            className={`ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+          <div
+            className={`absolute inset-0 ${
               trialExpired
-                ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : "bg-violet-600 hover:bg-violet-700 text-white"
+                ? "bg-gradient-to-r from-rose-500/95 via-rose-600 to-orange-600"
+                : trialUrgent
+                ? "bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"
+                : "bg-gradient-to-r from-accent via-[#3b7cff] to-indigo-600"
             }`}
-          >
-            <Zap className="w-3 h-3" />
-            Upgrade
-          </Link>
+          />
+          {/* Soft highlight + pulse ring for urgency */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_0%_50%,rgba(255,255,255,0.22),transparent_55%)]" />
+          {(trialUrgent || trialExpired) && (
+            <div className="absolute -left-8 top-1/2 -translate-y-1/2 w-40 h-40 rounded-full bg-white/20 blur-2xl animate-pulse" />
+          )}
+
+          <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 px-5 py-4 md:px-6 md:py-5 text-white">
+            <div
+              className={`shrink-0 flex items-center justify-center w-14 h-14 rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm ${
+                trialUrgent || trialExpired ? "animate-[pulse_2.2s_ease-in-out_infinite]" : ""
+              }`}
+            >
+              {trialExpired ? (
+                <AlertTriangle className="w-7 h-7" strokeWidth={2.25} />
+              ) : (
+                <span className="font-builder text-[26px] font-bold tabular-nums leading-none tracking-tight">
+                  {trialDaysLeft}
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-[1.4px] text-white/80 mb-1">
+                {trialExpired ? "Trial ended" : trialUrgent ? "Trial ending soon" : "Free trial"}
+              </p>
+              <p className="text-[16px] md:text-[17px] font-semibold leading-snug tracking-tight">
+                {trialExpired
+                  ? "Your free trial has ended — upgrade to publish again."
+                  : trialUrgent
+                  ? `${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left. Upgrade now to keep your site live.`
+                  : (
+                    <>
+                      You have{" "}
+                      <span className="underline decoration-white/50 underline-offset-4 decoration-2">
+                        {trialDaysLeft} day{trialDaysLeft === 1 ? "" : "s"}
+                      </span>{" "}
+                      left in your free trial.
+                    </>
+                  )}
+              </p>
+              <p className="text-[12.5px] text-white/75 mt-1 leading-relaxed max-w-[52ch]">
+                {trialExpired
+                  ? "Drafts stay safe in your dashboard. Pick a plan when you’re ready."
+                  : "Unlock publishing, custom domains, and premium templates before time runs out."}
+              </p>
+            </div>
+
+            <Link
+              href="/dashboard/pricing"
+              className={`shrink-0 inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl text-[13.5px] font-bold transition-transform active:scale-[0.98] shadow-[0_8px_24px_rgba(0,0,0,0.22)] ${
+                trialExpired || trialUrgent
+                  ? "bg-white text-rose-700 hover:bg-rose-50"
+                  : "bg-white text-accent-hover hover:bg-accent-soft"
+              }`}
+            >
+              <Zap className="w-4 h-4" fill="currentColor" />
+              {trialExpired ? "Upgrade now" : "Upgrade"}
+            </Link>
+          </div>
         </motion.div>
       )}
 
       {/* Top Section: Welcome + Stats + Pro */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* Welcome & Stats */}
-        <div className="xl:col-span-8 bg-[#f5f5fe] dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/60 dark:border-white/[0.07] p-6 md:p-8 shadow-sm relative overflow-hidden">
+        <div className="xl:col-span-8 builder-card p-6 md:p-8 relative overflow-hidden">
           {/* Background Illustration */}
           <div className="absolute top-0 right-0 w-[200px] lg:w-[400px] h-full pointer-events-none hidden md:block z-0">
             <img 
               src="/dashboard_asset.png" 
-              alt="Dashboard Illustration" 
-              className="w-full h-full object-contain object-right-top translate-x-8 -translate-y-2 lg:-translate-y-4 opacity-100"
+              alt="" 
+              className="w-full h-full object-contain object-right-top translate-x-8 -translate-y-2 lg:-translate-y-4 opacity-100 dark:opacity-40"
+              aria-hidden
             />
           </div>
 
           <div className="relative z-10">
-            <div className="mb-6">
-              <h1 className="text-2xl md:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white">
-                Welcome back, {firstName}! 👋
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="mb-6"
+            >
+              <h1 className="font-builder text-2xl md:text-[28px] font-bold tracking-tight text-ink">
+                Welcome back, {firstName}
               </h1>
-              <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm font-medium">
+              <p className="text-muted mt-2 text-sm font-medium">
                 Let&apos;s build something amazing today.
               </p>
-            </div>
+            </motion.div>
 
             {analyticsError && (
-              <p className="mb-3 text-[12px] font-medium text-amber-600 flex items-center gap-1.5">
+              <p className="mb-3 text-[12px] font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 Analytics unavailable — {analyticsError}
               </p>
             )}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {stats.map((stat) => (
-                <div key={stat.label} className="bg-white dark:bg-[#111128] rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.04)] dark:shadow-none border border-slate-100/80 dark:border-white/[0.06] p-3 hover:shadow-[0_4px_24px_rgb(0,0,0,0.06)] transition-shadow flex flex-col relative z-10">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-tour="overview-stats">
+              {stats.map((stat, i) => {
+                const StatTag = stat.href ? Link : "div";
+                const statProps = stat.href ? { href: stat.href } : {};
+                return (
+                <motion.div
+                  key={stat.label}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.05, duration: 0.3 }}
+                >
+                  <StatTag
+                    {...statProps}
+                    className={`${dashWell} flex flex-col relative z-10 h-full transition-[box-shadow,transform,border-color] duration-200 ${
+                      stat.href ? "hover:-translate-y-0.5 hover:border-accent/30 cursor-pointer group" : ""
+                    }`}
+                    aria-label={stat.href ? `${stat.label}: ${stat.value}` : undefined}
+                  >
                   <div className="flex items-center justify-between mb-2">
                     <div className={`w-8 h-8 rounded-full ${stat.iconBg} ${stat.iconColor} flex items-center justify-center shrink-0`}>
                       <stat.icon className="w-4 h-4" />
@@ -366,10 +436,10 @@ export default function OverviewPage() {
                     {stat.trend && <TrendPill value={stat.trend} />}
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-0.5">{stat.label}</p>
-                    <p className="text-xl font-bold text-slate-900 dark:text-white mb-2 leading-tight tabular-nums">{stat.value}</p>
+                    <p className="text-[11px] font-semibold text-muted uppercase tracking-wide mb-0.5">{stat.label}</p>
+                    <p className="text-xl font-bold text-ink mb-2 leading-tight tabular-nums">{stat.value}</p>
                     {stat.progressBar != null ? (
-                      <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-white/50 dark:bg-white/[0.08] overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 rounded-full transition-all duration-1000"
                           style={{ width: `${stat.progressBar}%` }}
@@ -388,8 +458,9 @@ export default function OverviewPage() {
                       </div>
                     ) : null}
                   </div>
-                </div>
-              ))}
+                  </StatTag>
+                </motion.div>
+              );})}
             </div>
           </div>
         </div>
@@ -399,13 +470,9 @@ export default function OverviewPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="xl:col-span-4 flex rounded-[24px] border border-violet-100 overflow-hidden shadow-sm min-h-0 p-0 m-0"
+          className="xl:col-span-4 min-h-0"
         >
-          <img
-            src="/unlock_more_overview.png"
-            alt="Unlock More. Achieve More. Upgrade to Pro"
-            className="w-full h-full min-h-[220px] object-cover object-top"
-          />
+          <UpgradeProCard />
         </motion.div>
       </div>
 
@@ -414,11 +481,13 @@ export default function OverviewPage() {
         {/* Left Column: Portfolio + AI + Quick Actions */}
         <div className="lg:col-span-8 space-y-6">
           {/* Your Portfolio */}
-          <div className="bg-white dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/80 dark:border-white/[0.07] p-6 md:p-7 shadow-sm font-sans">
+          <div data-tour="overview-portfolio">
+          <DashCard className="!p-6 md:!p-7">
             <div className="flex items-center gap-2.5 mb-6">
-              <h2 className="text-[17px] font-bold text-slate-900 dark:text-white tracking-tight">Your Portfolio</h2>
+              <h2 className="font-builder text-[17px] font-bold text-ink tracking-tight">Your Portfolio</h2>
+              <GlassTooltip content="Live status and preview of your public site" icon side="bottom" />
               {isLive && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-semibold border border-emerald-100/80">
+                <span className={`${dashBadge} gap-1.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-100/80 dark:border-emerald-500/20 normal-case tracking-normal`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Live
                 </span>
@@ -430,7 +499,7 @@ export default function OverviewPage() {
               <div className="md:w-[272px] shrink-0">
                 <div
                   ref={previewContainerRef}
-                  className={`aspect-[4/3] rounded-2xl overflow-hidden relative shadow-inner border border-black/10 dark:border-white/[0.08] ${viewUrl ? "bg-slate-100 dark:bg-[#111128]" : `bg-gradient-to-br ${templateGradient}`}`}
+                  className={`aspect-[4/3] rounded-xl overflow-hidden relative shadow-inner border border-white/40 dark:border-white/[0.08] ${viewUrl ? "bg-white/30 dark:bg-white/[0.04]" : `bg-gradient-to-br ${templateGradient}`}`}
                 >
                   {viewUrl ? (
                     <>
@@ -457,16 +526,16 @@ export default function OverviewPage() {
 
                       {/* Skeleton shown while iframe loads */}
                       {!previewLoaded && (
-                        <div className="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-slate-100 dark:bg-[#111128]">
+                        <div className="absolute inset-0 z-10 overflow-hidden rounded-xl bg-white/40 dark:bg-white/[0.04] backdrop-blur-sm">
                           {/* Shimmer sweep */}
                           <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.6s_infinite] bg-gradient-to-r from-transparent via-white/10 dark:via-white/5 to-transparent" />
                           {/* Fake content rows */}
                           <div className="absolute inset-0 p-4 space-y-3">
-                            <div className="h-6 w-2/3 rounded-lg bg-slate-200 dark:bg-white/[0.07]" />
-                            <div className="h-3 w-1/2 rounded-md bg-slate-200 dark:bg-white/[0.05]" />
-                            <div className="mt-4 h-20 w-full rounded-xl bg-slate-200 dark:bg-white/[0.07]" />
-                            <div className="h-3 w-3/4 rounded-md bg-slate-200 dark:bg-white/[0.05]" />
-                            <div className="h-3 w-1/2 rounded-md bg-slate-200 dark:bg-white/[0.05]" />
+                            <div className="h-6 w-2/3 rounded-lg bg-white/50 dark:bg-white/[0.07]" />
+                            <div className="h-3 w-1/2 rounded-md bg-white/40 dark:bg-white/[0.05]" />
+                            <div className="mt-4 h-20 w-full rounded-xl bg-white/50 dark:bg-white/[0.07]" />
+                            <div className="h-3 w-3/4 rounded-md bg-white/40 dark:bg-white/[0.05]" />
+                            <div className="h-3 w-1/2 rounded-md bg-white/40 dark:bg-white/[0.05]" />
                           </div>
                         </div>
                       )}
@@ -475,7 +544,7 @@ export default function OverviewPage() {
                         href={viewUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="absolute inset-0 z-20 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                        className="absolute inset-0 z-20 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         aria-label="Open live portfolio"
                       />
                     </>
@@ -504,57 +573,57 @@ export default function OverviewPage() {
               <div className="flex-1 flex flex-col min-w-0">
                 <div className="flex items-start justify-between">
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                    <h3 className="font-builder text-xl font-bold text-ink tracking-tight flex items-center gap-2">
                       {primaryPortfolio?.title || "Personal Portfolio"}
                       {viewUrl && (
                         <a
                           href={viewUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-violet-500 hover:text-violet-600 transition-colors"
+                          className="text-accent hover:text-accent-hover transition-colors"
                           aria-label="Open portfolio"
                         >
                           <ExternalLink className="w-4 h-4" />
                         </a>
                       )}
                     </h3>
-                    <p className="text-violet-600 text-sm font-semibold mt-1.5">{host}</p>
-                    <p className="text-slate-400 dark:text-slate-500 text-xs font-medium mt-2">
+                    <p className="text-accent text-sm font-semibold mt-1.5">{host}</p>
+                    <p className="text-muted text-xs font-medium mt-2">
                       Last updated: {formatRelativeTime(primaryPortfolio?.updatedAt)}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-10 mt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-100 dark:border-white/[0.06] flex items-center justify-center text-slate-400 dark:text-slate-500">
+                  <Link href="/dashboard/analytics" className="flex items-center gap-3 group">
+                    <div className="w-10 h-10 rounded-xl builder-glass flex items-center justify-center text-muted group-hover:text-accent transition-colors">
                       <Eye className="w-[18px] h-[18px]" />
                     </div>
                     <div>
-                      <p className="text-[15px] font-bold text-slate-900 dark:text-white tabular-nums leading-tight">
-                        {formatNumber(totals.views || 12846)}
+                      <p className="text-[15px] font-bold text-ink tabular-nums leading-tight">
+                        {formatNumber(totals.views)}
                       </p>
-                      <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mt-0.5">Views</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase tracking-wide mt-0.5">Views</p>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-100 dark:border-white/[0.06] flex items-center justify-center text-slate-400 dark:text-slate-500">
+                  </Link>
+                  <Link href="/dashboard/analytics" className="flex items-center gap-3 group">
+                    <div className="w-10 h-10 rounded-xl builder-glass flex items-center justify-center text-muted group-hover:text-accent transition-colors">
                       <Users className="w-[18px] h-[18px]" />
                     </div>
                     <div>
-                      <p className="text-[15px] font-bold text-slate-900 dark:text-white tabular-nums leading-tight">
-                        {formatNumber(totals.uniqueVisitors || 8342)}
+                      <p className="text-[15px] font-bold text-ink tabular-nums leading-tight">
+                        {formatNumber(totals.uniqueVisitors)}
                       </p>
-                      <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mt-0.5">Visitors</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase tracking-wide mt-0.5">Visitors</p>
                     </div>
-                  </div>
+                  </Link>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 mt-auto pt-6">
                   <button
                     type="button"
-                    onClick={() => router.push(primaryPortfolio ? `/edit?id=${primaryPortfolio.id}` : "/edit")}
-                    className="h-10 px-5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2 shadow-sm shadow-violet-500/20"
+                    onClick={() => router.push(primaryPortfolio ? `/dashboard/editor?id=${primaryPortfolio.id}` : "/dashboard/editor")}
+                    className={dashBtnPrimary}
                   >
                     <Edit3 className="w-4 h-4" />
                     Edit Portfolio
@@ -563,73 +632,43 @@ export default function OverviewPage() {
                     href={viewUrl || "#"}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`h-10 px-5 border border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.15] bg-white dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2 ${!viewUrl ? "pointer-events-none opacity-50" : ""}`}
+                    className={`${dashBtnSecondary} ${!viewUrl ? "pointer-events-none opacity-50" : ""}`}
                   >
                     View Live Site
                     <ExternalLink className="w-4 h-4" />
                   </a>
-                  <button
-                    type="button"
-                    className="h-10 w-10 border border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.15] bg-white dark:bg-white/[0.05] text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 rounded-xl inline-flex items-center justify-center transition-colors"
-                    aria-label="More options"
-                  >
-                    <MoreVertical className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Build faster with AI Banner */}
-          <div className="bg-[#f5f4fe] dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/80 dark:border-white/[0.07] p-6 md:p-8 shadow-sm relative overflow-hidden group min-h-[160px]">
-            {/* Robot background illustration */}
-            <div
-              className="absolute inset-y-0 right-0 w-[min(55%,300px)] pointer-events-none hidden sm:block"
-              aria-hidden
-            >
-              <img
-                src="/robot.png"
-                alt=""
-                className="absolute right-0 bottom-0 h-[95%] w-auto max-w-full object-contain object-right-bottom drop-shadow-2xl translate-x-2"
-                draggable={false}
-              />
-            </div>
-            <div className="absolute inset-0 bg-gradient-to-r from-[#f5f4fe] dark:from-[#0f0f28] from-40% via-[#f5f4fe]/90 dark:via-[#0f0f28]/90 to-transparent pointer-events-none sm:via-[#f5f4fe]/55 dark:sm:via-[#0f0f28]/55" />
-
-            <div className="relative z-10 max-w-md text-center md:text-left">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center justify-center md:justify-start gap-2">
-                Build faster with AI
-                <Sparkles className="w-4 h-4 text-violet-500" />
-              </h3>
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-medium mt-2 leading-relaxed">
-                Use AI to generate content, improve your design, and create a portfolio that stands out.
-              </p>
-              <button
-                onClick={() => router.push("/")}
-                className="mt-5 h-10 px-6 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-all inline-flex items-center gap-2 shadow-md shadow-violet-500/20 group-hover:scale-[1.02] mx-auto md:mx-0"
-              >
-                Generate with AI
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+          </DashCard>
           </div>
 
           {/* Quick Actions */}
-          <div className="space-y-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">What would you like to do today?</h3>
+          <div className="space-y-4" data-tour="overview-actions">
+            <div className="flex items-center gap-2">
+              <h3 className="font-builder text-base font-bold text-ink">What would you like to do today?</h3>
+              <GlassTooltip content="Shortcuts to the pages you’ll use most while building" icon side="right" />
+            </div>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {quickActions.map((action) => (
-                <button
+              {quickActions.map((action, i) => (
+                <motion.div
                   key={action.label}
-                  className="bg-white dark:bg-[#0f0f28] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] p-4 flex flex-col items-center gap-3 hover:border-violet-200 dark:hover:border-violet-500/40 hover:shadow-sm transition-all group"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.04 }}
                 >
-                  <div className={`w-12 h-12 rounded-2xl ${action.color} flex items-center justify-center group-hover:scale-110 transition-transform`}>
+                <Link
+                  href={action.href}
+                  className="builder-glass rounded-xl p-4 flex flex-col items-center gap-3 hover:bg-white/70 dark:hover:bg-white/10 hover:border-accent/30 dark:hover:border-accent/40 transition-all group"
+                >
+                  <div className={`w-12 h-12 rounded-xl ${action.color} flex items-center justify-center group-hover:scale-110 transition-transform`}>
                     <action.icon className="w-6 h-6" />
                   </div>
-                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 text-center leading-tight">
+                  <span className="text-[11px] font-bold text-muted group-hover:text-ink text-center leading-tight transition-colors">
                     {action.label}
                   </span>
-                </button>
+                </Link>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -638,22 +677,22 @@ export default function OverviewPage() {
         {/* Right Column: Progress + Pro Tip + Help */}
         <div className="lg:col-span-4 space-y-6">
           {/* Your Progress */}
-          <div className="bg-white dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/80 dark:border-white/[0.07] p-6 md:p-7 shadow-sm font-sans">
-            <h3 className="text-[17px] font-bold text-slate-900 dark:text-white tracking-tight mb-5">Your Progress</h3>
+          <DashCard className="!p-6 md:!p-7">
+            <h3 className="font-builder text-[17px] font-bold text-ink tracking-tight mb-5">Your Progress</h3>
             <div className="flex gap-5">
               <CircularProgress percentage={progressPct} />
               <div className="flex-1 min-w-0">
-                <p className="text-base font-bold text-slate-900 dark:text-white">
+                <p className="text-base font-bold text-ink">
                   {progressPct >= 100 ? "Complete!" : progressPct >= 75 ? "Almost there!" : progressPct >= 40 ? "Getting there!" : "Just getting started!"}
                 </p>
-                <p className="text-slate-400 dark:text-slate-500 text-xs font-medium mt-0.5">Complete your portfolio</p>
+                <p className="text-muted text-xs font-medium mt-0.5">Complete your portfolio</p>
                 <ul className="mt-5 space-y-3.5">
               {progressItems.map((item) => (
                 <li key={item.label} className="flex items-center gap-3">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${item.done ? 'bg-emerald-50 border-emerald-200 text-emerald-500' : 'border-slate-200 text-slate-300'}`}>
-                    {item.done ? <Check className="w-3 h-3 stroke-[3]" /> : <div className="w-1.5 h-1.5 rounded-full bg-slate-100" />}
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${item.done ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-500" : "border-white/60 dark:border-white/[0.12] text-muted"}`}>
+                    {item.done ? <Check className="w-3 h-3 stroke-[3]" /> : <div className="w-1.5 h-1.5 rounded-full bg-white/40 dark:bg-white/[0.15]" />}
                   </div>
-                  <span className={`text-sm font-medium ${item.done ? "text-slate-800 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"}`}>
+                  <span className={`text-sm font-medium ${item.done ? "text-ink" : "text-muted"}`}>
                     {item.label}
                   </span>
                 </li>
@@ -662,54 +701,50 @@ export default function OverviewPage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="mt-6 w-full flex items-center justify-end gap-1.5 text-violet-600 dark:text-violet-400 text-sm font-semibold hover:gap-2.5 transition-all"
+            <Link
+              href="/dashboard/portfolio"
+              className="mt-6 w-full flex items-center justify-end gap-1.5 text-accent text-sm font-semibold hover:gap-2.5 transition-all"
             >
               See recommendations
               <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
+            </Link>
+          </DashCard>
 
           {/* Pro Tip */}
-          <div className="bg-white dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/80 dark:border-white/[0.07] p-6 shadow-sm relative overflow-hidden">
+          <DashCard className="relative overflow-hidden">
             <div className="relative z-10">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center mb-4">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-500 flex items-center justify-center mb-4">
                 <Lightbulb className="w-5 h-5" />
               </div>
-              <h4 className="text-base font-bold text-slate-900 dark:text-white">Pro Tip for You</h4>
-              <p className="text-slate-500 text-xs font-medium mt-2 leading-relaxed">
-                Add a custom domain to build your personal brand and look more professional.
+              <h4 className="text-base font-bold text-ink">Pro Tip for You</h4>
+              <p className="text-muted text-xs font-medium mt-2 leading-relaxed">
+                Add 3–5 strong projects with clear outcomes — recruiters spend under a minute on first pass.
               </p>
-              <button className="mt-5 w-full h-10 border border-slate-200 dark:border-white/[0.08] hover:border-violet-200 dark:hover:border-violet-500/40 text-slate-700 dark:text-slate-300 hover:text-violet-600 dark:hover:text-violet-400 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2">
-                <Globe className="w-3.5 h-3.5" />
-                Add Custom Domain
-              </button>
+              <Link
+                href="/dashboard/portfolio/projects"
+                className={`mt-5 w-full ${dashBtnSecondary} !text-xs hover:text-accent hover:border-accent/30 dark:hover:border-accent/40`}
+              >
+                <Rocket className="w-3.5 h-3.5" />
+                Add a project
+              </Link>
             </div>
             {/* Decorative bulb */}
-            <div className="absolute -right-6 -bottom-6 w-24 h-24 text-rose-50 opacity-50 pointer-events-none">
+            <div className="absolute -right-6 -bottom-6 w-24 h-24 text-rose-50 dark:text-rose-500/10 opacity-50 pointer-events-none">
               <Lightbulb className="w-full h-full" />
             </div>
-          </div>
+          </DashCard>
 
-          {/* Need Help? */}
-          <div className="bg-white dark:bg-[#0f0f28] rounded-[24px] border border-slate-200/80 dark:border-white/[0.07] p-6 shadow-sm relative overflow-hidden">
-            <div className="relative z-10">
-              <h4 className="text-base font-bold text-slate-900 dark:text-white">Need Help?</h4>
-              <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-2 leading-relaxed max-w-[180px]">
-                Visit our help center or contact support.
-              </p>
-              <button className="mt-5 text-violet-600 dark:text-violet-400 text-sm font-bold flex items-center gap-2 hover:gap-3 transition-all">
-                Go to Help Center
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="absolute right-4 bottom-4 w-16 h-16 bg-violet-50 rounded-2xl flex items-center justify-center text-violet-500">
-              <Headphones className="w-8 h-8" />
-            </div>
-          </div>
         </div>
       </div>
+
+      <GlassTour
+        id={OVERVIEW_TOUR.id}
+        steps={OVERVIEW_TOUR.steps}
+        run={tourRun}
+        onClose={() => setTourRun(false)}
+        autoStart
+        autoDelay={1400}
+      />
     </div>
   );
 }

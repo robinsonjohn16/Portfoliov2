@@ -1,16 +1,16 @@
 /**
- * Essential seed — reference data only (Templates + Pricing).
+ * Essential seed — reference data only (Pricing + template shells).
  * Run:  npm run seed:essential
- * Requires .env.local with MONGODB_URI set.
  *
- * Use this after a fresh DB or when templates/pricing are missing.
- * Templates are required for portfolios to render; pricing for /pricing and dashboard.
+ * Template customization (defaultCustomization + customizationFields) is NOT seeded here.
+ * Use Dashboard → Template setup (/dashboard/admin/templates) to import manifest JSON.
  */
 
 import mongoose from "mongoose";
 import connectDB from "../src/lib/db.js";
 import { Template } from "../src/models/template.model.js";
 import { Pricing } from "../src/models/pricing.model.js";
+import { listTemplateComponentKeys } from "../src/lib/template-resolve.js";
 
 const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "portfolify.io").trim();
 const BRAND_DOMAIN = (
@@ -20,142 +20,36 @@ const BRAND_DOMAIN = (
   "portfolify.io"
 ).trim().toLowerCase();
 
-const TEMPLATES_SEED = [
-  {
+const TEMPLATE_SHELLS = {
+  elegance: {
     name: "Elegance",
-    machineName: "elegance",
-    description: "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
+    description:
+      "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
     image: "https://picsum.photos/seed/elegance/800/600",
     order: 0,
-    defaultCustomization: {
-      primaryColor:    "#d97706",
-      secondaryColor:  "#b45309",
-      backgroundColor: "#faf9f6",
-      textColor:       "#1c1917",
-      textMutedColor:  "#78716c",
-      borderRadius:    "12px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.6",
-      letterSpacing:   "0",
-    },
   },
-  {
-    name: "The Minimalist",
-    machineName: "minimal",
-    description: "Clean, typography-focused layout. Renders with Elegance until a Minimal component exists.",
-    image: "https://picsum.photos/seed/minimal/800/600",
+  writer: {
+    name: "Writer",
+    description:
+      "Editorial monochrome, Playfair headlines, asymmetric card corners, framed layout.",
+    image: "https://picsum.photos/seed/writer/800/600",
     order: 1,
-    defaultCustomization: {
-      primaryColor:    "#0f172a",
-      secondaryColor:  "#334155",
-      backgroundColor: "#ffffff",
-      textColor:       "#0f172a",
-      textMutedColor:  "#64748b",
-      borderRadius:    "8px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.6",
-      letterSpacing:   "0",
-    },
   },
-  {
-    name: "Care",
-    machineName: "care",
-    description: "Trustworthy, professional, calming. Designed for medical professionals.",
-    image: "https://picsum.photos/seed/care/800/600",
+  creative: {
+    name: "Creative",
+    description:
+      "Bold orange accents, parallax hero cards, motion-rich layout for designers and makers.",
+    image: "https://picsum.photos/seed/creative/800/600",
     order: 2,
-    defaultCustomization: {
-      primaryColor:    "#0284c7",
-      secondaryColor:  "#0369a1",
-      backgroundColor: "#f8fafc",
-      textColor:       "#0f172a",
-      textMutedColor:  "#475569",
-      borderRadius:    "12px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.6",
-      letterSpacing:   "0",
-    },
   },
-  {
-    name: "Aurora",
-    machineName: "aurora",
-    description: "Premium, modern personal portfolio with bold typography, animated aurora hero, and smooth interactions. Built for professionals who want to stand out.",
-    image: "https://picsum.photos/seed/aurora/800/600",
+  care: {
+    name: "Care",
+    description:
+      "Soft clinical blues, floating pill nav, portrait hero. Built for doctors, therapists, and clinics.",
+    image: "https://picsum.photos/seed/care/800/600",
     order: 3,
-    defaultCustomization: {
-      primaryColor:    "#7c3aed",
-      secondaryColor:  "#06b6d4",
-      backgroundColor: "#ffffff",
-      textColor:       "#0b1020",
-      textMutedColor:  "#5b6477",
-      borderRadius:    "18px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.6",
-      letterSpacing:   "0",
-    },
   },
-  {
-    name: "Atelier",
-    machineName: "atelier",
-    description: "Editorial-minimal template with elegant serif typography, GSAP scroll reveals, magnetic CTAs, and a quiet marquee skill strip. Built for designers, writers, and quiet practitioners.",
-    image: "https://picsum.photos/seed/atelier/800/600",
-    order: 4,
-    defaultCustomization: {
-      primaryColor:    "#111111",
-      secondaryColor:  "#6b6b6b",
-      backgroundColor: "#f5f3ee",
-      textColor:       "#161513",
-      textMutedColor:  "#7a766f",
-      borderRadius:    "2px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.55",
-      letterSpacing:   "0",
-    },
-  },
-  {
-    name: "Noir",
-    machineName: "noir",
-    description: "Dark editorial magazine template with oversized typography, bento skills grid, and gold accents. Built for creatives who want drama and impact.",
-    image: "https://picsum.photos/seed/noir/800/600",
-    order: 5,
-    defaultCustomization: {
-      primaryColor:    "#C9A84C",
-      secondaryColor:  "#8B7FFF",
-      backgroundColor: "#0C0C0C",
-      textColor:       "#F0EBE1",
-      textMutedColor:  "#8A8070",
-      borderRadius:    "4px",
-      headingFont:     "",
-      bodyFont:        "",
-      fontSize:        "16",
-      lineHeight:      "1.6",
-      letterSpacing:   "0",
-    },
-  },
-  {
-    name: 'Prestige',
-    machineName: 'prestige',
-    description: 'High-end executive portfolio with digital silk Three.js interactions.',
-    thumbnail: '/templates/prestige.png',
-    category: 'Professional',
-    isPremium: true,
-    defaultCustomization: {
-      primaryColor: '#000000',
-      backgroundColor: '#ffffff',
-      headingFont: 'Playfair Display',
-      bodyFont: 'Inter'
-    }
-  },
-];
+};
 
 const PRICING_SEED = [
   {
@@ -203,18 +97,42 @@ const PRICING_SEED = [
 ];
 
 async function seedEssential() {
-  console.log("\n🌱  Essential seed (Templates + Pricing)\n");
+  console.log("\n🌱  Essential seed (Template shells + Pricing)\n");
 
   await connectDB();
 
-  for (const t of TEMPLATES_SEED) {
-    await Template.findOneAndUpdate(
-      { machineName: t.machineName },
-      { $set: t },
-      { upsert: true, new: true }
-    );
+  const componentKeys = listTemplateComponentKeys().filter((k) => k !== "test");
+
+  for (const machineName of componentKeys) {
+    const shell = TEMPLATE_SHELLS[machineName] || {
+      name: machineName.charAt(0).toUpperCase() + machineName.slice(1),
+      description: "",
+      image: "",
+      order: 0,
+    };
+
+    const existing = await Template.findOne({ machineName });
+    if (!existing) {
+      await Template.create({
+        machineName,
+        name: shell.name,
+        description: shell.description,
+        image: shell.image,
+        order: shell.order,
+        defaultCustomization: {},
+        customizationFields: [],
+      });
+    } else {
+      existing.name = shell.name;
+      existing.description = shell.description;
+      existing.image = shell.image;
+      existing.order = shell.order;
+      await existing.save();
+    }
   }
-  console.log(`📐  Templates: ${TEMPLATES_SEED.map((t) => t.machineName).join(", ")}`);
+  console.log(
+    `📐  Template shells: ${componentKeys.join(", ")} (customization via admin setup)`
+  );
 
   for (const p of PRICING_SEED) {
     await Pricing.findOneAndUpdate(
@@ -226,6 +144,7 @@ async function seedEssential() {
   console.log(`💰  Pricing: ${PRICING_SEED.map((p) => p.machineName).join(", ")}`);
 
   console.log("\n✅  Essential seed complete.\n");
+  console.log("   → Import customization: /dashboard/admin/templates\n");
   await mongoose.disconnect();
 }
 

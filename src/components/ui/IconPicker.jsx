@@ -1,72 +1,271 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, Shapes, X, Loader2 } from "lucide-react";
+import { suggestIconForLabel } from "@/lib/icon-suggest";
+import { SavedMedia } from "@/components/ui/SavedMedia";
 
-const DEFAULT_ICONS = [
-  "logos:react",
-  "logos:nodejs",
-  "logos:python",
-  "logos:javascript",
-  "logos:typescript-icon",
-  "logos:html-5",
-  "logos:css-3",
-  "logos:docker-icon",
-  "logos:figma",
-  "logos:github-icon",
-  "logos:postgresql",
-  "logos:mongodb-icon",
-  "simple-icons:tailwindcss",
-  "simple-icons:nextdotjs",
-  "mdi:language-go",
-  "mdi:language-rust",
-  "mdi:database",
-  "mdi:cloud-outline",
-  "mdi:palette",
-  "mdi:lightning-bolt",
-  "mdi:brain",
-  "mdi:code-braces",
-  "mdi:chart-line",
-  "mdi:account-group",
-];
+const ICON_PICKER_PRESETS = {
+  general: [
+    {
+      label: "Communication & social",
+      icons: [
+        "logos:slack-icon", "logos:microsoft-teams", "logos:discord-icon",
+        "logos:telegram", "logos:whatsapp-icon", "logos:linkedin-icon",
+        "logos:twitter", "logos:instagram-icon",
+      ],
+    },
+    {
+      label: "Creative & design",
+      icons: [
+        "logos:figma", "logos:adobe-photoshop", "logos:adobe-illustrator",
+        "logos:sketch", "logos:dribbble-icon", "logos:behance",
+        "logos:canva", "logos:invision-icon",
+      ],
+    },
+    {
+      label: "Business & marketing",
+      icons: [
+        "logos:salesforce", "logos:hubspot", "logos:stripe", "logos:paypal",
+        "logos:shopify", "logos:mailchimp", "logos:intercom-icon", "logos:zapier-icon",
+      ],
+    },
+    {
+      label: "Productivity",
+      icons: [
+        "logos:notion-icon", "logos:google-drive", "logos:dropbox", "logos:trello",
+        "logos:asana", "logos:evernote", "logos:todoist-icon", "logos:airtable",
+      ],
+    },
+    {
+      label: "Learning & media",
+      icons: [
+        "logos:coursera-icon", "logos:udemy-icon", "logos:edx", "logos:khan-academy",
+        "logos:duolingo", "logos:medium-icon", "logos:youtube-icon", "logos:spotify-icon",
+      ],
+    },
+    {
+      label: "Everyday tools",
+      icons: [
+        "logos:google-icon", "logos:microsoft-icon", "logos:apple", "logos:github-icon",
+        "logos:wordpress-icon", "logos:google-analytics", "logos:zoom-icon", "logos:webflow",
+      ],
+    },
+  ],
+  services: [
+    {
+      label: "Design & branding",
+      icons: [
+        "logos:figma", "logos:adobe-photoshop", "logos:adobe-illustrator",
+        "logos:sketch", "logos:canva", "logos:invision-icon",
+        "logos:dribbble-icon", "logos:behance",
+      ],
+    },
+    {
+      label: "Web & e-commerce",
+      icons: [
+        "logos:wordpress-icon", "logos:webflow", "logos:shopify", "simple-icons:wix",
+        "logos:html-5", "logos:css-3", "logos:vercel-icon", "logos:netlify",
+      ],
+    },
+    {
+      label: "Marketing & social",
+      icons: [
+        "logos:google-analytics", "simple-icons:googleads", "logos:mailchimp",
+        "logos:hubspot", "logos:facebook", "logos:instagram-icon",
+        "logos:twitter", "simple-icons:tiktok",
+      ],
+    },
+    {
+      label: "Content & media",
+      icons: [
+        "logos:youtube-icon", "logos:vimeo-icon", "logos:medium-icon",
+        "logos:spotify-icon", "logos:adobe-premiere", "logos:adobe-after-effects",
+        "logos:notion-icon", "logos:obsidian-icon",
+      ],
+    },
+    {
+      label: "Business & client work",
+      icons: [
+        "logos:stripe", "logos:paypal", "logos:salesforce", "logos:zapier-icon",
+        "logos:intercom-icon", "simple-icons:calendly", "logos:zoom-icon",
+        "logos:slack-icon",
+      ],
+    },
+    {
+      label: "Development & cloud",
+      icons: [
+        "logos:github-icon", "logos:gitlab", "logos:docker-icon", "logos:aws",
+        "logos:google-cloud", "logos:heroku-icon", "logos:digital-ocean",
+        "logos:cloudflare",
+      ],
+    },
+  ],
+  links: [
+    {
+      label: "Social networks",
+      icons: [
+        "logos:github-icon", "logos:linkedin-icon", "logos:twitter", "logos:instagram-icon",
+        "logos:facebook", "logos:youtube-icon", "simple-icons:tiktok", "logos:discord-icon",
+      ],
+    },
+    {
+      label: "Creative & professional",
+      icons: [
+        "logos:dribbble-icon", "logos:behance", "logos:medium-icon", "simple-icons:substack",
+        "logos:stackoverflow-icon", "logos:deviantart-icon", "simple-icons:artstation", "logos:upwork-icon",
+      ],
+    },
+    {
+      label: "Publishing & sites",
+      icons: [
+        "logos:notion-icon", "logos:wordpress-icon", "logos:webflow", "logos:spotify-icon",
+        "simple-icons:hashnode", "logos:dev-to-icon", "logos:vercel-icon", "logos:netlify",
+      ],
+    },
+    {
+      label: "Contact & messaging",
+      icons: [
+        "logos:telegram", "logos:whatsapp-icon", "simple-icons:calendly", "logos:zoom-icon",
+        "logos:slack-icon", "logos:microsoft-teams", "mdi:email-outline", "mdi:link-variant",
+      ],
+    },
+  ],
+  tech: [
+    {
+      label: "Languages",
+      icons: [
+        "logos:javascript", "logos:typescript-icon", "logos:python", "logos:java",
+        "mdi:language-go", "mdi:language-rust", "logos:php", "logos:ruby",
+      ],
+    },
+    {
+      label: "Frameworks",
+      icons: [
+        "logos:react", "logos:vue", "logos:angular-icon", "simple-icons:nextdotjs",
+        "logos:nodejs", "logos:django-icon", "logos:laravel", "logos:flutter",
+      ],
+    },
+    {
+      label: "Data & cloud",
+      icons: [
+        "logos:postgresql", "logos:mongodb-icon", "logos:redis", "logos:docker-icon",
+        "logos:kubernetes", "logos:aws", "logos:google-cloud", "logos:azure-icon",
+      ],
+    },
+    {
+      label: "Design & tools",
+      icons: [
+        "logos:figma", "logos:sketch", "simple-icons:tailwindcss", "logos:html-5",
+        "logos:css-3", "logos:git-icon", "logos:github-icon", "logos:vercel-icon",
+      ],
+    },
+  ],
+};
+
+function getFlatPresetIcons(preset = "general") {
+  const groups = ICON_PICKER_PRESETS[preset] || ICON_PICKER_PRESETS.general;
+  const seen = new Set();
+  const flat = [];
+  for (const group of groups) {
+    for (const icon of group.icons) {
+      if (!seen.has(icon)) {
+        seen.add(icon);
+        flat.push(icon);
+      }
+    }
+  }
+  return flat;
+}
 
 async function searchIcons(query) {
   const q = query.trim();
-  if (!q) return DEFAULT_ICONS;
+  if (!q) return { mode: "preset", icons: [] };
+
+  const alias = await suggestIconForLabel(q);
+  if (alias) {
+    const res = await fetch(
+      `https://api.iconify.design/search?query=${encodeURIComponent(q)}&limit=64`
+    );
+    const extra = res.ok ? (await res.json())?.icons || [] : [];
+    return {
+      mode: "search",
+      icons: [alias, ...extra.filter((id) => id !== alias)].slice(0, 64),
+    };
+  }
 
   const res = await fetch(
     `https://api.iconify.design/search?query=${encodeURIComponent(q)}&limit=64`
   );
   if (!res.ok) throw new Error("Search failed");
   const data = await res.json();
-  return Array.isArray(data?.icons) ? data.icons : [];
+  return {
+    mode: "search",
+    icons: Array.isArray(data?.icons) ? data.icons : [],
+  };
 }
 
 /**
- * Searchable icon picker powered by Iconify.
- * Stores values as "collection:icon-name" (e.g. "logos:react").
+ * @param {"general"|"tech"|"services"|"links"} preset - Icons shown on first open
  */
-export function IconPicker({ value, onChange, label = "Icon" }) {
+export function IconPicker({
+  value,
+  onChange,
+  label = "Icon",
+  preset = "general",
+}) {
+  const presetGroups = useMemo(
+    () => ICON_PICKER_PRESETS[preset] || ICON_PICKER_PRESETS.general,
+    [preset]
+  );
+  const fallbackFlat = useMemo(() => getFlatPresetIcons(preset), [preset]);
+
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [icons, setIcons] = useState(DEFAULT_ICONS);
+  const [searchIconsList, setSearchIconsList] = useState([]);
+  const [displayMode, setDisplayMode] = useState("preset");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
+  // Portal target: any ancestor with backdrop-filter (.builder-card) becomes the
+  // containing block for position:fixed, which would trap the modal inside the card.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const closePicker = useCallback(() => {
+    setOpen(false);
+    setQuery("");
+    setSearchIconsList([]);
+    setDisplayMode("preset");
+    setError("");
+  }, []);
 
   const runSearch = useCallback(async (q) => {
+    if (!q.trim()) {
+      setDisplayMode("preset");
+      setSearchIconsList([]);
+      setError("");
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
-      const results = await searchIcons(q);
-      setIcons(results.length ? results : DEFAULT_ICONS);
-      if (q.trim() && !results.length) setError("No icons found. Try another term.");
+      const result = await searchIcons(q);
+      setDisplayMode(result.mode);
+      setSearchIconsList(result.icons);
+      if (!result.icons.length) {
+        setError("No icons found. Try another term.");
+      }
     } catch {
       setError("Could not search icons. Check your connection.");
-      setIcons(DEFAULT_ICONS);
+      setDisplayMode("search");
+      setSearchIconsList([]);
     } finally {
       setLoading(false);
     }
@@ -92,22 +291,24 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closePicker();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, closePicker]);
 
   const handleSelect = (iconId) => {
-    onChange?.(iconId);
-    setOpen(false);
-    setQuery("");
+    onChange?.(iconId, { manual: true });
+    closePicker();
   };
 
   const handleClear = (e) => {
     e.stopPropagation();
-    onChange?.("");
+    onChange?.("", { manual: false });
   };
+
+  const showGrouped = displayMode === "preset" && !query.trim();
+  const gridIcons = showGrouped ? fallbackFlat : searchIconsList;
 
   return (
     <>
@@ -124,7 +325,7 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
             className="h-10 w-10 rounded-xl border border-slate-200 dark:border-white/[0.09] bg-white dark:bg-[#111128] flex items-center justify-center text-slate-500 dark:text-slate-400 hover:border-violet-400 dark:hover:border-violet-500/50 hover:text-violet-600 dark:hover:text-violet-400 transition-all shrink-0"
             title={value ? `Icon: ${value}` : "Pick an icon"}
           >
-            {value ? <Icon icon={value} width={20} height={20} /> : <Shapes className="w-4 h-4" />}
+            {value ? <SavedMedia value={value} size={20} /> : <Shapes className="w-4 h-4" />}
           </button>
           {value && (
             <button
@@ -139,6 +340,7 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
         </div>
       </div>
 
+      {mounted && createPortal(
       <AnimatePresence>
         {open && (
           <motion.div
@@ -149,7 +351,7 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
             className="fixed inset-0 z-[200] flex items-center justify-center p-4"
             style={{ background: "rgba(15, 10, 30, 0.55)", backdropFilter: "blur(6px)" }}
             onClick={(e) => {
-              if (e.target === e.currentTarget) setOpen(false);
+              if (e.target === e.currentTarget) closePicker();
             }}
           >
             <motion.div
@@ -163,11 +365,13 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
               <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-white/[0.06]">
                 <div>
                   <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">Choose an icon</h3>
-                  <p className="text-[12px] text-slate-400 dark:text-slate-500 mt-0.5">Search Iconify collections</p>
+                  <p className="text-[12px] text-slate-400 dark:text-slate-500 mt-0.5">
+                    {showGrouped ? "Browse categories or search anything" : "Search results"}
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={closePicker}
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
                   aria-label="Close"
                 >
@@ -183,13 +387,21 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search icons… e.g. react, python, design"
+                    placeholder={
+                      preset === "tech"
+                        ? "Search… e.g. react, python, docker"
+                        : preset === "services"
+                          ? "Search… e.g. branding, SEO, web design"
+                          : preset === "links"
+                            ? "Search… e.g. blog, portfolio, newsletter"
+                            : "Search… e.g. leadership, design, writing"
+                    }
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.09] bg-slate-50 dark:bg-[#111128] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400"
                   />
                 </div>
               </div>
 
-              <div className="px-5 py-4 max-h-[320px] overflow-y-auto">
+              <div className="px-5 py-4 max-h-[360px] overflow-y-auto">
                 {loading ? (
                   <div className="flex items-center justify-center py-12 text-slate-400">
                     <Loader2 className="w-5 h-5 animate-spin" />
@@ -199,23 +411,52 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
                     {error && (
                       <p className="text-[12px] text-amber-600 dark:text-amber-400 mb-3">{error}</p>
                     )}
-                    <div className="grid grid-cols-8 gap-1.5">
-                      {icons.map((iconId) => (
-                        <button
-                          key={iconId}
-                          type="button"
-                          onClick={() => handleSelect(iconId)}
-                          title={iconId}
-                          className={`h-10 w-full rounded-lg flex items-center justify-center transition-all ${
-                            value === iconId
-                              ? "bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 ring-2 ring-violet-500/40"
-                              : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
-                          }`}
-                        >
-                          <Icon icon={iconId} width={22} height={22} />
-                        </button>
-                      ))}
-                    </div>
+                    {showGrouped ? (
+                      <div className="space-y-4">
+                        {presetGroups.map((group) => (
+                          <div key={group.label}>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">
+                              {group.label}
+                            </p>
+                            <div className="grid grid-cols-8 gap-1.5">
+                              {group.icons.map((iconId) => (
+                                <button
+                                  key={iconId}
+                                  type="button"
+                                  onClick={() => handleSelect(iconId)}
+                                  title={iconId}
+                                  className={`h-10 w-full rounded-lg flex items-center justify-center transition-all ${
+                                    value === iconId
+                                      ? "bg-violet-100 dark:bg-violet-500/20 ring-2 ring-violet-500/40"
+                                      : "hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                                  }`}
+                                >
+                                  <Icon icon={iconId} width={22} height={22} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-8 gap-1.5">
+                        {gridIcons.map((iconId) => (
+                          <button
+                            key={iconId}
+                            type="button"
+                            onClick={() => handleSelect(iconId)}
+                            title={iconId}
+                            className={`h-10 w-full rounded-lg flex items-center justify-center transition-all ${
+                              value === iconId
+                                ? "bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 ring-2 ring-violet-500/40"
+                                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                            }`}
+                          >
+                            <Icon icon={iconId} width={22} height={22} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -229,8 +470,8 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
                   <button
                     type="button"
                     onClick={() => {
-                      onChange?.("");
-                      setOpen(false);
+                      onChange?.("", { manual: false });
+                      closePicker();
                     }}
                     className="text-[12px] font-medium text-red-500 hover:text-red-600"
                   >
@@ -241,7 +482,9 @@ export function IconPicker({ value, onChange, label = "Icon" }) {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </>
   );
 }

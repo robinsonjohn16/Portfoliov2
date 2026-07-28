@@ -1,0 +1,149 @@
+{
+  "defaultCustomization": {
+    "primaryColor": "#B4532A",
+    "secondaryColor": "#6B8CAE",
+    "accentColor": "#C97A4A",
+    "backgroundColor": "#050505",
+    "textColor": "#F2EFE9",
+    "textSecondaryColor": "rgba(242, 239, 233, 0.62)",
+    "cardBackgroundColor": "#121212",
+    "cardBorderColor": "rgba(255, 255, 255, 0.1)",
+    "softSurfaceColor": "#1A1410",
+    "heroOverlayColor": "#050505",
+    "fontFamily": "Cormorant Garamond",
+    "borderRadius": "2px",
+    "showGrain": true,
+    "heroOverlayStrength": 0.55
+  },
+  "customizationFields": [
+    { "key": "primaryColor", "label": "Primary Accent", "type": "color" },
+    { "key": "secondaryColor", "label": "Secondary", "type": "color" },
+    { "key": "accentColor", "label": "Highlight", "type": "color" },
+    { "key": "backgroundColor", "label": "Background", "type": "color" },
+    { "key": "textColor", "label": "Text", "type": "color" },
+    { "key": "textSecondaryColor", "label": "Muted Text", "type": "color" },
+    { "key": "cardBackgroundColor", "label": "Card Background", "type": "color" },
+    { "key": "cardBorderColor", "label": "Card Border", "type": "color" },
+    { "key": "softSurfaceColor", "label": "Soft Surface", "type": "color" },
+    { "key": "heroOverlayColor", "label": "Hero Overlay", "type": "color" },
+    {
+      "key": "fontFamily",
+      "label": "Typography",
+      "type": "select",
+      "options": ["Cormorant Garamond", "Playfair Display", "Inter", "Outfit", "Space Grotesk"]
+    },
+    {
+      "key": "borderRadius",
+      "label": "Corners",
+      "type": "select",
+      "options": ["0px", "2px", "8px", "16px", "24px"]
+    },
+    { "key": "showGrain", "label": "Film Grain", "type": "boolean" },
+    {
+      "key": "heroOverlayStrength",
+      "label": "Hero Overlay Strength",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    }
+  ],
+  "colorPresets": [
+    {
+      "id": "copper-noir",
+      "name": "Copper Noir",
+      "customization": {
+        "primaryColor": "#B4532A",
+        "secondaryColor": "#6B8CAE",
+        "accentColor": "#C97A4A",
+        "backgroundColor": "#050505",
+        "textColor": "#F2EFE9",
+        "textSecondaryColor": "rgba(242, 239, 233, 0.62)",
+        "cardBackgroundColor": "#121212",
+        "cardBorderColor": "rgba(255, 255, 255, 0.1)",
+        "softSurfaceColor": "#1A1410",
+        "heroOverlayColor": "#050505"
+      }
+    },
+    {
+      "id": "silver-screen",
+      "name": "Silver Screen",
+      "customization": {
+        "primaryColor": "#C8C4BC",
+        "secondaryColor": "#8A9BB0",
+        "accentColor": "#E8E4DC",
+        "backgroundColor": "#0A0A0A",
+        "textColor": "#F5F2EB",
+        "textSecondaryColor": "rgba(245, 242, 235, 0.55)",
+        "cardBackgroundColor": "#161616",
+        "cardBorderColor": "rgba(255, 255, 255, 0.12)",
+        "softSurfaceColor": "#1C1C1C",
+        "heroOverlayColor": "#0A0A0A"
+      }
+    },
+    {
+      "id": "amber-reel",
+      "name": "Amber Reel",
+      "customization": {
+        "primaryColor": "#D97706",
+        "secondaryColor": "#78716C",
+        "accentColor": "#FBBF24",
+        "backgroundColor": "#0C0906",
+        "textColor": "#FFF7ED",
+        "textSecondaryColor": "rgba(255, 247, 237, 0.58)",
+        "cardBackgroundColor": "#1A140E",
+        "cardBorderColor": "rgba(251, 191, 36, 0.15)",
+        "softSurfaceColor": "#22180F",
+        "heroOverlayColor": "#0C0906"
+      }
+    },
+    {
+      "id": "midnight-teal",
+      "name": "Midnight Teal",
+      "customization": {
+        "primaryColor": "#2DD4BF",
+        "secondaryColor": "#64748B",
+        "accentColor": "#5EEAD4",
+        "backgroundColor": "#020617",
+        "textColor": "#F1F5F9",
+        "textSecondaryColor": "rgba(241, 245, 249, 0.55)",
+        "cardBackgroundColor": "#0F172A",
+        "cardBorderColor": "rgba(45, 212, 191, 0.18)",
+        "softSurfaceColor": "#111827",
+        "heroOverlayColor": "#020617"
+      }
+    },
+    {
+      "id": "crimson-cut",
+      "name": "Crimson Cut",
+      "customization": {
+        "primaryColor": "#DC2626",
+        "secondaryColor": "#94A3B8",
+        "accentColor": "#F87171",
+        "backgroundColor": "#090505",
+        "textColor": "#FEF2F2",
+        "textSecondaryColor": "rgba(254, 242, 242, 0.55)",
+        "cardBackgroundColor": "#1A0F0F",
+        "cardBorderColor": "rgba(220, 38, 38, 0.2)",
+        "softSurfaceColor": "#221111",
+        "heroOverlayColor": "#090505"
+      }
+    },
+    {
+      "id": "indigo-letterbox",
+      "name": "Indigo Letterbox",
+      "customization": {
+        "primaryColor": "#818CF8",
+        "secondaryColor": "#A78BFA",
+        "accentColor": "#C4B5FD",
+        "backgroundColor": "#07060F",
+        "textColor": "#EEF2FF",
+        "textSecondaryColor": "rgba(238, 242, 255, 0.55)",
+        "cardBackgroundColor": "#12101F",
+        "cardBorderColor": "rgba(129, 140, 248, 0.2)",
+        "softSurfaceColor": "#16142A",
+        "heroOverlayColor": "#07060F"
+      }
+    }
+  ]
+}

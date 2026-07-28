@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Portfolify">
+  <rect width="64" height="64" rx="14" fill="#0A0A0B"/>
+  <!-- Geometric P -->
+  <path
+    fill="#FFFFFF"
+    d="M22 16h16.5c7.2 0 12.5 4.9 12.5 12.2S45.7 40.4 38.5 40.4H30V48H22V16zm8 6.4v11.6h7.8c3.6 0 5.9-2.2 5.9-5.8s-2.3-5.8-5.9-5.8H30z"
+  />
+</svg>

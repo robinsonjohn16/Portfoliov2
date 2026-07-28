@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -12,7 +12,7 @@ import {
 
 const CODE_LENGTH = 6;
 
-export default function VerifyEmailPage() {
+function VerifyEmailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get("email") || "";
@@ -150,31 +150,30 @@ export default function VerifyEmailPage() {
 
   if (verified) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-success)]/10">
-            <CheckCircle2 className="h-8 w-8 text-[var(--color-success)]" />
+      <div className="mk-auth">
+        <div className="mk-panel" style={{ textAlign: "center" }}>
+          <div style={{ margin: "0 auto 20px", width: 56, height: 56, borderRadius: 16, display: "grid", placeItems: "center", background: "rgba(37,99,235,0.12)", color: "var(--color-signal)" }}>
+            <CheckCircle2 className="h-8 w-8" />
           </div>
-          <h1 className="mb-2 text-2xl font-bold text-[var(--color-ink)]">Email verified!</h1>
-          <p className="mb-8 text-sm leading-relaxed text-[var(--color-muted)]">
+          <h1 className="section-title" style={{ fontSize: "1.55rem" }}>Email verified</h1>
+          <p className="mk-hero-lede" style={{ marginTop: 10 }}>
             Your account is now active. Redirecting you to sign in…
           </p>
-          <Loader2 className="mx-auto h-5 w-5 animate-spin text-[var(--color-muted)]" />
+          <Loader2 className="mx-auto h-5 w-5 animate-spin" style={{ marginTop: 24, color: "var(--color-steel)" }} />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-sm">
-          <div className="mb-7 text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
+    <div className="mk-auth">
+      <div className="mk-panel">
+          <div style={{ marginBottom: 28, textAlign: "center" }}>
+            <div style={{ margin: "0 auto 18px", width: 56, height: 56, borderRadius: 16, display: "grid", placeItems: "center", background: "rgba(37,99,235,0.12)", color: "var(--color-signal)" }}>
               <Mail className="h-7 w-7" strokeWidth={1.75} />
             </div>
-            <h1 className="text-2xl font-bold text-[var(--color-ink)]">Enter your verification code</h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
+            <h1 className="section-title" style={{ fontSize: "1.45rem" }}>Enter your verification code</h1>
+            <p className="mk-hero-lede" style={{ marginTop: 8 }}>
               We sent a 6-digit code to your email. It expires in 15 minutes.
             </p>
           </div>
@@ -237,22 +236,38 @@ export default function VerifyEmailPage() {
             </button>
           </form>
 
-          <div className="mt-5 flex items-center justify-between text-xs text-[var(--color-muted)]">
+          <div style={{ marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <button
               type="button"
               onClick={handleResend}
               disabled={!email || resendLoading}
-              className="flex items-center gap-1.5 font-semibold text-[var(--color-accent)] hover:underline disabled:opacity-60"
+              className="btn btn-ghost"
+              style={{ height: "auto", padding: "6px 12px", fontSize: 12 }}
             >
               {resendLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
               Resend code
             </button>
-            <Link href="/login" className="font-medium hover:text-[var(--color-ink)]">
+            <Link href="/login" className="mk-form-note" style={{ fontWeight: 600, color: "var(--color-signal)" }}>
               Back to sign in
             </Link>
           </div>
-        </div>
       </div>
     </div>
+  );
+}
+
+export default function VerifyEmailPageSuspense() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mk-auth">
+          <div className="mk-panel" style={{ textAlign: "center" }}>
+            <Loader2 className="mx-auto h-5 w-5 animate-spin" style={{ color: "var(--color-steel)" }} />
+          </div>
+        </div>
+      }
+    >
+      <VerifyEmailPage />
+    </Suspense>
   );
 }

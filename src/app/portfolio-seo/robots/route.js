@@ -50,9 +50,9 @@ export async function GET(request) {
     }
 
     const portfolio = await Portfolio.findById(domainDoc.portfolioId)
-      .select("status")
+      .select("status deletedAt")
       .lean();
-    if (!portfolio || portfolio.status !== "published") {
+    if (!portfolio || portfolio.deletedAt || portfolio.status !== "published") {
       return new NextResponse("Not Found", { status: 404 });
     }
 

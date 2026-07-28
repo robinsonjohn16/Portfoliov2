@@ -2,13 +2,11 @@
 
 import { Eye, Heart, ExternalLink } from "lucide-react";
 import { getPortfolioSubdomainHost, getPortfolioSubdomainUrl } from "@/lib/portfolio-url";
+import { dashBtnPrimary, dashBtnSecondary, dashBadge } from "@/components/dashboard/ui";
 
 const TEMPLATE_GRADIENTS = {
   elegance: "from-slate-700 via-slate-800 to-slate-900",
-  minimal: "from-stone-400 via-stone-500 to-stone-600",
-  care: "from-rose-400 via-pink-500 to-fuchsia-600",
-  nebula: "from-indigo-600 via-violet-600 to-purple-800",
-  default: "from-violet-500 via-purple-600 to-fuchsia-600",
+  default: "from-slate-700 via-slate-800 to-blue-900",
 };
 
 function formatRelativeTime(dateStr) {
@@ -27,7 +25,7 @@ function StatusBadge({ status }) {
   const published = status === "published";
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold shadow-sm ${
+      className={`${dashBadge} gap-1 ${
         published ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"
       }`}
     >
@@ -42,7 +40,7 @@ export default function PortfolioGridCard({ portfolio, viewCount = 0, onEdit }) 
   const viewUrl = portfolio.slug ? getPortfolioSubdomainUrl(portfolio.slug) : null;
 
   return (
-    <article className="group bg-white rounded-2xl border border-slate-200/80 overflow-hidden hover:border-violet-200 hover:shadow-lg hover:shadow-violet-500/5 transition-all duration-200">
+    <article className="group builder-card overflow-hidden hover:-translate-y-0.5">
       <div className={`relative aspect-[16/10] bg-gradient-to-br ${gradient} overflow-hidden`}>
         <div
           className="absolute inset-0 opacity-30"
@@ -63,7 +61,7 @@ export default function PortfolioGridCard({ portfolio, viewCount = 0, onEdit }) 
       </div>
 
       <div className="p-4">
-        <h3 className="text-[15px] font-semibold text-slate-900 truncate group-hover:text-violet-700 transition-colors">
+        <h3 className="font-display text-[15px] font-semibold text-slate-900 dark:text-white truncate group-hover:text-accent transition-colors">
           {portfolio.title || "Untitled Portfolio"}
         </h3>
         {host && (
@@ -72,14 +70,14 @@ export default function PortfolioGridCard({ portfolio, viewCount = 0, onEdit }) 
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="mt-1 flex items-center gap-1 text-[12px] text-slate-500 hover:text-violet-600 truncate transition-colors"
+            className="mt-1 flex items-center gap-1 text-[12px] text-muted hover:text-accent truncate transition-colors"
           >
             <span className="truncate font-mono">{host}</span>
             <ExternalLink className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
           </a>
         )}
-        <p className="text-[11px] text-slate-400 mt-2">Updated {formatRelativeTime(portfolio.updatedAt)}</p>
-        <div className="flex items-center gap-4 mt-3 pt-3 border-t border-slate-100 text-slate-500">
+        <p className="text-[11px] text-muted mt-2">Updated {formatRelativeTime(portfolio.updatedAt)}</p>
+        <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border dark:border-white/[0.08] text-muted">
           <span className="inline-flex items-center gap-1 text-[12px]">
             <Eye className="w-3.5 h-3.5" />
             {viewCount > 0 ? viewCount.toLocaleString() : "—"}
@@ -93,7 +91,7 @@ export default function PortfolioGridCard({ portfolio, viewCount = 0, onEdit }) 
           <button
             type="button"
             onClick={() => onEdit?.(portfolio.id)}
-            className="flex-1 h-8 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[12px] font-semibold transition-colors"
+            className={`flex-1 !h-8 !px-3 !text-[12px] ${dashBtnPrimary}`}
           >
             Edit
           </button>
@@ -102,7 +100,7 @@ export default function PortfolioGridCard({ portfolio, viewCount = 0, onEdit }) 
               href={viewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-8 px-3 rounded-lg border border-slate-200 hover:border-violet-200 text-slate-600 hover:text-violet-700 text-[12px] font-medium flex items-center transition-colors"
+              className={`!h-8 !px-3 !text-[12px] ${dashBtnSecondary}`}
             >
               View
             </a>

@@ -1,281 +1,547 @@
 'use client';
 
-import { useEffect, useState, useRef } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useEffect, useState, useRef, useMemo, Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  LayoutDashboard,
-  FolderOpen,
-  LayoutTemplate,
-  Sparkles,
-  BarChart3,
-  Settings,
-  Users,
-  Search,
-  Plus,
-  Gift,
-  Bell,
-  ChevronDown,
-  ChevronRight,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
-  Crown,
   LogOut,
   User,
   BadgeDollarSign,
-  AlertTriangle,
-  Clock,
-  CheckCircle2,
   Sun,
   Moon,
-  Briefcase,
-  GraduationCap,
-  FolderKanban,
-  Award,
-  MessageSquare,
-  Phone,
-  Info,
+  Palette,
+  Users,
+  PanelLeftClose,
+  PanelLeft,
+  ExternalLink,
+  Edit3,
+  Rocket,
+  ChevronRight,
+  ChevronDown,
+  Trash2,
+  Settings2,
+  Zap,
+  Shield,
+  ClipboardCheck,
 } from "lucide-react";
 import { DashboardProvider, useDashboard } from "./DashboardContext";
 import { getPortfolioSubdomainUrl } from "@/lib/portfolio-url";
 import { APP_CONFIG } from "@/lib/config";
+import {
+  BUILDER_NAV_GROUPS,
+  getBuilderPageMeta,
+  isBuilderNavActive,
+  resolveEditorPath,
+} from "@/lib/builder-nav";
+import { hasBoughtPlanFromPackage } from "@/lib/plans";
 import WelcomePopup from "@/components/ui/WelcomePopup";
+import GlassTooltip from "@/components/ui/GlassTooltip";
+import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
+import { SHELL_TOUR } from "@/lib/dashboard-tours";
+import { LoadingPage } from "@/components/ui/Loading";
+import BrandLogo from "@/components/brand/BrandLogo";
 
-const MAIN_NAV = [
-  { id: "overview",   path: "/dashboard/overview",  icon: LayoutDashboard, label: "Dashboard" },
-  { id: "templates",  path: "/dashboard/templates", icon: LayoutTemplate,  label: "Templates" },
-  { id: "analytics",  path: "/dashboard/analytics", icon: BarChart3,       label: "Analytics" },
-  { id: "pricing",    path: "/dashboard/pricing",   icon: BadgeDollarSign, label: "Pricing" },
-  { id: "settings",   path: "/dashboard/profile",   icon: Settings,        label: "Settings" },
+const ADMIN_NAV = [
+  { id: "admin-hub", path: "/dashboard/admin", icon: Shield, label: "Admin", exact: true },
+  { id: "portfolio-checker", path: "/dashboard/admin/checker", icon: ClipboardCheck, label: "Portfolio checker" },
+  { id: "template-setup", path: "/dashboard/admin/templates", icon: Palette, label: "Template setup" },
+  { id: "admin-portfolios", path: "/dashboard/admin/portfolios", icon: Trash2, label: "Portfolios" },
+  { id: "sys-settings", path: "/dashboard/admin/settings", icon: Settings2, label: "System settings" },
+  { id: "team", path: "/dashboard/users", icon: Users, label: "Team" },
 ];
-
-// Portfolio sub-pages
-const PORTFOLIO_SECTIONS = [
-  { id: "about",          path: "/dashboard/portfolio/about",          icon: Info,           label: "About" },
-  { id: "experience",     path: "/dashboard/portfolio/experience",     icon: Briefcase,      label: "Experience" },
-  { id: "education",      path: "/dashboard/portfolio/education",      icon: GraduationCap,  label: "Education" },
-  { id: "projects",       path: "/dashboard/portfolio/projects",       icon: FolderKanban,   label: "Projects" },
-  { id: "certifications", path: "/dashboard/portfolio/certifications", icon: Award,          label: "Certifications" },
-  { id: "testimonials",   path: "/dashboard/portfolio/testimonials",   icon: MessageSquare,  label: "Testimonials" },
-  { id: "contact",        path: "/dashboard/portfolio/contact",        icon: Phone,          label: "Contact" },
-];
-
-const ADMIN_NAV = { id: "team", path: "/dashboard/users", icon: Users, label: "Team", adminOnly: true };
-
-const MS_PER_DAY = 86_400_000;
-
-function trialDaysLeft(trialEndsAt) {
-  if (!trialEndsAt) return null;
-  return Math.ceil((new Date(trialEndsAt) - Date.now()) / MS_PER_DAY);
-}
-
-function TrialCard({ trialEndsAt, packageInfo }) {
-  const isTrial = packageInfo?.isTrial ?? true;
-  const daysLeft = trialDaysLeft(trialEndsAt);
-
-  if (!isTrial) {
-    return (
-      <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 text-white shadow-lg shadow-emerald-500/20">
-        <div className="flex items-center gap-2 mb-1">
-          <CheckCircle2 className="w-4 h-4" />
-          <span className="text-sm font-semibold">Pro Plan Active</span>
-        </div>
-        <p className="text-[12px] text-white/85 leading-relaxed">All features unlocked. Thanks for upgrading!</p>
-      </div>
-    );
-  }
-
-  if (daysLeft !== null && daysLeft <= 0) {
-    return (
-      <div className="rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 p-4 text-white shadow-lg shadow-rose-500/20">
-        <div className="flex items-center gap-2 mb-2">
-          <AlertTriangle className="w-4 h-4" />
-          <span className="text-sm font-semibold">Trial Expired</span>
-        </div>
-        <p className="text-[12px] text-white/85 leading-relaxed mb-3">Upgrade now to keep your portfolio live.</p>
-        <Link href="/dashboard/pricing" className="block w-full text-center py-2 rounded-lg bg-white text-rose-600 text-[13px] font-semibold hover:bg-rose-50 transition-colors">
-          Upgrade Now
-        </Link>
-      </div>
-    );
-  }
-
-  const urgent = daysLeft !== null && daysLeft <= 2;
-  const gradient = urgent ? "from-amber-500 via-orange-500 to-rose-500" : "from-violet-500 via-fuchsia-500 to-pink-500";
-  const shadow = urgent ? "shadow-amber-500/20" : "shadow-violet-500/20";
-
-  return (
-    <div className={`rounded-2xl bg-gradient-to-br ${gradient} p-4 text-white shadow-lg ${shadow}`}>
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <Crown className="w-4 h-4" />
-          <span className="text-sm font-semibold">Go Pro Today! 🚀</span>
-        </div>
-        {daysLeft !== null && (
-          <span className="text-[11px] font-bold bg-white/25 px-2 py-0.5 rounded-full tabular-nums">
-            {daysLeft}d left
-          </span>
-        )}
-      </div>
-      <p className="text-[12px] text-white/85 leading-relaxed mb-3">
-        Unlock custom domains, premium templates, advanced analytics and more.
-      </p>
-      <Link href="/dashboard/pricing" className="block w-full text-center py-2 rounded-lg bg-white text-violet-700 text-[13px] font-semibold hover:bg-violet-50 transition-colors">
-        Upgrade to Pro ⚡
-      </Link>
-    </div>
-  );
-}
-
-function Toast({ message, type = "success", onClose }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 12 }}
-      className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ring-1 ${
-        type === "success"
-          ? "bg-white dark:bg-[#16163a] text-slate-800 dark:text-white ring-emerald-200 dark:ring-white/10"
-          : "bg-white dark:bg-[#16163a] text-slate-800 dark:text-white ring-rose-200 dark:ring-white/10"
-      }`}
-    >
-      <span className={`inline-block w-2 h-2 rounded-full ${type === "success" ? "bg-emerald-500" : "bg-rose-500"}`} />
-      {message}
-      <button type="button" onClick={onClose} className="ml-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">×</button>
-    </motion.div>
-  );
-}
-
-function NavBadge({ children }) {
-  return (
-    <span className="ml-auto px-1.5 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold uppercase tracking-wide">
-      {children}
-    </span>
-  );
-}
-
-// Single nav row — renders icon-only when `collapsed`, full row otherwise.
-function SidebarLink({ item, active, collapsed, onClick }) {
-  return (
-    <Link
-      href={item.path}
-      onClick={onClick}
-      title={collapsed ? item.label : undefined}
-      className={`flex items-center rounded-xl text-[13px] font-medium transition-colors ${
-        collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
-      } ${
-        active
-          ? "bg-violet-100/90 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300"
-          : "text-slate-600 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white"
-      }`}
-    >
-      <item.icon className={`w-[18px] h-[18px] shrink-0 ${active ? "text-violet-600 dark:text-violet-400" : "text-slate-400 dark:text-slate-500"}`} />
-      {!collapsed && <span className="truncate">{item.label}</span>}
-      {!collapsed && item.badge && <NavBadge>{item.badge}</NavBadge>}
-    </Link>
-  );
-}
+  
+const HIDE_PAGE_HEADER = new Set([
+  "/dashboard/editor",
+  "/dashboard/overview",
+  "/dashboard",
+  "/dashboard/portfolio",
+]);
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (!mounted) return <div className="w-9 h-9" />;
+  if (!mounted) return <div className="w-10 h-10" />;
   const isDark = resolvedTheme === "dark";
   return (
-    <button
-      type="button"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-      aria-label="Toggle theme"
-    >
-      {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-    </button>
+    <GlassTooltip content={isDark ? "Switch to light mode" : "Switch to dark mode"} side="bottom">
+      <button
+        type="button"
+        onClick={() => setTheme(isDark ? "light" : "dark")}
+        className="w-10 h-10 flex items-center justify-center rounded-[12px] text-muted hover:text-accent hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors"
+        aria-label="Toggle theme"
+      >
+        {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+      </button>
+    </GlassTooltip>
   );
 }
 
-function DashboardTopBar({ onMenuClick }) {
+function NavItem({ item, active, onClick, portfolioId, collapsed = false, nested = false }) {
+  const href =
+    item.editorLink && portfolioId
+      ? resolveEditorPath(portfolioId)
+      : item.path || "#";
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      title={collapsed ? item.label : undefined}
+      className={`group flex items-center gap-2.5 rounded-[14px] border transition-all duration-150 ${
+        nested ? "px-3 py-2" : "px-3 py-2.5"
+      } ${
+        collapsed ? "md:justify-center md:px-0 md:w-full" : ""
+      } ${
+        active
+          ? "bg-white/62 dark:bg-white/[0.09] border-white/80 dark:border-white/[0.12] shadow-[0_7px_18px_rgba(43,52,99,0.07)] dark:shadow-[0_7px_18px_rgba(0,0,0,0.22)] backdrop-blur-xl"
+          : "border-transparent hover:bg-white/35 hover:border-white/45 dark:hover:bg-white/[0.055] dark:hover:border-white/[0.07]"
+      }`}
+    >
+      <Icon
+        className={`shrink-0 transition-colors ${
+          nested ? "w-4 h-4" : "w-[17px] h-[17px]"
+        } ${
+          active ? "text-accent" : "text-muted group-hover:text-ink"
+        }`}
+        strokeWidth={active ? 2.25 : 1.85}
+      />
+      <span
+        className={`font-medium flex-1 truncate tracking-[-0.1px] ${
+          nested ? "text-[12.5px]" : "text-[13.5px]"
+        } ${
+          collapsed ? "md:hidden" : ""
+        } ${
+          active ? "text-ink font-semibold" : "text-muted group-hover:text-ink"
+        }`}
+      >
+        {item.label}
+      </span>
+      {item.tag ? (
+        <span
+          className={`text-[10.5px] font-bold rounded-[7px] px-[7px] py-[3px] shrink-0 ${
+            collapsed ? "md:hidden" : ""
+          } ${
+            active
+              ? "bg-accent-soft text-accent dark:bg-accent-muted"
+              : "bg-subtle dark:bg-white/[0.06] text-muted"
+          }`}
+        >
+          {item.tag}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function NavFolder({ item, pathname, search, onClick, portfolioId, collapsed = false }) {
+  const children = Array.isArray(item.children) ? item.children : [];
+  const childActive = children.some((child) => isBuilderNavActive(child, pathname, search));
+  const [open, setOpen] = useState(childActive);
+  const Icon = item.icon;
+
+  useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [childActive]);
+
+  if (collapsed) {
+    return (
+      <div className="flex flex-col gap-1">
+        {children.map((child) => (
+          <NavItem
+            key={child.id}
+            item={child}
+            active={isBuilderNavActive(child, pathname, search)}
+            onClick={onClick}
+            portfolioId={portfolioId}
+            collapsed
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`group flex items-center gap-2.5 px-3 py-2.5 rounded-[14px] border transition-all duration-150 text-left w-full ${
+          childActive
+            ? "bg-white/40 dark:bg-white/[0.05] border-white/60 dark:border-white/[0.08]"
+            : "border-transparent hover:bg-white/35 hover:border-white/45 dark:hover:bg-white/[0.055] dark:hover:border-white/[0.07]"
+        }`}
+      >
+        <Icon
+          className={`w-[17px] h-[17px] shrink-0 ${
+            childActive ? "text-accent" : "text-muted group-hover:text-ink"
+          }`}
+          strokeWidth={childActive ? 2.25 : 1.85}
+        />
+        <span
+          className={`text-[13.5px] font-medium flex-1 truncate tracking-[-0.1px] ${
+            childActive ? "text-ink font-semibold" : "text-muted group-hover:text-ink"
+          }`}
+        >
+          {item.label}
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 text-muted transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {open ? (
+        <div className="ml-3 pl-2.5 border-l border-border/80 dark:border-white/[0.08] flex flex-col gap-0.5 py-0.5">
+          {children.map((child) => (
+            <NavItem
+              key={child.id}
+              item={child}
+              active={isBuilderNavActive(child, pathname, search)}
+              onClick={onClick}
+              portfolioId={portfolioId}
+              nested
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DashboardSidebar({ mobileOpen, desktopHidden, onMobileClose, onDesktopHide }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { isAdmin, primaryPortfolio, packageInfo } = useDashboard();
+  const boughtPlan = hasBoughtPlanFromPackage(packageInfo);
+
+  const search = searchParams?.toString() ? `?${searchParams.toString()}` : "";
+
+  const resolveNavItem = (item) => {
+    if (!item?.plansNav) return item;
+    return {
+      ...item,
+      label: boughtPlan ? "Billing" : "Plans & pricing",
+    };
+  };
+
+  return (
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/55 dark:bg-black/75 z-50 md:hidden"
+          onClick={onMobileClose}
+          aria-hidden
+        />
+      )}
+      <aside
+        data-tour="shell-sidebar"
+        className={`shrink-0 box-border h-screen overflow-hidden
+          fixed inset-y-0 left-0 z-[60] transition-[transform,width] duration-300 ease-in-out
+          ${mobileOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none"}
+          md:pointer-events-auto md:z-30 md:sticky md:top-0 md:relative md:translate-x-0
+          ${desktopHidden
+            ? "w-[min(288px,86vw)] p-3 md:w-[88px] md:min-w-[88px] md:max-w-[88px] md:p-2"
+            : "w-[min(288px,86vw)] min-w-0 md:min-w-[268px] md:w-[268px] p-3"
+          }`}
+      >
+        <div className={`builder-sidebar-glass builder-sidebar-glass--drawer h-full w-full flex flex-col gap-4 py-4 overflow-hidden ${
+          desktopHidden ? "px-3 md:px-1.5" : "px-3"
+        }`}>
+          <div className={`flex items-center gap-3 px-1.5 ${desktopHidden ? "md:justify-center md:px-0" : ""}`}>
+            <Link
+              href="/dashboard/overview"
+              onClick={onMobileClose}
+              className={`flex items-center gap-3 min-w-0 flex-1 ${desktopHidden ? "md:flex-none md:justify-center" : ""}`}
+              title={desktopHidden ? (APP_CONFIG.appName || "Portfolify") : undefined}
+            >
+              <BrandLogo
+                size={40}
+                showWordmark
+                subtitle="AI portfolio builder"
+                className={desktopHidden ? "md:[&>span]:hidden" : ""}
+                priority
+              />
+            </Link>
+            <button
+              type="button"
+              onClick={onMobileClose}
+              className="md:hidden w-9 h-9 rounded-full bg-white/55 dark:bg-white/[0.08] grid place-items-center text-ink"
+              aria-label="Close menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onDesktopHide}
+              className={`hidden md:grid w-9 h-9 rounded-full bg-white/55 dark:bg-white/[0.08] place-items-center text-ink hover:text-accent ${
+                desktopHidden ? "md:!hidden" : ""
+              }`}
+              aria-label="Hide sidebar"
+              title="Hide sidebar"
+            >
+              <PanelLeftClose className="w-[18px] h-[18px]" strokeWidth={2} />
+            </button>
+          </div>
+
+          <nav className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0 flex flex-col hide-scrollbar pr-0.5 ${
+            desktopHidden ? "md:gap-2" : "gap-[18px]"
+          }`} aria-label="Main">
+            {BUILDER_NAV_GROUPS.map((group) => (
+              <div key={group.id} className="flex flex-col gap-1">
+                {group.title ? (
+                  <div className={`text-[10px] font-bold tracking-[1.3px] uppercase text-muted/90 px-2.5 pb-1 ${
+                    desktopHidden ? "md:hidden" : ""
+                  }`}>
+                    {group.title}
+                  </div>
+                ) : null}
+                {group.items.map((item) => {
+                  const navItem = resolveNavItem(item);
+                  return Array.isArray(navItem.children) && navItem.children.length ? (
+                    <NavFolder
+                      key={navItem.id}
+                      item={navItem}
+                      pathname={pathname}
+                      search={search}
+                      onClick={onMobileClose}
+                      portfolioId={primaryPortfolio?.id}
+                      collapsed={desktopHidden}
+                    />
+                  ) : (
+                    <NavItem
+                      key={navItem.id}
+                      item={navItem}
+                      active={isBuilderNavActive(navItem, pathname, search)}
+                      onClick={onMobileClose}
+                      portfolioId={primaryPortfolio?.id}
+                      collapsed={desktopHidden}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+
+            {isAdmin && (
+              <div className="flex flex-col gap-1">
+                <div className={`text-[10px] font-bold tracking-[1.3px] uppercase text-muted/90 px-2.5 pb-1 ${
+                  desktopHidden ? "md:hidden" : ""
+                }`}>
+                  Admin
+                </div>
+                {ADMIN_NAV.map((item) => (
+                  <NavItem
+                    key={item.id}
+                    item={item}
+                    active={isBuilderNavActive(item, pathname)}
+                    onClick={onMobileClose}
+                    collapsed={desktopHidden}
+                  />
+                ))}
+              </div>
+            )}
+          </nav>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title, onStartTour }) {
   const router = useRouter();
-  const { user, primaryPortfolio } = useDashboard();
-  const [createOpen, setCreateOpen] = useState(false);
+  const { user, primaryPortfolio, showToast, fetchPortfolios, packageInfo } = useDashboard();
   const [userOpen, setUserOpen] = useState(false);
-  const createRef = useRef(null);
+  const [publishing, setPublishing] = useState(false);
+  const menuRef = useRef(null);
+  const boughtPlan = hasBoughtPlanFromPackage(packageInfo);
 
   useEffect(() => {
     const handler = (e) => {
-      if (createRef.current && !createRef.current.contains(e.target)) setCreateOpen(false);
+      if (menuRef.current && !menuRef.current.contains(e.target)) setUserOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const slug = primaryPortfolio?.slug || primaryPortfolio?.subdomain || "";
+  const liveUrl = useMemo(() => (slug ? getPortfolioSubdomainUrl(slug) : null), [slug]);
+  const siteHost = useMemo(() => {
+    if (!liveUrl) return null;
+    return liveUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  }, [liveUrl]);
+
+  const isLive = primaryPortfolio?.status === "published";
+  const editorHref = primaryPortfolio?.id
+    ? resolveEditorPath(primaryPortfolio.id)
+    : "/dashboard/editor";
+
+  const initials = (user?.name || "U")
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const handlePublish = async () => {
+    if (!primaryPortfolio?.id) {
+      showToast?.("Create a portfolio first", "error");
+      return;
+    }
+    if (isLive) return;
+    setPublishing(true);
+    try {
+      const res = await fetch(`/api/portfolios/${primaryPortfolio.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "published" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 402 || data.code === "TRIAL_EXPIRED") {
+          showToast?.(data.error || "Your trial has ended. Upgrade to publish.", "error");
+          router.push("/dashboard/billing");
+          return;
+        }
+        throw new Error(data.error || "failed");
+      }
+      await fetchPortfolios?.();
+      showToast?.("Portfolio published", "success");
+    } catch {
+      showToast?.("Could not publish", "error");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 h-[68px] px-4 md:px-6 border-b border-slate-200/80 dark:border-white/[0.07] bg-white/90 dark:bg-[#0c0c22]/90 backdrop-blur-md shrink-0">
-      {/* Mobile hamburger */}
+    <header className="builder-glass rounded-[18px] h-[58px] px-2.5 sm:px-3.5 flex items-center gap-2 sm:gap-3">
       {onMenuClick && (
         <button
           type="button"
           onClick={onMenuClick}
-          className="md:hidden p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10"
-          aria-label="Open menu"
+          className={`w-10 h-10 rounded-[12px] grid place-items-center text-ink hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors shrink-0 ${
+            sidebarHidden ? "" : "md:hidden"
+          }`}
+          aria-label={sidebarHidden ? "Show sidebar" : "Open menu"}
+          title={sidebarHidden ? "Show sidebar" : "Open menu"}
         >
-          <Menu className="w-5 h-5" />
+          {sidebarHidden ? (
+            <PanelLeft className="w-5 h-5" strokeWidth={2} />
+          ) : (
+            <Menu className="w-5 h-5" strokeWidth={2} />
+          )}
         </button>
       )}
 
-      <div className="flex-1 flex items-center gap-3 max-w-xl">
-        <div className="relative flex-1 hidden sm:block">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-          <input
-            type="search"
-            placeholder="Search anything..."
-            className="w-full h-10 pl-10 pr-16 rounded-xl bg-slate-50 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] text-sm text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500/25 dark:focus:ring-violet-500/30 focus:border-violet-300 dark:focus:border-violet-500/50 transition-all"
-          />
-          <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.08] text-[10px] font-medium text-slate-400 dark:text-slate-500">
-            ⌘ K
-          </kbd>
-        </div>
+      <div className="min-w-0 flex-1 flex items-center gap-1.5 sm:gap-2">
+        {crumb ? (
+          <span className="hidden sm:inline text-[11px] font-bold tracking-[0.08em] uppercase text-muted shrink-0">
+            {crumb}
+          </span>
+        ) : null}
+        {crumb && title ? (
+          <ChevronRight className="w-3.5 h-3.5 text-muted/70 shrink-0 hidden sm:block" />
+        ) : null}
+        <span className="text-[14px] sm:text-[15px] font-bold text-ink truncate tracking-[-0.02em]">
+          {title || "Dashboard"}
+        </span>
+        {primaryPortfolio && (
+          <span
+            className={`hidden md:inline-flex items-center gap-1.5 ml-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 ${
+              isLive
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "bg-subtle dark:bg-white/[0.06] text-muted"
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${isLive ? "bg-emerald-500" : "bg-muted"}`} />
+            {isLive ? "Live" : primaryPortfolio?.status === "archived" ? "Offline" : "Draft"}
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-        {primaryPortfolio && (
-          <button
-            type="button"
-            onClick={() => router.push(`/edit?id=${primaryPortfolio.id}`)}
-            className="inline-flex items-center gap-1.5 h-10 pl-4 pr-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold shadow-md shadow-violet-500/25 transition-colors"
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {onStartTour ? (
+          <TourTrigger onClick={onStartTour} className="!hidden sm:!inline-flex" label="Guide" />
+        ) : null}
+
+        {liveUrl && (
+          <GlassTooltip content={`Open live site · ${siteHost}`} side="bottom">
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="h-10 px-3 rounded-[12px] hidden md:inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-muted" />
+              <span className="max-w-[140px] lg:max-w-[200px] truncate">{siteHost}</span>
+            </a>
+          </GlassTooltip>
+        )}
+
+        <GlassTooltip content="Edit layout and copy in the visual editor" side="bottom">
+          <Link
+            href={editorHref}
+            data-tour="shell-editor"
+            className="h-10 px-3 rounded-[12px] hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors"
           >
-            <Plus className="w-4 h-4" />
-            Edit Portfolio
-          </button>
+            <Edit3 className="w-3.5 h-3.5 text-muted" />
+            Visual editor
+          </Link>
+        </GlassTooltip>
+
+        {!boughtPlan ? (
+          <GlassTooltip content="Unlock publishing, domains, and premium templates" side="bottom">
+            <Link
+              href="/dashboard/billing"
+              className="h-10 px-3 sm:px-3.5 rounded-[12px] inline-flex items-center gap-1.5 text-[12.5px] font-bold builder-cta text-white transition-opacity"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline sm:inline">Upgrade to Pro</span>
+              <span className="sm:hidden">Pro</span>
+            </Link>
+          </GlassTooltip>
+        ) : null}
+
+        {!isLive && (
+          <GlassTooltip content="Make your portfolio public on your subdomain" side="bottom">
+            <button
+              type="button"
+              data-tour="shell-publish"
+              onClick={handlePublish}
+              disabled={publishing || !primaryPortfolio?.id}
+              className="h-10 px-3.5 sm:px-4 rounded-[12px] text-[12.5px] font-bold inline-flex items-center gap-1.5 transition-opacity disabled:opacity-45 builder-cta text-white"
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline sm:inline">
+                {publishing ? "Publishing…" : "Publish"}
+              </span>
+            </button>
+          </GlassTooltip>
         )}
 
         <ThemeToggle />
 
-        <button type="button" className="hidden sm:flex w-9 h-9 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors" aria-label="Rewards">
-          <Gift className="w-[18px] h-[18px]" />
-        </button>
-        <button type="button" className="relative w-9 h-9 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors" aria-label="Notifications">
-          <Bell className="w-[18px] h-[18px]" />
-          <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">3</span>
-        </button>
-
-        <div className="relative">
+        <div className="relative" ref={menuRef}>
           <button
             type="button"
             onClick={() => setUserOpen((v) => !v)}
-            className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-violet-100 dark:ring-violet-500/30 hover:ring-violet-300 dark:hover:ring-violet-500/60 transition-all"
+            className="w-10 h-10 rounded-full bg-accent text-white font-bold text-[13px] grid place-items-center shadow-sm shadow-slate-900/10 overflow-hidden"
+            aria-label="Account menu"
+            aria-expanded={userOpen}
           >
             {user?.image ? (
               <img src={user.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-sm font-semibold">
-                {user?.name?.charAt(0)?.toUpperCase() || "U"}
-              </div>
+              initials
             )}
           </button>
           <AnimatePresence>
@@ -284,22 +550,42 @@ function DashboardTopBar({ onMenuClick }) {
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="absolute right-0 top-full mt-2 w-56 py-1 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#16163a] shadow-xl z-50"
+                className="absolute right-0 top-full mt-2 w-60 py-1.5 rounded-[16px] z-50 overflow-hidden border border-border dark:border-white/10 bg-white dark:bg-[#171c2c] shadow-[0_16px_40px_rgba(43,52,99,0.18)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
               >
-                <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06]">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{user?.name}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
+                <div className="px-4 py-3 border-b border-border dark:border-white/[0.06]">
+                  <p className="text-sm font-semibold text-ink truncate">{user?.name}</p>
+                  <p className="text-xs text-muted truncate">{user?.email}</p>
                 </div>
-                <Link href="/dashboard/profile" onClick={() => setUserOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-violet-500/10">
-                  <User className="w-4 h-4" /> Profile
+                {liveUrl && (
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setUserOpen(false)}
+                    className="flex items-center gap-2 mx-1.5 mt-1 px-3 py-2 rounded-[12px] text-sm text-ink hover:bg-accent-soft dark:hover:bg-accent-muted md:hidden"
+                  >
+                    <ExternalLink className="w-4 h-4" /> View live site
+                  </a>
+                )}
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setUserOpen(false)}
+                  className="flex items-center gap-2 mx-1.5 mt-1 px-3 py-2 rounded-[12px] text-sm text-ink hover:bg-accent-soft dark:hover:bg-accent-muted"
+                >
+                  <User className="w-4 h-4" /> Settings
                 </Link>
-                <Link href="/dashboard/pricing" onClick={() => setUserOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-violet-500/10">
-                  <BadgeDollarSign className="w-4 h-4" /> Billing
+                <Link
+                  href="/dashboard/billing"
+                  onClick={() => setUserOpen(false)}
+                  className="flex items-center gap-2 mx-1.5 px-3 py-2 rounded-[12px] text-sm text-ink hover:bg-accent-soft dark:hover:bg-accent-muted"
+                >
+                  <BadgeDollarSign className="w-4 h-4" />
+                  {boughtPlan ? "Billing" : "Plans & pricing"}
                 </Link>
                 <button
                   type="button"
                   onClick={() => signOut({ callbackUrl: "/" })}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left"
+                  className="w-[calc(100%-12px)] flex items-center gap-2 mx-1.5 mb-1 px-3 py-2 rounded-[12px] text-sm text-danger hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left"
                 >
                   <LogOut className="w-4 h-4" /> Sign out
                 </button>
@@ -312,232 +598,204 @@ function DashboardTopBar({ onMenuClick }) {
   );
 }
 
-function PortfolioSubNav({ pathname, onMobileClose, collapsed }) {
-  const isInPortfolio = pathname.startsWith("/dashboard/portfolio");
-  const [open, setOpen] = useState(isInPortfolio);
+/** Routes usable without an active portfolio (pricing/billing must not loop with builder). */
+const PORTFOLIO_OPTIONAL_PREFIXES = [
+  "/dashboard/pricing",
+  "/dashboard/billing",
+  "/dashboard/profile",
+];
 
-  // Icon-only rail: render a single hub icon, no expandable sub-list.
-  if (collapsed) {
-    return (
-      <SidebarLink
-        item={{ path: "/dashboard/portfolio", icon: FolderOpen, label: "My Portfolio" }}
-        active={isInPortfolio}
-        collapsed
-        onClick={onMobileClose}
-      />
-    );
-  }
-
-  return (
-    <div>
-      {/* "My Portfolio" — navigates to hub + toggles sub-nav */}
-      <div className="flex items-center">
-        <Link
-          href="/dashboard/portfolio"
-          onClick={onMobileClose}
-          className={`flex-1 flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors ${
-            isInPortfolio
-              ? "bg-violet-100/90 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300"
-              : "text-slate-600 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          <FolderOpen className={`w-[18px] h-[18px] shrink-0 ${isInPortfolio ? "text-violet-600 dark:text-violet-400" : "text-slate-400 dark:text-slate-500"}`} />
-          <span className="flex-1 truncate">My Portfolio</span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-        >
-          <ChevronRight className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? "rotate-90" : ""}`} />
-        </button>
-      </div>
-
-      {/* Sub-items */}
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/[0.07] space-y-0.5 py-1">
-              {PORTFOLIO_SECTIONS.map((item) => {
-                const active = pathname === item.path || pathname.startsWith(item.path + "/");
-                return (
-                  <Link
-                    key={item.id}
-                    href={item.path}
-                    onClick={onMobileClose}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium transition-colors ${
-                      active
-                        ? "bg-violet-100/90 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                        : "text-slate-500 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    <item.icon className={`w-[15px] h-[15px] shrink-0 ${active ? "text-violet-500 dark:text-violet-400" : "text-slate-400 dark:text-slate-500"}`} />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function DashboardSidebar({ mobileOpen, collapsed, onMobileClose, onToggleCollapse }) {
-  const pathname = usePathname();
-  const { user, toast, setToast, trialEndsAt, packageInfo } = useDashboard();
-
-  // The icon-only rail only applies on desktop. While the mobile drawer is open
-  // we always show the full sidebar so labels stay readable.
-  const rail = collapsed && !mobileOpen;
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
-  }, [toast, setToast]);
-
-  const isActive = (item) => {
-    const normalized = pathname.replace(/\/$/, "") || "/";
-    if (item.id === "overview") return normalized === "/dashboard/overview" || normalized === "/dashboard";
-    if (item.path === "/dashboard/overview" || item.path.startsWith("/dashboard/overview#")) return false;
-    if (item.path === "/") return normalized === "/";
-    /* portfolio hub — active only on exact /dashboard/portfolio, not sub-sections */
-    if (item.path === "/dashboard/portfolio") return normalized === "/dashboard/portfolio";
-    const basePath = item.path.split("#")[0].replace(/\/$/, "");
-    return normalized === basePath || normalized.startsWith(`${basePath}/`);
-  };
-
-  return (
-    <>
-      {/* Mobile drawer backdrop */}
-      {mobileOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/60 z-20 md:hidden" onClick={onMobileClose} aria-hidden />
-      )}
-      <aside
-        className={`bg-[#f5f3ff] dark:bg-[#0c0c22] border-r border-violet-100/80 dark:border-white/[0.06] flex flex-col shrink-0 z-30 h-full
-          fixed md:relative inset-y-0 left-0
-          transition-[transform,width] duration-300 ease-in-out
-          ${mobileOpen ? "w-[260px] translate-x-0" : `${rail ? "w-[72px]" : "w-[260px]"} -translate-x-full md:translate-x-0`}`}
-      >
-        {/* Header */}
-        <div className={`py-4 flex items-center shrink-0 border-b border-violet-100/60 dark:border-white/[0.05] ${rail ? "px-2 flex-col gap-2" : "px-4 justify-between"}`}>
-          <Link href="/dashboard/overview" className="flex items-center gap-2.5 min-w-0" onClick={onMobileClose} title={rail ? APP_CONFIG.appName : undefined}>
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-500 flex items-center justify-center text-white shadow-md shadow-violet-500/30 shrink-0">
-              <span className="text-sm font-bold">P</span>
-            </div>
-            {!rail && <span className="font-semibold text-[17px] text-slate-900 dark:text-white tracking-tight truncate">{APP_CONFIG.appName}</span>}
-          </Link>
-
-          {/* Desktop: collapse / expand toggle */}
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            title={rail ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-violet-100 dark:hover:bg-violet-500/20 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-          >
-            {rail ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-          </button>
-
-          {/* Mobile: close drawer */}
-          <button
-            type="button"
-            onClick={onMobileClose}
-            title="Close menu"
-            aria-label="Close menu"
-            className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <nav className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-0.5 ${rail ? "px-2" : "px-3"}`}>
-          {/* Dashboard */}
-          <SidebarLink item={MAIN_NAV[0]} active={isActive(MAIN_NAV[0])} collapsed={rail} onClick={onMobileClose} />
-
-          {/* My Portfolio collapsible sub-nav */}
-          <PortfolioSubNav pathname={pathname} onMobileClose={onMobileClose} collapsed={rail} />
-
-          {/* Remaining nav items */}
-          {MAIN_NAV.slice(1).map((item) => (
-            <SidebarLink key={item.id} item={item} active={isActive(item)} collapsed={rail} onClick={onMobileClose} />
-          ))}
-
-          {user?.role === "admin" && (
-            <SidebarLink item={ADMIN_NAV} active={pathname.startsWith(ADMIN_NAV.path)} collapsed={rail} onClick={onMobileClose} />
-          )}
-        </nav>
-
-        {/* Footer */}
-        <div className={`shrink-0 ${rail ? "p-2" : "p-3 space-y-3"}`}>
-          {!rail && <TrialCard trialEndsAt={trialEndsAt} packageInfo={packageInfo} />}
-
-          <div
-            className={`flex items-center rounded-xl hover:bg-white/60 dark:hover:bg-white/[0.04] transition-colors ${rail ? "justify-center p-1.5" : "gap-3 px-2 py-2"}`}
-            title={rail ? (user?.name || "User") : undefined}
-          >
-            <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 ring-2 ring-violet-200 dark:ring-violet-500/30">
-              {user?.image ? (
-                <img src={user.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-semibold">
-                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
-                </div>
-              )}
-            </div>
-            {!rail && (
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">{user?.name || "User"}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      <AnimatePresence>
-        {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-      </AnimatePresence>
-    </>
+function isPortfolioOptionalPath(pathname) {
+  const path = (pathname || "").replace(/\/$/, "") || "/";
+  return PORTFOLIO_OPTIONAL_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
   );
 }
 
 function DashboardShell({ children }) {
-  const { user, primaryPortfolio } = useDashboard();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const {
+    user,
+    primaryPortfolio,
+    sessionStatus,
+    sessionResolved,
+    portfolios,
+    loadingPortfolios,
+    portfoliosStatus,
+    fetchPortfolios,
+    packageInfo,
+  } = useDashboard();
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [shellTourRun, setShellTourRun] = useState(false);
+  const allowWithoutPortfolio = isPortfolioOptionalPath(pathname);
+  const boughtPlan = hasBoughtPlanFromPackage(packageInfo);
 
-  // Close the mobile drawer (nav link clicks, backdrop, X button).
-  const handleMobileClose = () => setSidebarMobileOpen(false);
+  useEffect(() => {
+    setSidebarMobileOpen(false);
+  }, [pathname]);
 
-  // Desktop: toggle between the icon rail and the full sidebar.
-  const handleToggleCollapse = () => setSidebarCollapsed((v) => !v);
+  useEffect(() => {
+    if (!sidebarMobileOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [sidebarMobileOpen]);
+
+  useEffect(() => {
+    if (sessionStatus !== "authenticated") return;
+    // Only redirect after a successful fetch confirms empty — not on idle/loading/error
+    if (portfoliosStatus !== "ready" || portfolios.length > 0) return;
+    if (allowWithoutPortfolio) return;
+    router.replace("/builder?welcome=1");
+  }, [
+    sessionStatus,
+    portfoliosStatus,
+    portfolios.length,
+    allowWithoutPortfolio,
+    router,
+  ]);
+
+  if (sessionStatus === "loading" || (sessionStatus !== "authenticated" && !sessionResolved)) {
+    return <LoadingPage message="Loading dashboard…" />;
+  }
+
+  if (loadingPortfolios) {
+    return <LoadingPage message="Loading dashboard…" />;
+  }
+
+  if (portfoliosStatus === "error") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 bg-slate-50 dark:bg-slate-950">
+        <p className="text-sm text-slate-600 dark:text-slate-300 text-center">
+          Couldn&apos;t load your portfolios. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => fetchPortfolios?.()}
+          className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (portfoliosStatus === "ready" && portfolios.length === 0 && !allowWithoutPortfolio) {
+    return <LoadingPage message="Opening builder…" />;
+  }
+
+  const normalized = (pathname || "").replace(/\/$/, "") || "/";
+  let meta = getBuilderPageMeta(normalized);
+  if (normalized === "/dashboard/billing" || normalized === "/dashboard/pricing") {
+    meta = boughtPlan
+      ? {
+          crumb: "ACCOUNT",
+          title: "Billing",
+          subtitle: "Plan, usage, invoices, and payment method.",
+        }
+      : {
+          crumb: "ACCOUNT",
+          title: "Plans & pricing",
+          subtitle:
+            "Upgrade for unlimited AI generations, premium templates, and client-ready case studies.",
+        };
+  } else if (normalized === "/dashboard/portfolio/contact") {
+    const tab = searchParams?.get?.("tab");
+    if (tab === "form") {
+      meta = {
+        crumb: "CONTENT",
+        title: "Contact form",
+        subtitle: "Build the inquiry form visitors submit on your portfolio.",
+      };
+    } else if (tab === "enquiries") {
+      meta = {
+        crumb: "CONTENT",
+        title: "Enquiries",
+        subtitle: "Messages submitted through your contact form.",
+      };
+    }
+  }
+  const isVisualEditor = normalized === "/dashboard/editor";
+  const isSectionEditor =
+    /^\/dashboard\/portfolio\/(projects|services)\/(new|[^/]+)$/.test(normalized);
+  const showHeader =
+    !HIDE_PAGE_HEADER.has(normalized) &&
+    !isSectionEditor &&
+    !normalized.startsWith("/dashboard/admin") &&
+    !normalized.startsWith("/dashboard/users");
+
+  // Full-page visual editor — no dashboard sidebar / top bar
+  if (isVisualEditor) {
+    return (
+      <div className="h-screen w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
+        {children}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex h-screen bg-[#f8f7fc] dark:bg-[#07071a] overflow-hidden">
+    <div className="builder-shell flex h-screen overflow-hidden">
       <DashboardSidebar
         mobileOpen={sidebarMobileOpen}
-        collapsed={sidebarCollapsed}
-        onMobileClose={handleMobileClose}
-        onToggleCollapse={handleToggleCollapse}
+        desktopHidden={sidebarHidden}
+        onMobileClose={() => setSidebarMobileOpen(false)}
+        onDesktopHide={() => setSidebarHidden(true)}
       />
-      <div className="flex-1 flex flex-col min-w-0">
-        <DashboardTopBar onMenuClick={() => setSidebarMobileOpen((v) => !v)} />
-        <main className="flex-1 overflow-y-auto">
-          <div className="w-full min-h-full p-4 md:p-6 lg:p-8 text-slate-900 dark:text-white">
+      <div className="flex-1 min-w-0 w-full flex flex-col overflow-hidden">
+        <div className="px-2 sm:px-[8px] md:pl-3 md:pr-[30px] pt-4 sm:pt-[18px] shrink-0 sticky top-0 z-40">
+          <DashboardTopBar
+            onMenuClick={
+              sidebarHidden
+                ? () => setSidebarHidden(false)
+                : () => setSidebarMobileOpen((v) => !v)
+            }
+            sidebarHidden={sidebarHidden}
+            crumb={meta.crumb}
+            title={meta.title}
+            onStartTour={() => setShellTourRun(true)}
+          />
+        </div>
+        <main className="flex-1 min-w-0 overflow-y-auto px-2 sm:px-[8px] md:pl-3 md:pr-[30px] pb-11 pt-5">
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className={`w-full min-w-0 min-h-full text-ink${
+              (normalized === "/dashboard/pricing" ||
+                (normalized === "/dashboard/billing" && !boughtPlan))
+                ? " max-w-[1100px] mx-auto"
+                : ""
+            }`}
+          >
+            {showHeader ? (
+              <div className="mb-5 -mt-0.5 min-w-0">
+                <h1 className="font-builder text-[26px] md:text-[30px] font-bold text-ink tracking-[-0.02em] leading-[1.2]">
+                  {meta.title || "Builder"}
+                </h1>
+                {meta.subtitle ? (
+                  <p className="text-[13.5px] text-muted leading-relaxed max-w-[640px] mt-1.5">
+                    {meta.subtitle}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {children}
-          </div>
+          </motion.div>
         </main>
       </div>
       <WelcomePopup user={user} primaryPortfolio={primaryPortfolio} />
+      <GlassTour
+        id={SHELL_TOUR.id}
+        steps={SHELL_TOUR.steps}
+        run={shellTourRun}
+        onClose={() => setShellTourRun(false)}
+      />
     </div>
   );
 }
@@ -545,7 +803,9 @@ function DashboardShell({ children }) {
 export default function DashboardLayout({ children }) {
   return (
     <DashboardProvider>
-      <DashboardShell>{children}</DashboardShell>
+      <Suspense fallback={<LoadingPage message="Loading dashboard…" />}>
+        <DashboardShell>{children}</DashboardShell>
+      </Suspense>
     </DashboardProvider>
   );
 }

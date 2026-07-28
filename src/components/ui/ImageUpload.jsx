@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "@/lib/image-upload-limits";
 
 const ALLOWED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif,image/svg+xml";
-const MAX_IMAGE_SIZE_MB = 5;
 
 /**
  * Reusable per-entry image / logo uploader for portfolio section forms.
@@ -23,6 +23,9 @@ const MAX_IMAGE_SIZE_MB = 5;
  * @param {"circle"|"rounded"} [props.shape]  Preview shape. Default "rounded".
  * @param {React.ComponentType} [props.icon] Placeholder icon. Default ImagePlus.
  * @param {(msg: string, type: string) => void} [props.onError]  Toast callback for errors.
+ * @param {string}  [props.autoLookupFrom]  Company/org name — auto-fetch logo when empty.
+ * @param {string}  [props.autoLookupDomain] Optional domain override for logo lookup.
+ * @param {"company"|"education"} [props.logoLookup] Logo resolver (default: company).
  */
 export function ImageUpload({
   portfolioId,
@@ -34,18 +37,58 @@ export function ImageUpload({
   shape = "rounded",
   icon: Icon = ImagePlus,
   onError,
+  autoLookupFrom = "",
+  autoLookupDomain = "",
+  logoLookup = "company",
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const lookupRequestRef = useRef(0);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const shapeClass = shape === "circle" ? "rounded-full" : "rounded-xl";
+  const showLabel = label && label.toLowerCase() !== "upload";
+
+  useEffect(() => {
+    const company = autoLookupFrom?.trim();
+    if (!company || value || uploading) return;
+
+    const requestId = ++lookupRequestRef.current;
+    const timer = setTimeout(async () => {
+      setLookingUp(true);
+      try {
+        const params = new URLSearchParams();
+        if (logoLookup === "education") {
+          params.set("institution", company);
+        } else {
+          params.set("company", company);
+        }
+        if (autoLookupDomain?.trim()) params.set("domain", autoLookupDomain.trim());
+        const endpoint =
+          logoLookup === "education" ? "/api/education-logo" : "/api/company-logo";
+        const { data } = await api.get(`${endpoint}?${params}`);
+        if (requestId !== lookupRequestRef.current) return;
+        if (data?.url) onChangeRef.current?.(data.url);
+      } catch {
+        // Silent — user can still upload manually.
+      } finally {
+        if (requestId === lookupRequestRef.current) setLookingUp(false);
+      }
+    }, 700);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [autoLookupFrom, autoLookupDomain, value, uploading, logoLookup]);
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
-      onError?.(`Image must be under ${MAX_IMAGE_SIZE_MB}MB.`, "error");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      onError?.(`Image must be under ${MAX_UPLOAD_SIZE_MB}MB.`, "error");
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
@@ -58,10 +101,16 @@ export function ImageUpload({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      fd.append("kind", kind);
-      const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-image`, fd);
-      if (data?.url) onChange?.(data.url);
-      else onError?.("Upload failed.", "error");
+      if (kind === "portfolio-logo") {
+        const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-logo`, fd);
+        if (data?.url) onChange?.(data.url);
+        else onError?.("Upload failed.", "error");
+      } else {
+        fd.append("kind", kind);
+        const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-image`, fd);
+        if (data?.url) onChange?.(data.url);
+        else onError?.("Upload failed.", "error");
+      }
     } catch (err) {
       onError?.(err?.response?.data?.error || "Upload failed.", "error");
     } finally {
@@ -71,52 +120,60 @@ export function ImageUpload({
   };
 
   return (
-    <div className="space-y-1.5">
-      {label && (
-        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">
+    <div className="space-y-2">
+      {showLabel && (
+        <label className="block text-xs font-semibold text-ink/75">
           {label}
         </label>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3.5">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className={`relative w-16 h-16 shrink-0 overflow-hidden border-2 border-dashed border-slate-200 dark:border-white/[0.12] bg-slate-50 dark:bg-white/[0.03] flex items-center justify-center text-slate-400 dark:text-slate-500 hover:border-violet-400 dark:hover:border-violet-500/50 hover:text-violet-500 transition-colors disabled:opacity-60 ${shapeClass}`}
+          disabled={uploading || lookingUp}
+          className={`relative w-[72px] h-[72px] shrink-0 overflow-hidden border border-[#dfe3ef] dark:border-[#30374b] bg-white dark:bg-[#171c2c] flex items-center justify-center text-[#9299b6] hover:border-accent hover:text-accent hover:bg-accent-soft/30 transition-colors disabled:opacity-60 ${shapeClass}`}
         >
           {value ? (
-            <img src={value} alt={label} className="w-full h-full object-cover" />
+            <img
+              src={value}
+              alt={label}
+              className={`w-full h-full ${
+                kind === "portfolio-logo" || kind === "education-logo"
+                  ? "object-contain p-1"
+                  : "object-cover"
+              }`}
+            />
           ) : (
-            <Icon className="w-5 h-5" />
+            <Icon className="w-6 h-6" />
           )}
-          {uploading && (
+          {(uploading || lookingUp) && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/40">
               <Loader2 className="w-5 h-5 text-white animate-spin" />
             </span>
           )}
         </button>
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              disabled={uploading}
-              className="text-[13px] font-semibold text-violet-600 dark:text-violet-400 hover:underline disabled:opacity-60"
+              disabled={uploading || lookingUp}
+              className="inline-flex min-h-9 items-center rounded-lg border border-[#dfe3ef] dark:border-[#30374b] bg-white dark:bg-[#171c2c] px-3 text-[13px] font-semibold text-accent hover:border-accent/50 hover:bg-accent-soft/40 transition-colors disabled:opacity-60"
             >
-              {uploading ? "Uploading…" : value ? "Change" : "Upload"}
+              {uploading ? "Uploading…" : lookingUp ? "Finding logo…" : value ? "Change image" : "Choose image"}
             </button>
-            {value && !uploading && (
+            {value && !uploading && !lookingUp && (
               <button
                 type="button"
                 onClick={() => onChange?.("")}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                className="inline-flex min-h-9 items-center gap-1 text-[12px] font-medium text-muted hover:text-danger transition-colors"
               >
                 <X className="w-3 h-3" /> Remove
               </button>
             )}
           </div>
-          {hint && <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{hint}</p>}
+          {hint && <p className="text-[11.5px] text-muted leading-relaxed">{hint}</p>}
         </div>
       </div>
 

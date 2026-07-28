@@ -51,6 +51,18 @@ export function validateTestimonial(item) {
   return errors;
 }
 
+export function validatePublication(item) {
+  const errors = {};
+  if (!item.title?.trim()) errors.title = "Title is required";
+  return errors;
+}
+
+export function validateService(item) {
+  const errors = {};
+  if (!item.title?.trim()) errors.title = "Title is required";
+  return errors;
+}
+
 /** Returns the first error message from a list of per-item error maps, or null. */
 export function firstArrayError(errors) {
   for (const e of errors) {
@@ -69,4 +81,6 @@ export const SECTION_VALIDATORS = {
   certifications: validateCertification,
   achievements: validateAchievement,
   testimonials: validateTestimonial,
+  publications: validatePublication,
+  services: validateService,
 };

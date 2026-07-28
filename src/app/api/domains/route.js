@@ -3,6 +3,16 @@ import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { Portfolio } from "@/models/portfolio.model";
+import { APP_CONFIG } from "@/lib/config";
+
+function dnsRecordsFor(domainName) {
+  const host = APP_CONFIG.mainDomain.split(":")[0];
+  return [
+    { type: "CNAME", host: "www", value: host },
+    { type: "CNAME", host: "@", value: host },
+    { type: "TXT", host: "_folio", value: `folio-verify=${domainName}` },
+  ];
+}
 
 async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -45,6 +55,7 @@ export async function GET(request) {
         isPrimary: d.isPrimary,
         verified: d.verified,
         redirectTo: d.redirectTo,
+        dns: d.type === "custom" ? dnsRecordsFor(d.domain) : [],
         portfolio: d.portfolioId
           ? {
               id: d.portfolioId._id?.toString(),
@@ -87,7 +98,7 @@ export async function POST(request) {
 
     // Verify portfolio ownership
     const portfolio = await Portfolio.findById(portfolioId);
-    if (!portfolio || portfolio.userId.toString() !== userId) {
+    if (!portfolio || portfolio.deletedAt || portfolio.userId.toString() !== userId) {
       return NextResponse.json({ error: "Portfolio not found or not yours." }, { status: 404 });
     }
 
@@ -118,6 +129,7 @@ export async function POST(request) {
         type: newDomain.type,
         verified: newDomain.verified,
         portfolioId: portfolioId.toString(),
+        dns: dnsRecordsFor(newDomain.domain),
       },
     });
   } catch (error) {

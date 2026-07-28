@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getRedis, ANALYTICS_QUEUE_KEY } from "@/lib/redis";
 import { APP_CONFIG } from "@/lib/config";
+import {
+  createVisitorKey,
+  isBotUserAgent,
+} from "@/lib/analytics-events";
 
 const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
 // Paths that must never be rewritten regardless of host
 const SKIP_PREFIXES = [
   "/api/auth",  // NextAuth OAuth callbacks, CSRF, session endpoints
+  "/api/analytics/collect",
   "/_next",
   "/favicon",
 ];
@@ -29,28 +34,30 @@ function getSubdomainRedirectUrl(request, slug) {
   return `${protocol}://${slug}.${rootDomain}${portPart}`;
 }
 
-/** Push analytics event to Redis queue (non-blocking; fire-and-forget). Only for portfolio traffic. */
+/** Queue a privacy-reduced page view. Raw IP never leaves this request. */
 async function pushAnalyticsEvent(request, host, pathname) {
   const redis = getRedis();
   if (!redis) return;
   const referrer = request.headers.get("referer") || request.headers.get("referrer") || "";
   const userAgent = request.headers.get("user-agent") || "";
+  if (isBotUserAgent(userAgent)) return;
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "";
   const cfCountry = request.headers.get("cf-ipcountry") || "";
+  const visitorKey = await createVisitorKey(ip, userAgent);
   const payload = JSON.stringify({
+    event: "page_view",
     host: host.trim().toLowerCase(),
     path: pathname || "/",
     referrer: referrer.slice(0, 512),
     userAgent: userAgent.slice(0, 512),
-    ip: ip.slice(0, 64),
+    visitorKey,
     cf_country: cfCountry.slice(0, 4),
     ts: Date.now(),
   });
-  // Fire-and-forget: do not await so this never blocks the request
-  redis.rpush(ANALYTICS_QUEUE_KEY, payload).catch(() => {});
+  await redis.rpush(ANALYTICS_QUEUE_KEY, payload);
 }
 
-export async function proxy(request) {
+export async function proxy(request, context) {
   const host = (request.headers.get("host") || "").trim().toLowerCase();
   const { pathname } = request.nextUrl;
 
@@ -99,22 +106,23 @@ export async function proxy(request) {
   const subdomain = extractSubdomain(host);
   const slug = subdomain || host;
 
-  // SEO routes: mark as analytics, then serve robots.txt and sitemap.xml for portfolio sites
+  // SEO routes are machine traffic and must not inflate customer analytics.
   if (pathname === "/robots.txt") {
-    pushAnalyticsEvent(request, host, "/robots.txt").catch(() => {});
     const url = request.nextUrl.clone();
     url.pathname = "/portfolio-seo/robots";
     return NextResponse.rewrite(url);
   }
   if (pathname === "/sitemap.xml") {
-    pushAnalyticsEvent(request, host, "/sitemap.xml").catch(() => {});
     const url = request.nextUrl.clone();
     url.pathname = "/portfolio-seo/sitemap";
     return NextResponse.rewrite(url);
   }
 
-  const effectivePath = pathname.startsWith("/portfolio/") ? pathname : `/portfolio/${encodeURIComponent(slug)}`;
-  pushAnalyticsEvent(request, host, effectivePath).catch(() => {});
+  const isPreview = request.nextUrl.searchParams.get("__preview") === "1";
+  if (request.method === "GET" && !isPreview) {
+    const task = pushAnalyticsEvent(request, host, pathname).catch(() => {});
+    if (context?.waitUntil) context.waitUntil(task);
+  }
 
   if (!pathname.startsWith("/portfolio/")) {
     const url = request.nextUrl.clone();

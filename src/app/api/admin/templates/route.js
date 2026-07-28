@@ -2,29 +2,14 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { Template } from "@/models/template.model";
 import { requireAdmin, apiError } from "@/lib/api-helpers";
-
-function toMachineName(value = "") {
-  return String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-function normalizeCustomization(value) {
-  if (!value) return {};
-  if (typeof value === "object") return value;
-  if (typeof value === "string") {
-    try {
-      const parsed = JSON.parse(value);
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-  return {};
-}
+import {
+  normalizeCustomization,
+  normalizeCustomizationFields,
+  normalizeColorPresets,
+  toMachineName,
+} from "@/lib/admin-template-helpers";
+import { hasTemplateComponent } from "@/lib/template-resolve";
+import { parseAndValidateTemplateManifest } from "@/lib/template-manifest";
 
 /**
  * GET /api/admin/templates
@@ -35,7 +20,9 @@ export async function GET(request) {
     const auth = await requireAdmin(request);
     if (!auth.ok) return apiError(auth.error, auth.status);
     await connectDB();
-    const templates = await Template.find({}).sort({ order: 1, name: 1 }).lean();
+    const templates = await Template.find({})
+      .sort({ order: 1, name: 1 })
+      .lean();
     return NextResponse.json({ templates });
   } catch (error) {
     console.error("[GET /api/admin/templates]", error);
@@ -68,22 +55,56 @@ export async function POST(request) {
     const existing = await Template.findOne({ machineName }).select("_id").lean();
     if (existing) {
       return NextResponse.json(
-        { error: `Template machineName "${machineName}" already exists.` },
+        { error: `Template machineName "${machineName}" already exists. Use customization setup to update.` },
         { status: 409 }
       );
     }
 
-    const template = await Template.create({
+    let defaultCustomization = normalizeCustomization(body?.defaultCustomization);
+    let customizationFields = normalizeCustomizationFields(
+      body?.customizationFields,
+      defaultCustomization
+    );
+    let colorPresets = normalizeColorPresets(body?.colorPresets);
+
+    if (body?.manifest !== undefined) {
+      const validation = parseAndValidateTemplateManifest(body.manifest, { machineName });
+      if (!validation.ok) {
+        return NextResponse.json(
+          { error: "Manifest validation failed.", errors: validation.errors, warnings: validation.warnings },
+          { status: 400 }
+        );
+      }
+      defaultCustomization = validation.normalized.defaultCustomization;
+      customizationFields = validation.normalized.customizationFields;
+      colorPresets = validation.normalized.colorPresets ?? [];
+    }
+
+    const doc = new Template({
       name,
       machineName,
       description: String(body?.description || "").trim(),
       image: String(body?.image || "").trim(),
       order: Number.isFinite(Number(body?.order)) ? Number(body.order) : 0,
       isDarkMode: Boolean(body?.isDarkMode),
-      defaultCustomization: normalizeCustomization(body?.defaultCustomization),
+      defaultCustomization,
+      customizationFields,
+      colorPresets,
     });
+    await doc.save({ strict: false });
+    const template = doc.toObject();
 
-    return NextResponse.json({ template }, { status: 201 });
+    return NextResponse.json(
+      {
+        template,
+        presetCount: colorPresets.length,
+        hasComponent: hasTemplateComponent(machineName),
+        warning: hasTemplateComponent(machineName)
+          ? null
+          : `No React component for "${machineName}". Add src/components/templates/${machineName}/page.tsx`,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("[POST /api/admin/templates]", error);
     return NextResponse.json({ error: "Failed to create template." }, { status: 500 });

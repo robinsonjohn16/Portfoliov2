@@ -20,13 +20,17 @@ const profileSchema = z
     headline: z.string().optional(),
     tagline: z.string().optional(),
     avatar: z.string().nullable().optional(),
-    coverImage: z.string().nullable().optional(),
+    logo: z.string().nullable().optional(),
     location: z.string().optional(),
     email: z.string().optional(),
     phone: z.string().optional(),
     website: z.string().optional(),
     resumeUrl: z.string().optional(),
     availability: z.string().optional(),
+    languages: z.array(z.object({
+      name: z.string().optional(),
+      level: z.string().optional(),
+    })).optional(),
     // Builder sends these; we map in route
     fullName: z.string().optional(),
     professionalTitle: z.string().optional(),
@@ -35,12 +39,21 @@ const profileSchema = z
   .strict()
   .optional();
 
+const highlightSchema = z.union([
+  z.string().min(1).transform((text) => ({ text, icon: "" })),
+  z.object({
+    text: z.string().min(1, "Highlight text is required"),
+    icon: z.string().optional(),
+  }),
+]);
+
 const aboutSchema = z
   .object({
     summary: z.string().optional(),
     description: z.string().optional(),
+    aboutImage: z.string().optional(),
     bio: z.string().optional(),
-    highlights: z.array(z.string()).optional(),
+    highlights: z.array(highlightSchema).optional(),
     yearsOfExperience: z.number().nullable().optional(),
   })
   .strict()
@@ -54,6 +67,14 @@ const skillSchema = z.object({
   order: z.number().optional(),
 });
 const skillsSchema = z.array(skillSchema).optional();
+
+const technologySchema = z.union([
+  z.string().min(1).transform((name) => ({ name, icon: "" })),
+  z.object({
+    name: z.string().min(1, "Technology name is required"),
+    icon: z.string().optional(),
+  }),
+]);
 
 const experienceSchema = z.object({
   role: z.string().min(1, "Role / Title is required"),
@@ -93,7 +114,14 @@ const projectSchema = z.object({
   description: z.string().optional(),
   thumbnail: z.string().optional(),
   images: z.array(z.string()).optional(),
-  technologies: z.array(z.string()).optional(),
+  category: z.string().optional(),
+  client: z.string().optional(),
+  role: z.string().optional(),
+  mediaType: z.string().optional(),
+  videoUrl: z.string().optional(),
+  externalUrl: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  technologies: z.array(technologySchema).optional(),
   liveUrl: z.string().optional(),
   githubUrl: z.string().optional(),
   caseStudy: z.string().optional(),
@@ -135,9 +163,83 @@ const testimonialSchema = z.object({
 });
 const testimonialsSchema = z.array(testimonialSchema).optional();
 
+const publicationSchema = z.object({
+  title: z.string().min(1, "Title is required"),
+  publisher: z.string().optional(),
+  author: z.string().optional(),
+  url: z.string().optional(),
+  date: z.string().optional(),
+  description: z.string().optional(),
+  thumbnail: z.string().optional(),
+  order: z.number().optional(),
+});
+const publicationsSchema = z.array(publicationSchema).optional();
+
+const serviceSchema = z.object({
+  title: z.string().min(1, "Title is required"),
+  description: z.string().optional(),
+  price: z.string().optional(),
+  priceUnit: z.string().optional(),
+  timeline: z.string().optional(),
+  ctaUrl: z.string().optional(),
+  icon: z.string().optional(),
+  order: z.number().optional(),
+  hidden: z.boolean().optional(),
+});
+const servicesSchema = z.array(serviceSchema).optional();
+
+const seoRedirectSchema = z.object({
+  from: z.string().min(1, "From path is required"),
+  to: z.string().min(1, "To path is required"),
+});
+
+const seoSchema = z.object({
+  metaTitle: z.string().optional(),
+  metaDescription: z.string().optional(),
+  keywords: z.string().optional(),
+  ogTitle: z.string().optional(),
+  ogDescription: z.string().optional(),
+  ogImage: z.string().optional(),
+  redirects: z.array(seoRedirectSchema).optional(),
+}).optional();
+
+const sectionVisibilitySchema = z.record(z.string(), z.boolean()).optional();
+const sectionOrderSchema = z.array(z.string()).optional();
+const sectionTitlesSchema = z.record(z.string(), z.string().max(80)).optional();
+
+const navbarItemSchema = z.object({
+  id: z.string().optional(),
+  label: z.string().optional(),
+  linkType: z.enum(["section", "url", "email"]).optional(),
+  sectionId: z.string().optional(),
+  href: z.string().optional(),
+  openInNewTab: z.boolean().optional(),
+  visible: z.boolean().optional(),
+  order: z.number().optional(),
+});
+
+const navbarSchema = z.object({
+  logoText: z.string().optional(),
+  logoLinkType: z.enum(["section", "url", "email"]).optional(),
+  logoSectionId: z.string().optional(),
+  logoHref: z.string().optional(),
+  logoOpenInNewTab: z.boolean().optional(),
+  showCta: z.boolean().optional(),
+  ctaLabel: z.string().optional(),
+  ctaLinkType: z.enum(["section", "url", "email"]).optional(),
+  ctaSectionId: z.string().optional(),
+  ctaHref: z.string().optional(),
+  ctaOpenInNewTab: z.boolean().optional(),
+  useCustomItems: z.boolean().optional(),
+  items: z.array(navbarItemSchema).optional(),
+}).passthrough();
+
+const navbarSectionSchema = navbarSchema;
+
 const customLinkSchema = z.object({
   label: z.string().optional(),
   url: z.string().optional(),
+  icon: z.string().optional(),
 });
 const socialLinksSchema = z
   .object({
@@ -163,13 +265,14 @@ const profileSectionSchema = z.object({
   headline: z.string().optional(),
   tagline: z.string().optional(),
   avatar: z.string().nullable().optional(),
-  coverImage: z.string().nullable().optional(),
+  logo: z.string().nullable().optional(),
   location: z.string().optional(),
   email: z.string().optional(),
   phone: z.string().optional(),
   website: z.string().optional(),
   resumeUrl: z.string().optional(),
   availability: z.string().optional(),
+  languages: z.array(z.object({ name: z.string().optional(), level: z.string().optional() })).optional(),
   fullName: z.string().optional(),
   professionalTitle: z.string().optional(),
   profileImageUrl: z.string().nullable().optional(),
@@ -178,8 +281,9 @@ const profileSectionSchema = z.object({
 const aboutSectionSchema = z.object({
   summary: z.string().optional(),
   description: z.string().optional(),
+  aboutImage: z.string().optional(),
   bio: z.string().optional(),
-  highlights: z.array(z.string()).optional(),
+  highlights: z.array(highlightSchema).optional(),
   yearsOfExperience: z.number().nullable().optional(),
 }).passthrough();
 
@@ -221,7 +325,14 @@ export const createPortfolioSchema = z
     certifications: certificationsSchema.default([]),
     achievements: achievementsSchema.default([]),
     testimonials: testimonialsSchema.default([]),
+    publications: publicationsSchema.default([]),
+    services: servicesSchema.default([]),
     socialLinks: socialLinksSchema.default({}),
+    seo: seoSchema,
+    sectionVisibility: sectionVisibilitySchema.default({}),
+    sectionOrder: sectionOrderSchema.default([]),
+    sectionTitles: sectionTitlesSchema.default({}),
+    navbar: navbarSchema.default({}),
   });
 
 // ─── PATCH /api/portfolios/[id] (partial update) ─────────────────────────────
@@ -242,7 +353,15 @@ export const updatePortfolioSchema = z
     certifications: certificationsSchema,
     achievements: achievementsSchema,
     testimonials: testimonialsSchema,
+    publications: publicationsSchema,
+    services: servicesSchema,
     socialLinks: socialLinksSchema,
+    seo: seoSchema,
+    sectionVisibility: sectionVisibilitySchema,
+    sectionOrder: sectionOrderSchema,
+    sectionTitles: sectionTitlesSchema,
+    // Partial PATCH bodies (e.g. theme-only) omit navbar — must stay optional
+    navbar: navbarSchema.optional(),
     slug: z.string().min(1, "Slug cannot be empty").max(100).optional(),
   });
 
@@ -269,7 +388,25 @@ export const sectionSchemas = {
   certifications: z.array(certificationSchema),
   achievements: z.array(achievementSchema),
   testimonials: z.array(testimonialSchema),
+  publications: z.array(publicationSchema),
+  services: z.array(serviceSchema),
   socialLinks: socialLinksSectionSchema,
+  seo: z.object({
+    metaTitle: z.string().optional(),
+    metaDescription: z.string().optional(),
+    keywords: z.string().optional(),
+    ogTitle: z.string().optional(),
+    ogDescription: z.string().optional(),
+    ogImage: z.string().optional(),
+    redirects: z.array(z.object({
+      from: z.string().min(1),
+      to: z.string().min(1),
+    })).optional(),
+  }).passthrough(),
+  sectionVisibility: z.record(z.string(), z.boolean()),
+  sectionOrder: z.array(z.string()),
+  sectionTitles: z.record(z.string(), z.string().max(80)),
+  navbar: navbarSectionSchema,
   customization: customizationSectionSchema,
   meta: metaSectionSchema,
 };

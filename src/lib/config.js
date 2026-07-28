@@ -32,10 +32,14 @@ const storagePrefix = normalizeHost(
   .replace(/\s+/g, "-")
   .replace(/[^a-z0-9-_]/g, "");
 
-/** Number of days a new user gets on the free trial. Set TRIAL_DAYS in .env to override. */
+/**
+ * Fallback trial length when DB sysconfig is unavailable.
+ * Prefer `getTrialDays()` from `@/lib/sysconfig` (SysConfig.trial_days) at runtime.
+ * TRIAL_DAYS env still seeds the DB default on first boot.
+ */
 export const TRIAL_DAYS = (() => {
   const raw = parseInt(process.env.TRIAL_DAYS, 10);
-  return Number.isFinite(raw) && raw > 0 ? raw : 3;
+  return Number.isFinite(raw) && raw > 0 ? raw : 7;
 })();
 
 export const APP_CONFIG = Object.freeze({

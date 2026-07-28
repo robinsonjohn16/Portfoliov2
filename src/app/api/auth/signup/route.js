@@ -6,7 +6,7 @@ import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
 import { VerificationToken } from "@/models/verification-token.model";
 import { sendVerificationEmail } from "@/lib/emails";
-import { TRIAL_DAYS } from "@/lib/config";
+import { getTrialDays } from "@/lib/sysconfig";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 
@@ -75,7 +75,10 @@ export async function POST(request) {
       }
 
       return NextResponse.json(
-        { error: "An account with this email already exists. Please sign in instead." },
+        {
+          error: "An account with this email already exists. Please log in instead.",
+          code: "ACCOUNT_EXISTS",
+        },
         { status: 409 }
       );
     }
@@ -84,7 +87,8 @@ export async function POST(request) {
 
     const trialPackage = await Package.findOne({ slug: "trial" }).select("_id").lean();
     const packageId = trialPackage?._id ?? null;
-    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+    const trialDays = await getTrialDays();
+    const trialEndsAt = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);
 
     const user = await User.create({
       name: name?.trim() || normalizedEmail.split("@")[0],

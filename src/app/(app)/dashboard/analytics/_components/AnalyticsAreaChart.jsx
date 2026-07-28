@@ -6,11 +6,11 @@ import { useTheme } from "next-themes";
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white dark:bg-[#1e1b3a] border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 shadow-xl text-[12px]">
-      <p className="text-slate-500 dark:text-slate-400 font-medium mb-2">{label}</p>
+    <div className="builder-card !rounded-xl !p-0 px-4 py-3 text-[12px]">
+      <p className="text-muted font-medium mb-2">{label}</p>
       {payload.map((p) => (
         <p key={p.dataKey} className="font-semibold" style={{ color: p.color }}>
-          {p.name.charAt(0).toUpperCase() + p.name.slice(1)}: <span className="tabular-nums text-slate-900 dark:text-white">{p.value.toLocaleString()}</span>
+          {p.name.charAt(0).toUpperCase() + p.name.slice(1)}: <span className="tabular-nums text-ink">{p.value.toLocaleString()}</span>
         </p>
       ))}
     </div>

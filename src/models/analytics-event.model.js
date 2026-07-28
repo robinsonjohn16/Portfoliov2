@@ -19,8 +19,6 @@ const analyticsEventSchema = new mongoose.Schema(
     event: { type: String, default: "page_view", index: true },
     /** Resolved from Domain lookup in worker */
     host: { type: String, default: "" },
-    referrer: { type: String, default: "" },
-    userAgent: { type: String, default: "" },
     /** Optional: country from geo in worker */
     country: { type: String, default: "" },
     /** Device type parsed from userAgent */
@@ -35,6 +33,7 @@ const analyticsEventSchema = new mongoose.Schema(
 );
 
 analyticsEventSchema.index({ portfolioId: 1, createdAt: -1 });
+analyticsEventSchema.index({ portfolioId: 1, event: 1, createdAt: 1, visitorKey: 1 });
 // Auto-delete raw events after 90 days to prevent unbounded collection growth
 analyticsEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7_776_000 });
 

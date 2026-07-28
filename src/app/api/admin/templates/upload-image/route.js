@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import path from "path";
 import fs from "fs/promises";
-
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
+import { processUploadedImage } from "@/lib/image-process";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const EXT_MAP = {
   "image/jpeg": "jpg",
@@ -52,18 +52,20 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: "Image too large. Maximum size is 5MB." }, { status: 400 });
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: `Image too large. Maximum size is ${MAX_UPLOAD_LABEL}.` }, { status: 400 });
     }
 
-    const ext = EXT_MAP[file.type] || "png";
     const stamp = Date.now();
-    const filename = `${machineName || "template"}-${stamp}.${ext}`;
     const dir = path.join(process.cwd(), "public", "uploads", "templates");
-    const filePath = path.join(dir, filename);
     await fs.mkdir(dir, { recursive: true });
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(filePath, Buffer.from(bytes));
+
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const processed = await processUploadedImage(rawBuffer, file.type);
+    const ext = processed.ext || EXT_MAP[file.type] || "webp";
+    const filename = `${machineName || "template"}-${stamp}.${ext}`;
+    const filePath = path.join(dir, filename);
+    await fs.writeFile(filePath, processed.buffer);
 
     const url = `/uploads/templates/${filename}`;
     return NextResponse.json({ success: true, url });

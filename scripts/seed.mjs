@@ -13,6 +13,10 @@ import { Template } from "../src/models/template.model.js";
 import { Portfolio } from "../src/models/portfolio.model.js";
 import { Domain } from "../src/models/domain.model.js";
 import { Pricing } from "../src/models/pricing.model.js";
+import {
+  ELEGANCE_CUSTOMIZATION_FIELDS,
+  ELEGANCE_DEFAULT_CUSTOMIZATION,
+} from "../src/lib/template-customization.js";
 
 // ─── Seed data ────────────────────────────────────────────────────────────────
 
@@ -54,10 +58,10 @@ const PORTFOLIO_DATA = {
     description:
       "My journey started with a curiosity for how the web works, which led me to explore frontend frameworks, backend APIs, and cloud infrastructure. Today I build end-to-end products with teams across the globe.",
     highlights: [
-      "Built and shipped 20+ production web apps",
-      "Open-source contributor with 500+ GitHub stars",
-      "Mentor at local coding bootcamps",
-      "Speaker at JSConf India 2023",
+      { text: "Built and shipped 20+ production web apps", icon: "rocket" },
+      { text: "Open-source contributor with 500+ GitHub stars", icon: "github" },
+      { text: "Mentor at local coding bootcamps", icon: "graduation-cap" },
+      { text: "Speaker at JSConf India 2023", icon: "mic" },
     ],
     yearsOfExperience: 5,
   },
@@ -265,79 +269,8 @@ async function seed() {
       description: "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
       image: "https://picsum.photos/seed/elegance/800/600",
       order: 0,
-      defaultCustomization: {
-        primaryColor:    "#d97706",
-        secondaryColor:  "#b45309",
-        backgroundColor: "#faf9f6",
-        textColor:       "#1c1917",
-        textMutedColor:  "#78716c",
-        borderRadius:    "12px",
-        headingFont:     "",
-        bodyFont:        "",
-        fontSize:        "16",
-        lineHeight:      "1.6",
-        letterSpacing:   "0",
-      },
-    },
-    {
-      name: "The Minimalist",
-      machineName: "minimal",
-      description: "Clean, typography-focused layout. Renders with Elegance until a Minimal component exists.",
-      image: "https://picsum.photos/seed/minimal/800/600",
-      order: 1,
-      defaultCustomization: {
-        primaryColor:    "#0f172a",
-        secondaryColor:  "#334155",
-        backgroundColor: "#ffffff",
-        textColor:       "#0f172a",
-        textMutedColor:  "#64748b",
-        borderRadius:    "8px",
-        headingFont:     "",
-        bodyFont:        "",
-        fontSize:        "16",
-        lineHeight:      "1.6",
-        letterSpacing:   "0",
-      },
-    },
-    {
-      name: "Care",
-      machineName: "care",
-      description: "Trustworthy, professional, calming. Designed for medical professionals.",
-      image: "https://picsum.photos/seed/care/800/600",
-      order: 2,
-      defaultCustomization: {
-        primaryColor:    "#0284c7",
-        secondaryColor:  "#0369a1",
-        backgroundColor: "#f8fafc",
-        textColor:       "#0f172a",
-        textMutedColor:  "#475569",
-        borderRadius:    "12px",
-        headingFont:     "",
-        bodyFont:        "",
-        fontSize:        "16",
-        lineHeight:      "1.6",
-        letterSpacing:   "0",
-      },
-    },
-    {
-      name: "Aurora",
-      machineName: "aurora",
-      description: "Premium, modern personal portfolio with bold typography, animated aurora hero, and smooth interactions. Built for professionals who want to stand out.",
-      image: "https://picsum.photos/seed/aurora/800/600",
-      order: 3,
-      defaultCustomization: {
-        primaryColor:    "#7c3aed",
-        secondaryColor:  "#06b6d4",
-        backgroundColor: "#ffffff",
-        textColor:       "#0b1020",
-        textMutedColor:  "#5b6477",
-        borderRadius:    "18px",
-        headingFont:     "",
-        bodyFont:        "",
-        fontSize:        "16",
-        lineHeight:      "1.6",
-        letterSpacing:   "0",
-      },
+      defaultCustomization: ELEGANCE_DEFAULT_CUSTOMIZATION,
+      customizationFields: ELEGANCE_CUSTOMIZATION_FIELDS,
     },
   ];
   for (const t of TEMPLATES_SEED) {

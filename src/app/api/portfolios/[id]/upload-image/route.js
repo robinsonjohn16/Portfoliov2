@@ -4,8 +4,8 @@ import fs from "fs/promises";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { getAuthenticatedUserId, apiError, checkRateLimit } from "@/lib/api-helpers";
-
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
+import { processUploadedImage } from "@/lib/image-process";
 const ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
@@ -27,7 +27,10 @@ const ALLOWED_KINDS = new Set([
   "experience-logo",
   "certification-logo",
   "project-thumbnail",
+  "project-gallery",
   "testimonial-avatar",
+  "about-image",
+  "og-image",
   "image",
 ]);
 
@@ -60,8 +63,8 @@ export async function POST(request, { params }) {
     if (!ALLOWED_TYPES.includes(file.type)) {
       return apiError("Invalid file type. Use JPEG, PNG, WebP, GIF, or SVG.");
     }
-    if (file.size > MAX_SIZE) {
-      return apiError("File too large. Maximum size is 5MB.");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return apiError(`File too large. Maximum size is ${MAX_UPLOAD_LABEL}.`);
     }
 
     const kind = sanitizeKind(formData.get("kind"));
@@ -71,14 +74,15 @@ export async function POST(request, { params }) {
     if (!portfolio) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
-    const ext = EXT_MAP[file.type] || "png";
     const dir = path.join(process.cwd(), "public", "uploads", "portfolios", id);
     await fs.mkdir(dir, { recursive: true });
 
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const processed = await processUploadedImage(rawBuffer, file.type);
+    const ext = processed.ext || EXT_MAP[file.type] || "webp";
     const filename = `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const filepath = path.join(dir, filename);
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(filepath, Buffer.from(bytes));
+    await fs.writeFile(filepath, processed.buffer);
 
     const url = `/uploads/portfolios/${id}/${filename}`;
     return NextResponse.json({ success: true, url });

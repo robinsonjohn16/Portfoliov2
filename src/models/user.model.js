@@ -62,6 +62,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Idempotency for trial lifecycle emails (cron)
+    trialEmails: {
+      expiringSentAt: { type: Date, default: null },
+      expiredSentAt: { type: Date, default: null },
+    },
     // AI wallet: tokens for AI features (e.g. resume parse). Default 50 = 5 free usages (10 tokens each).
     aiTokens: {
       type: Number,
@@ -89,6 +94,38 @@ const userSchema = new mongoose.Schema(
       currentPeriodEnd:   { type: Date,   default: null },
       // true = access continues until period end, then stops
       cancelAtPeriodEnd:  { type: Boolean, default: false },
+    },
+
+    // Invoice / tax details (user-editable)
+    billingInfo: {
+      company: { type: String, default: "", trim: true, maxlength: 200 },
+      vat:     { type: String, default: "", trim: true, maxlength: 80 },
+      address: { type: String, default: "", trim: true, maxlength: 500 },
+      email:   { type: String, default: "", trim: true, maxlength: 200 },
+    },
+
+    // Display-only card summary from Razorpay (never store PAN/CVC)
+    paymentMethod: {
+      brand:    { type: String, default: null },
+      last4:    { type: String, default: null },
+      expMonth: { type: Number, default: null },
+      expYear:  { type: Number, default: null },
+      updatedAt:{ type: Date,   default: null },
+    },
+
+    // Analytics email digest — Pro+ only
+    analyticsReport: {
+      enabled:  { type: Boolean, default: false },
+      email:    { type: String,  default: "", trim: true, maxlength: 200 },
+      // weekly | monthly
+      cadence:  { type: String,  enum: ["weekly", "monthly"], default: "weekly" },
+      lastSentAt: { type: Date, default: null },
+    },
+
+    // Product tours the user has finished (ids from dashboard-tours)
+    completedTours: {
+      type: [String],
+      default: [],
     },
   },
   {

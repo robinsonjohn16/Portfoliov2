@@ -1,18 +1,24 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { Template } from "@/models/template.model";
+import { hasTemplateComponent } from "@/lib/template-resolve";
 
 /**
  * GET /api/templates
- * Returns all templates from DB, sorted by order then name.
- * Used by builder and template picker.
+ * Returns templates from DB (source of truth), sorted by order then name.
  */
 export async function GET() {
   try {
     await connectDB();
-    const templates = await Template.find({})
+    const rows = await Template.find({})
       .sort({ order: 1, name: 1 })
       .lean();
+
+    const templates = rows.map((t) => ({
+      ...t,
+      hasComponent: hasTemplateComponent(t.machineName),
+    }));
+
     return NextResponse.json(
       { templates },
       { headers: { "Cache-Control": "s-maxage=3600, stale-while-revalidate=86400" } }

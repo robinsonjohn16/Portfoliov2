@@ -5,7 +5,7 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Package } from "@/models/package.model";
-import { TRIAL_DAYS } from "@/lib/config";
+import { getTrialDays } from "@/lib/sysconfig";
 
 export const authOptions = {
   providers: [
@@ -76,6 +76,7 @@ export const authOptions = {
         if (!dbUser) {
           // First-time Google sign-in: auto-create account with trial
           const trialPackage = await Package.findOne({ slug: "trial" }).select("_id").lean();
+          const trialDays = await getTrialDays();
           dbUser = await User.create({
             name: user.name || user.email.split("@")[0],
             email: user.email.trim().toLowerCase(),
@@ -84,7 +85,7 @@ export const authOptions = {
             role: "user",
             isActive: true,
             packageId: trialPackage?._id ?? null,
-            trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+            trialEndsAt: new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000),
           });
         }
 

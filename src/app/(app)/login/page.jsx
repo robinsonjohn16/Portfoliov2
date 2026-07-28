@@ -1,16 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
-  Briefcase,
   CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
+  LogIn,
   Mail,
   ShieldCheck,
 } from "lucide-react";
@@ -40,7 +40,7 @@ function Alert({ type = "error", children }) {
   );
 }
 
-export default function LoginPage() {
+function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard/overview";
@@ -48,7 +48,7 @@ export default function LoginPage() {
 
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
@@ -91,6 +91,16 @@ export default function LoginPage() {
           setFormError("Invalid email or password.");
         }
       } else if (res?.ok) {
+        // No portfolio → builder so they can create a new one
+        try {
+          const pr = await fetch("/api/portfolios");
+          const pdata = pr.ok ? await pr.json() : null;
+          const list = pdata?.portfolios || [];
+          if (!list.length) {
+            router.push("/builder?welcome=1");
+            return;
+          }
+        } catch (_) {}
         router.push(callbackUrl);
       }
     } catch {
@@ -127,152 +137,159 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex flex-1 w-full min-h-0 flex-col items-center justify-start px-4 pb-12 pt-1 sm:pb-16">
-      <div className="relative w-full max-w-[420px]">
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-8 shadow-xl shadow-[var(--color-ink)]/[0.04] backdrop-blur-md dark:bg-[var(--color-surface-elevated)]/95 dark:shadow-black/20 md:p-9">
-
-          {/* Header */}
-          <div className="mb-7 flex flex-col items-center text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent-muted)] text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/20">
-              <Briefcase className="h-7 w-7" strokeWidth={1.75} aria-hidden />
-            </div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)] md:text-[1.65rem]">
-              Welcome back
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
-              Sign in to manage your portfolio.
-            </p>
-          </div>
-
-          {/* URL error */}
-          {urlError && !formError && (
-            <div className="mb-5">
-              <Alert type="error">{urlError}</Alert>
-            </div>
-          )}
-
-          {/* Form error */}
-          {formError && (
-            <div className="mb-5 space-y-2">
-              <Alert type="error">{formError}</Alert>
-              {pendingEmail && !resendSuccess && (
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resendLoading}
-                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)] hover:underline disabled:opacity-60"
-                >
-                  {resendLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
-                  Resend verification email
-                </button>
-              )}
-              {resendSuccess && (
-                <p className="flex items-center gap-1.5 text-xs text-[var(--color-success)]">
-                  <CheckCircle2 className="h-3 w-3" /> Sent — check your inbox.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Email/password form */}
-          <form onSubmit={handleEmailSignIn} className="space-y-4" noValidate>
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-[var(--color-ink)] mb-1.5">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-shadow"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-[var(--color-ink)] mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 pr-10 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-shadow"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-colors"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[var(--color-accent)] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[var(--color-accent-hover)] active:scale-[0.99] disabled:opacity-60 disabled:pointer-events-none transition-all flex items-center justify-center gap-2"
-            >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              Sign In
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[var(--color-border)]" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="bg-[var(--color-surface)] px-3 text-xs text-[var(--color-muted)]">or</span>
-            </div>
-          </div>
-
-          {/* Google */}
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="group relative flex w-full items-center justify-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm font-semibold text-[var(--color-ink)] shadow-sm transition-all hover:border-[var(--color-muted)]/40 hover:bg-[var(--color-subtle)] hover:shadow-md active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-[var(--color-muted)]" aria-hidden />
-            ) : (
-              <GoogleIcon className="h-5 w-5 shrink-0" />
-            )}
-            Continue with Google
-          </button>
-
-          {/* Trust note */}
-          <div className="mt-6 flex items-start gap-2.5 rounded-xl bg-[var(--color-subtle)]/80 px-3.5 py-3 text-xs leading-relaxed text-[var(--color-muted)] dark:bg-[var(--color-subtle)]/50">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" strokeWidth={2} aria-hidden />
-            <span>Your data is secure. We never share your information with third parties.</span>
-          </div>
-
-          <p className="mt-5 text-center text-xs leading-relaxed text-[var(--color-muted)]">
-            By continuing, you agree to our{" "}
-            <a href="#" className="font-medium text-[var(--color-ink)] underline-offset-2 hover:text-[var(--color-accent)] hover:underline">Terms</a>{" "}
-            and{" "}
-            <a href="#" className="font-medium text-[var(--color-ink)] underline-offset-2 hover:text-[var(--color-accent)] hover:underline">Privacy Policy</a>.
+    <div className="mk-auth">
+      <div className="mk-panel">
+        <header className="mk-auth-head">
+          <span className="mono-label accent">
+            <LogIn size={13} strokeWidth={2.25} aria-hidden="true" />
+            Account
+          </span>
+          <h1 className="section-title">Sign in</h1>
+          <p className="mk-hero-lede">
+            Welcome back. Manage your portfolio in one place.
           </p>
+        </header>
+
+        {urlError && !formError && (
+          <div style={{ marginBottom: 16 }}>
+            <Alert type="error">{urlError}</Alert>
+          </div>
+        )}
+
+        {formError && (
+          <div style={{ marginBottom: 16 }}>
+            <Alert type="error">{formError}</Alert>
+            {pendingEmail && !resendSuccess && (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resendLoading}
+                className="btn btn-ghost"
+                style={{ marginTop: 10, fontSize: 12, height: "auto", padding: "6px 12px" }}
+              >
+                {resendLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
+                Resend verification email
+              </button>
+            )}
+            {resendSuccess && (
+              <p className="mk-form-note" style={{ marginTop: 10, color: "var(--color-signal)", display: "flex", gap: 6, alignItems: "center" }}>
+                <CheckCircle2 className="h-3 w-3" /> Sent — check your inbox.
+              </p>
+            )}
+          </div>
+        )}
+
+        <form onSubmit={handleEmailSignIn} className="mk-form" noValidate>
+          <div className="mk-field">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          </div>
+          <div className="mk-field">
+            <label htmlFor="password">Password</label>
+            <div style={{ position: "relative" }}>
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+                style={{ paddingRight: 42 }}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                style={{
+                  position: "absolute",
+                  right: 8,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  border: 0,
+                  background: "transparent",
+                  color: "var(--color-steel)",
+                  cursor: "pointer",
+                  display: "grid",
+                  placeItems: "center",
+                  width: 32,
+                  height: 32,
+                }}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.75} /> : <Eye className="h-4 w-4" strokeWidth={1.75} />}
+              </button>
+            </div>
+          </div>
+          <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: "100%" }}>
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            Sign in
+          </button>
+        </form>
+
+        <p className="mk-form-note" style={{ textAlign: "center", margin: "18px 0 12px" }}>or</p>
+
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+          className="btn btn-ghost"
+          style={{ width: "100%" }}
+        >
+          {loading ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          ) : (
+            <GoogleIcon className="h-5 w-5 shrink-0" />
+          )}
+          Continue with Google
+        </button>
+
+        <div className="mk-contact-item" style={{ marginTop: 22 }}>
+          <ShieldCheck size={16} strokeWidth={2} aria-hidden />
+          <span>Your data is secure. We never share your information with third parties.</span>
         </div>
 
-        <p className="mt-8 text-center text-sm text-[var(--color-muted)]">
-          New here?{" "}
-          <Link
-            href="/"
-            className="font-semibold text-[var(--color-accent)] underline-offset-2 hover:underline"
-          >
-            Create your portfolio
+        <p className="mk-form-note" style={{ textAlign: "center", marginTop: 18 }}>
+          By continuing, you agree to our{" "}
+          <Link href="/terms" style={{ fontWeight: 600, color: "var(--color-signal)" }}>
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" style={{ fontWeight: 600, color: "var(--color-signal)" }}>
+            Privacy Policy
           </Link>
+          .
         </p>
       </div>
+
+      <p className="mk-form-note" style={{ textAlign: "center", marginTop: 22 }}>
+        New here?{" "}
+        <Link href="/#hero-cta" style={{ fontWeight: 600, color: "var(--color-signal)" }}>
+          Create your portfolio
+        </Link>
+      </p>
     </div>
+  );
+}
+
+export default function LoginPageSuspense() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mk-auth">
+          <div className="mk-panel" style={{ textAlign: "center" }}>
+            <Loader2 className="mx-auto h-5 w-5 animate-spin" style={{ color: "var(--color-steel)" }} />
+          </div>
+        </div>
+      }
+    >
+      <LoginPage />
+    </Suspense>
   );
 }

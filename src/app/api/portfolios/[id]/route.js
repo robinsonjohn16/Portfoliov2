@@ -4,12 +4,15 @@ import { Portfolio } from "@/models/portfolio.model";
 import { Domain } from "@/models/domain.model";
 import { Template } from "@/models/template.model";
 import { resolveTemplateDoc, resolveTemplateId } from "@/lib/template-resolve";
-import { getEffectiveCustomization } from "@/lib/template-registry";
+import { getEffectiveCustomization, pickCustomizationForFields } from "@/lib/template-customization";
+import { resolveTemplateColorPresets } from "@/lib/template-color-presets";
 import { updatePortfolioSchema, formatZodError } from "@/lib/validations/portfolio.schemas";
-import { invalidatePortfolioCache } from "@/lib/portfolio-cache";
+import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
 import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { APP_CONFIG } from "@/lib/config";
+import { getPublishAccessForUserId } from "@/lib/trial";
+import { softDeletePortfolio } from "@/lib/portfolio-soft-delete";
 
 // GET /api/portfolios/[id] — get full portfolio (owner only)
 export async function GET(request, { params }) {
@@ -21,7 +24,7 @@ export async function GET(request, { params }) {
     await connectDB();
 
     const portfolio = await Portfolio.findById(id).lean();
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
     // Parallel: domain lookup + full template doc (replaces 3 sequential queries)
@@ -31,9 +34,15 @@ export async function GET(request, { params }) {
     ]);
 
     const machineName = templateDoc?.machineName?.trim()?.toLowerCase() ?? "elegance";
-    const effectiveCustomization = getEffectiveCustomization(
+    const customizationFields = templateDoc?.customizationFields ?? [];
+    const templateDefaultCustomization = pickCustomizationForFields(
       templateDoc?.defaultCustomization ?? {},
-      portfolio.customization
+      customizationFields
+    );
+    const effectiveCustomization = getEffectiveCustomization(
+      templateDefaultCustomization,
+      portfolio.customization,
+      customizationFields
     );
 
     return NextResponse.json({
@@ -45,7 +54,9 @@ export async function GET(request, { params }) {
         slug: domain?.slug ?? "",
         url: domain?.domain ? `https://${domain.domain}` : null,
         templateIsDarkMode: Boolean(templateDoc?.isDarkMode),
-        templateDefaultCustomization: templateDoc?.defaultCustomization ?? {},
+        templateDefaultCustomization,
+        templateCustomizationFields: customizationFields,
+        templateColorPresets: resolveTemplateColorPresets(templateDoc),
         customization: effectiveCustomization,
       },
     });
@@ -82,12 +93,30 @@ export async function PATCH(request, { params }) {
     await connectDB();
 
     const portfolio = await Portfolio.findById(id);
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
+
+    // Publishing requires active trial or paid plan. Users cannot unpublish (draft/archived).
+    if (body.status != null && body.status !== portfolio.status) {
+      if (body.status !== "published") {
+        return apiError(
+          "Unpublishing is not available. Delete your portfolio if you want to take it offline permanently.",
+          400
+        );
+      }
+      const access = await getPublishAccessForUserId(userId);
+      if (!access.ok) {
+        return NextResponse.json(
+          { error: access.reason, code: access.code },
+          { status: 402 }
+        );
+      }
+    }
 
     const rootHost = APP_CONFIG.mainDomain.split(":")[0];
     const primaryDomain = await Domain.findOne({ portfolioId: id, type: "subdomain" }).lean();
     const currentSlug = primaryDomain?.slug ?? "";
+    const staleCacheKeys = [];
 
     if (body.slug != null && body.slug !== currentSlug) {
       const newSlug = normalizeSlug(body.slug);
@@ -95,6 +124,9 @@ export async function PATCH(request, { params }) {
       const existingWithSlug = await Domain.findOne({ type: "subdomain", slug: newSlug }).lean();
       if (existingWithSlug && existingWithSlug.portfolioId.toString() !== id) {
         return apiError("A portfolio with this URL slug already exists.", 409);
+      }
+      if (currentSlug) {
+        staleCacheKeys.push(currentSlug, primaryDomain?.domain, `${currentSlug}.${rootHost}`);
       }
       await Domain.updateOne(
         { portfolioId: id, type: "subdomain" },
@@ -105,6 +137,21 @@ export async function PATCH(request, { params }) {
 
     if (body.templateId !== undefined) {
       body.templateId = await resolveTemplateId(body.templateId, Template);
+    }
+
+    const templateDocForSave = await resolveTemplateDoc(
+      { templateId: body.templateId ?? portfolio.templateId },
+      Template
+    );
+    const customizationFields = templateDocForSave?.customizationFields ?? [];
+
+    if (body.customization !== undefined) {
+      body.customization = pickCustomizationForFields(body.customization, customizationFields);
+    } else if (body.templateId !== undefined) {
+      body.customization = pickCustomizationForFields(
+        portfolio.customization,
+        customizationFields
+      );
     }
 
     const allowedFields = [
@@ -129,17 +176,17 @@ export async function PATCH(request, { params }) {
       resolveTemplateDoc(updated, Template),
     ]);
     const machineName = templateDoc?.machineName?.trim()?.toLowerCase() ?? "elegance";
-    const effectiveCustomization = getEffectiveCustomization(
+    const templateDefaultCustomization = pickCustomizationForFields(
       templateDoc?.defaultCustomization ?? {},
-      updated.customization
+      customizationFields
+    );
+    const effectiveCustomization = getEffectiveCustomization(
+      templateDefaultCustomization,
+      updated.customization,
+      customizationFields
     );
 
-    invalidatePortfolioCache([
-      primaryDomain?.domain,
-      primaryDomain?.slug,
-      domainAfter?.domain,
-      domainAfter?.slug,
-    ]);
+    await flushPortfolioCacheForPortfolio(id, staleCacheKeys);
 
     return NextResponse.json({
       success: true,
@@ -151,7 +198,9 @@ export async function PATCH(request, { params }) {
         slug: domainAfter?.slug ?? "",
         url: domainAfter?.domain ? `https://${domainAfter.domain}` : null,
         templateIsDarkMode: Boolean(templateDoc?.isDarkMode),
-        templateDefaultCustomization: templateDoc?.defaultCustomization ?? {},
+        templateDefaultCustomization,
+        templateCustomizationFields: customizationFields,
+        templateColorPresets: resolveTemplateColorPresets(templateDoc),
         customization: effectiveCustomization,
       },
     });
@@ -164,7 +213,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-// DELETE /api/portfolios/[id] — delete portfolio and its domains (owner only)
+// DELETE /api/portfolios/[id] — soft-delete portfolio (owner only); subdomain is released
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
@@ -174,19 +223,15 @@ export async function DELETE(request, { params }) {
     await connectDB();
 
     const portfolio = await Portfolio.findById(id);
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
-    const domainsToDelete = await Domain.find({ portfolioId: id }).select("domain slug").lean();
+    await softDeletePortfolio(portfolio, { deletedBy: userId });
 
-    await Promise.all([
-      Domain.deleteMany({ portfolioId: id }),
-      Portfolio.findByIdAndDelete(id),
-    ]);
-
-    invalidatePortfolioCache(domainsToDelete.flatMap((d) => [d.domain, d.slug]));
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      message: "Portfolio deleted. You can create a new one anytime.",
+    });
   } catch (error) {
     console.error("[DELETE /api/portfolios/[id]]", error);
     return apiError(

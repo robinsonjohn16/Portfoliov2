@@ -5,19 +5,20 @@ import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { Portfolio } from "@/models/portfolio.model";
 import { Template } from "@/models/template.model";
-import { getTemplateComponent, getEffectiveCustomization } from "@/lib/template-registry";
+import { resolvePortfolioLogo } from "@/lib/portfolio-brand-assets";
+import { getEffectiveCustomization, pickCustomizationForFields } from "@/lib/template-customization";
 import { getCachedPageData, setCachedPageData } from "@/lib/portfolio-cache";
 import { APP_CONFIG } from "@/lib/config";
+import { resolveTemplateDoc } from "@/lib/template-resolve";
+import { buildPortfolioMetadata } from "@/components/seo/PortfolioMeta";
+import PortfolioJsonLd from "@/components/seo/PortfolioJsonLd";
+import PortfolioAnalytics from "@/components/analytics/PortfolioAnalytics";
 
 export const revalidate = 3600;
 
 const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
-// Per-request React cache: deduplicates calls between generateMetadata and the page
-// so the DB (or Redis) is only hit once per request regardless of how many times
-// this function is called.
 const resolvePortfolioPageData = cache(async (slug, host) => {
-  // Build ordered identifier list used for both Redis lookup and the $or DB query
   const identifiers = [];
   if (host) {
     identifiers.push(host);
@@ -25,16 +26,14 @@ const resolvePortfolioPageData = cache(async (slug, host) => {
   }
   identifiers.push(slug);
   if (slug.includes(".") || slug.includes(":")) {
-    const d = slug.split(":")[0];
-    identifiers.push(d);
-    if (d !== slug) identifiers.push(slug);
+    const domainPart = slug.split(":")[0];
+    identifiers.push(domainPart);
+    if (domainPart !== slug) identifiers.push(slug);
   }
 
-  // 1. Redis fast path — typical latency ~1 ms vs ~20 ms for a DB round-trip
   const cached = await getCachedPageData(identifiers);
   if (cached) return cached;
 
-  // 2. DB fallback — single $or query instead of up to 4 sequential findOne calls
   await connectDB();
 
   const candidates = identifiers.flatMap((id) => {
@@ -46,13 +45,10 @@ const resolvePortfolioPageData = cache(async (slug, host) => {
   if (!domainDoc) return { domainDoc: null, portfolio: null, templateDoc: null };
 
   const portfolio = await Portfolio.findById(domainDoc.portfolioId).lean();
-  if (!portfolio) return { domainDoc, portfolio: null, templateDoc: null };
+  if (!portfolio || portfolio.deletedAt) return { domainDoc, portfolio: null, templateDoc: null };
 
-  const templateDoc = portfolio.templateId
-    ? await Template.findById(portfolio.templateId).lean()
-    : await Template.findOne({ machineName: "elegance" }).lean();
+  const templateDoc = await resolveTemplateDoc(portfolio, Template);
 
-  // 3. Populate Redis for future requests (fire-and-forget)
   setCachedPageData(domainDoc, portfolio, templateDoc);
 
   return { domainDoc, portfolio, templateDoc };
@@ -60,47 +56,53 @@ const resolvePortfolioPageData = cache(async (slug, host) => {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+
   try {
     const headersList = await headers();
     const host = (headersList.get("host") || "").trim().toLowerCase();
-    const { domainDoc, portfolio } = await resolvePortfolioPageData(slug, host);
+    const { domainDoc, portfolio, templateDoc } = await resolvePortfolioPageData(
+      slug,
+      host
+    );
+
     if (!domainDoc || !portfolio) return { title: "Portfolio Not Found" };
+
     const rootHost = APP_CONFIG.mainDomain.split(":")[0];
     const fallbackHost = `${slug}.${rootHost}`;
     const effectiveHost = domainDoc.domain || fallbackHost;
     const protocol = effectiveHost.includes("localhost") ? "http" : "https";
-    const logoUrl = portfolio?.customization?.logoUrl || portfolio?.profile?.avatar || null;
-    return {
-      metadataBase: new URL(`${protocol}://${effectiveHost}`),
-      title: portfolio.profile?.name
-        ? `${portfolio.profile.name} — Portfolio`
-        : portfolio.title,
-      description: portfolio.about?.summary || portfolio.description || "",
-      icons: logoUrl ? { icon: logoUrl, shortcut: logoUrl, apple: logoUrl } : undefined,
-      openGraph: logoUrl ? { images: [logoUrl] } : undefined,
-      twitter: logoUrl ? { images: [logoUrl] } : undefined,
-    };
+    const pageUrl = `${protocol}://${effectiveHost}`;
+
+    return buildPortfolioMetadata(portfolio, pageUrl, protocol, effectiveHost);
   } catch {
     return { title: "Portfolio" };
   }
 }
 
-export default async function PortfolioPage({ params }) {
+export default async function PortfolioPage({ params, searchParams }) {
   const { slug } = await params;
+  const resolvedSearch = await searchParams;
+  const isPreview = resolvedSearch?.__preview === "1";
   const headersList = await headers();
   const host = (headersList.get("host") || "").trim().toLowerCase();
   const isMainSite = host === MAIN_DOMAIN;
 
-  if (isMainSite) {
+  if (isMainSite && !isPreview) {
     const rootDomain = MAIN_DOMAIN.split(":")[0];
-    const portPart = MAIN_DOMAIN.includes(":") ? ":" + MAIN_DOMAIN.split(":")[1] : "";
-    const protocol = headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+    const portPart = MAIN_DOMAIN.includes(":")
+      ? `:${MAIN_DOMAIN.split(":")[1]}`
+      : "";
+    const protocol =
+      headersList.get("x-forwarded-proto") ||
+      (host.includes("localhost") ? "http" : "https");
     const { redirect } = await import("next/navigation");
     redirect(`${protocol}://${slug}.${rootDomain}${portPart}`, 302);
   }
 
-  // Hits React cache populated by generateMetadata — zero extra DB calls here
-  const { domainDoc, portfolio, templateDoc } = await resolvePortfolioPageData(slug, host);
+  const { domainDoc, portfolio, templateDoc } = await resolvePortfolioPageData(
+    slug,
+    host
+  );
 
   if (!domainDoc) notFound();
 
@@ -116,22 +118,53 @@ export default async function PortfolioPage({ params }) {
   }
 
   if (!portfolio) notFound();
-  if (portfolio.status !== "published") notFound();
+  if (portfolio.status !== "published" && !isPreview) notFound();
+  if (!templateDoc) notFound();
 
-  const machineName = templateDoc?.machineName?.trim()?.toLowerCase() ?? "elegance";
-  const TemplateComponent = getTemplateComponent(machineName);
-  if (!TemplateComponent) notFound();
+  const machineName = templateDoc.machineName?.trim()?.toLowerCase();
+  if (!machineName) notFound();
 
-  const defaultCustomization = templateDoc?.defaultCustomization ?? {};
-  const effectiveCustomization = getEffectiveCustomization(defaultCustomization, portfolio.customization);
+  let TemplateComponent;
+  try {
+    TemplateComponent = (await import(`@/components/templates/${machineName}/page`)).default;
+  } catch (error) {
+    console.error(`Template component missing for: ${machineName}`, error);
+    notFound();
+  }
+
+  const customizationFields = templateDoc?.customizationFields ?? [];
+  const defaultCustomization = pickCustomizationForFields(
+    templateDoc?.defaultCustomization ?? {},
+    customizationFields
+  );
+  const effectiveCustomization = getEffectiveCustomization(
+    defaultCustomization,
+    portfolio.customization,
+    customizationFields
+  );
   const isDarkMode = Boolean(templateDoc?.isDarkMode);
 
   const data = JSON.parse(JSON.stringify(portfolio));
+  // Templates historically use both shapes. Normalize once at the render boundary.
+  data.id = data.id || data._id;
+
+  const rootHost = APP_CONFIG.mainDomain.split(":")[0];
+  const protocol2 = headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+  const effectiveHost2 = domainDoc.domain || `${data.slug || "portfolio"}.${rootHost}`;
+  const pageUrl = `${protocol2}://${effectiveHost2}`;
+  const logoUrl = resolvePortfolioLogo(data);
+
   return (
-    <TemplateComponent
-      portfolio={data}
-      customization={effectiveCustomization}
-      isDarkMode={isDarkMode}
-    />
+    <>
+      <PortfolioJsonLd portfolio={data} pageUrl={pageUrl} logoUrl={logoUrl} />
+      {host !== MAIN_DOMAIN ? (
+        <PortfolioAnalytics portfolioId={String(data.id || "")} />
+      ) : null}
+      <TemplateComponent
+        portfolio={data}
+        customization={effectiveCustomization}
+        isDarkMode={isDarkMode}
+      />
+    </>
   );
 }

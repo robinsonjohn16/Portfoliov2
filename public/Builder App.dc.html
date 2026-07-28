@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #eaecf4; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: #5b6ef5; text-decoration: none; }
+  a:hover { color: #3f52dd; }
+  input, textarea, select { font-family: inherit; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; background: radial-gradient(900px 520px at 10% -10%, #dfe3fb 0%, rgba(223,227,251,0) 60%), radial-gradient(760px 480px at 95% 2%, #f3e6fb 0%, rgba(243,230,251,0) 55%), #eaecf4;">
+
+  <div style="width: 246px; flex: none; padding: 22px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh;">
+    <div style="display: flex; align-items: center; gap: 11px; padding: 0 8px;">
+      <div style="width: 40px; height: 40px; border-radius: 14px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 6px 16px rgba(43,52,99,0.08); display: grid; place-items: center;">
+        <div style="width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #2b3163; position: relative;">
+          <div style="position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #5b6ef5; top: 3px; left: 3px;"></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 15px; font-weight: 700; color: #1f2450; letter-spacing: -0.2px;">Folio</div>
+        <div style="font-size: 11px; font-weight: 600; color: #8d93b4;">AI portfolio builder</div>
+      </div>
+    </div>
+
+    <div style="flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 18px;">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #a2a8c6; padding: 0 10px 6px 10px;">{{ g.title }}</div>
+          <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="4">
+            <div onClick="{{ it.select }}" style="display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 14px; cursor: pointer; background: {{ it.bg }}; box-shadow: {{ it.shadow }}; transition: background .15s ease;" style-hover="background: rgba(255,255,255,0.7);">
+              <div style="width: 17px; height: 17px; border-radius: 6px; border: 2px solid {{ it.ink }}; flex: none;"></div>
+              <div style="font-size: 13.5px; font-weight: 600; color: {{ it.ink }}; flex: 1;">{{ it.label }}</div>
+              <div style="font-size: 10.5px; font-weight: 700; color: {{ it.tagInk }}; background: {{ it.tagBg }}; border-radius: 7px; padding: 3px 7px;">{{ it.tag }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="border-radius: 18px; background: linear-gradient(150deg, #6b7cf8, #5b6ef5); padding: 16px; color: #fff; box-shadow: 0 14px 30px rgba(91,110,245,0.35);">
+      <div style="font-size: 13.5px; font-weight: 700;">AI credits</div>
+      <div style="font-size: 11.5px; opacity: .85; margin-top: 3px;">18 of 50 generations left</div>
+      <div style="height: 6px; border-radius: 4px; background: rgba(255,255,255,0.28); margin-top: 11px; overflow: hidden;">
+        <div style="width: 36%; height: 100%; background: #fff; border-radius: 4px;"></div>
+      </div>
+      <div onClick="{{ goPricing }}" style="margin-top: 13px; height: 34px; border-radius: 11px; background: rgba(255,255,255,0.95); color: #4152dd; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Upgrade plan</div>
+    </div>
+  </div>
+
+  <div style="flex: 1; min-width: 0; padding: 22px 30px 44px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px;">
+
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <div style="flex: 1; max-width: 400px; height: 44px; border-radius: 15px; background: rgba(255,255,255,0.7); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.92); box-shadow: 0 6px 16px rgba(43,52,99,0.06); display: flex; align-items: center; gap: 10px; padding: 0 12px 0 15px;">
+        <div style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid #a2a8c6; flex: none;"></div>
+        <input value="{{ search }}" onChange="{{ onSearch }}" placeholder="Search or ask AI to build a section" style="flex: 1; border: none; outline: none; background: transparent; font-size: 13.5px; color: #2b3163;" />
+        <div style="font-size: 11px; font-weight: 600; color: #8d93b4; background: rgba(233,235,247,0.9); border-radius: 7px; padding: 4px 8px;">⌘K</div>
+      </div>
+      <div style="flex: 1;"></div>
+      <a href="Portfolio Builder Dashboard.dc.html" style="height: 44px; padding: 0 16px; border-radius: 14px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 6px 16px rgba(43,52,99,0.07); font-size: 13px; font-weight: 600; color: #2b3163; display: flex; align-items: center;">Dashboard</a>
+      <div style="height: 44px; padding: 0 16px; border-radius: 14px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 6px 16px rgba(43,52,99,0.07); display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #2b3163;">
+        <div style="width: 7px; height: 7px; border-radius: 50%; background: #34c88a;"></div>liam.folio.site
+      </div>
+      <div style="height: 44px; padding: 0 22px; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.38);">Publish</div>
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(140deg, #8f9bfb, #c8a9f2); color: #fff; font-weight: 700; font-size: 14px; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(91,110,245,0.26);">LT</div>
+    </div>
+
+    <div style="display: flex; align-items: flex-end; gap: 18px;">
+      <div style="min-width: 0;">
+        <div style="font-size: 12px; font-weight: 600; color: #8d93b4; letter-spacing: .4px;">{{ crumb }}</div>
+        <div style="font-size: 30px; font-weight: 700; letter-spacing: -0.7px; color: #1f2450; margin-top: 4px;">{{ title }}</div>
+        <div style="font-size: 13.5px; color: #6b7196; margin-top: 6px; max-width: 620px; line-height: 1.5;">{{ subtitle }}</div>
+      </div>
+      <div style="flex: 1;"></div>
+      <div style="display: flex; gap: 10px;">
+        <sc-for list="{{ pageActions }}" as="a" hint-placeholder-count="2">
+          <div style="height: 42px; padding: 0 18px; border-radius: 14px; background: {{ a.bg }}; border: 1px solid {{ a.border }}; box-shadow: {{ a.shadow }}; color: {{ a.ink }}; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 9px; cursor: pointer;">
+            <div style="width: 7px; height: 7px; border-radius: 2px; background: {{ a.dot }};"></div>{{ a.label }}
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{ isEditor }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 234px 1fr 272px; gap: 18px; align-items: start;">
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 18px;">
+          <div style="font-size: 13px; font-weight: 700; color: #1f2450;">Blocks on page</div>
+          <div style="display: flex; flex-direction: column; gap: 7px; margin-top: 14px;">
+            <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="7">
+              <div onClick="{{ b.select }}" style="display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 12px; cursor: pointer; background: {{ b.bg }}; border: 1px solid {{ b.border }};">
+                <div style="width: 14px; height: 14px; border-radius: 4px; background: {{ b.dot }}; flex: none;"></div>
+                <div style="font-size: 13px; font-weight: 600; color: #2b3163; flex: 1;">{{ b.name }}</div>
+                <div style="font-size: 15px; color: #b9bfd9; line-height: 1;">⋮</div>
+              </div>
+            </sc-for>
+          </div>
+          <div onClick="{{ toggleAddBlock }}" style="margin-top: 14px; height: 40px; border-radius: 13px; border: 1.5px dashed #c3c8de; color: #6b7196; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;" style-hover="border-color: #5b6ef5; color: #5b6ef5;">+ Add block</div>
+          <sc-if value="{{ showAddBlock }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top: 12px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+              <div style="font-size: 12.5px; font-weight: 700; color: #1f2450;">New block</div>
+              <div>
+                <div style="font-size: 11px; font-weight: 600; color: #8d93b4; margin-bottom: 6px;">Type</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                  <sc-for list="{{ blockTypes }}" as="b" hint-placeholder-count="6">
+                    <div onClick="{{ b.select }}" style="height: 32px; border-radius: 9px; border: 1.5px solid {{ b.border }}; background: {{ b.bg }}; font-size: 11.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ b.label }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div>
+                <div style="font-size: 11px; font-weight: 600; color: #8d93b4; margin-bottom: 6px;">Label</div>
+                <input value="{{ newBlockName }}" onChange="{{ onNewBlockName }}" placeholder="Awards" style="width: 100%; box-sizing: border-box; height: 38px; border-radius: 11px; border: 1px solid #e6e8f3; background: #fff; padding: 0 11px; font-size: 12.5px; color: #1f2450; outline: none;" />
+              </div>
+              <div style="display: flex; gap: 7px;">
+                <div style="flex: 1; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Insert</div>
+                <div onClick="{{ toggleAddBlock }}" style="height: 38px; padding: 0 14px; border-radius: 11px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 16px;">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 0 4px 14px 4px;">
+            <div style="display: flex; gap: 5px; background: #f1f2f9; border-radius: 11px; padding: 4px;">
+              <sc-for list="{{ devices }}" as="d" hint-placeholder-count="3">
+                <div onClick="{{ d.select }}" style="font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; color: {{ d.ink }}; background: {{ d.bg }}; box-shadow: {{ d.shadow }};">{{ d.label }}</div>
+              </sc-for>
+            </div>
+            <div style="flex: 1;"></div>
+            <div style="font-size: 12px; font-weight: 600; color: #8d93b4;">Autosaved · 12s ago</div>
+            <div style="height: 32px; padding: 0 14px; border-radius: 10px; background: #f1f2f9; font-size: 12px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">Undo</div>
+          </div>
+          <div style="border-radius: 16px; overflow: hidden; background: #fbfbfe; border: 1px solid #edeef7; width: {{ canvasWidth }}; margin: 0 auto; transition: width .25s ease;">
+            <div style="height: 34px; background: #f2f3fa; display: flex; align-items: center; gap: 6px; padding: 0 12px;">
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #dfe1ee;"></div>
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #dfe1ee;"></div>
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #dfe1ee;"></div>
+            </div>
+            <div style="padding: 34px 34px 40px 34px;">
+              <div style="display: flex; align-items: center; gap: 18px; border: 2px solid #5b6ef5; border-radius: 14px; padding: 16px; background: rgba(91,110,245,0.04); position: relative;">
+                <div style="position: absolute; top: -11px; left: 12px; font-size: 10.5px; font-weight: 700; color: #fff; background: #5b6ef5; border-radius: 6px; padding: 3px 8px;">Hero · selected</div>
+                <div style="width: 74px; height: 74px; border-radius: 50%; background: repeating-linear-gradient(135deg, #e7e9f6 0 6px, #f4f5fb 6px 12px); flex: none;"></div>
+                <div style="min-width: 0;">
+                  <div style="font-size: 24px; font-weight: 700; color: #171b3d; letter-spacing: -0.5px;">Liam Turner</div>
+                  <div style="font-size: 14px; color: #6b7196; margin-top: 5px;">Product designer · systems, motion, and AI interfaces</div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 14px; margin-top: 22px;">
+                <sc-for list="{{ canvasProjects }}" as="p" hint-placeholder-count="3">
+                  <div style="flex: 1; border-radius: 12px; border: 1px solid #edeef7; overflow: hidden;">
+                    <div style="height: 84px; background: repeating-linear-gradient(135deg, #e7e9f6 0 7px, #f4f5fb 7px 14px);"></div>
+                    <div style="padding: 11px 12px 14px 12px;">
+                      <div style="font-size: 13px; font-weight: 700; color: #1f2450;">{{ p.name }}</div>
+                      <div style="font-size: 11.5px; color: #8d93b4; margin-top: 3px;">{{ p.meta }}</div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="margin-top: 22px; border-radius: 12px; border: 1.5px dashed #d6d9ea; height: 78px; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: #a2a8c6; font-family: ui-monospace, monospace;">drop image or block here</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 18px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-size: 13px; font-weight: 700; color: #1f2450;">Inspector · {{ activeBlock }}</div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Headline</div>
+            <input value="{{ heroName }}" onChange="{{ onHeroName }}" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13.5px; color: #1f2450; outline: none;" />
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Layout</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px;">
+              <sc-for list="{{ layouts }}" as="l" hint-placeholder-count="3">
+                <div onClick="{{ l.select }}" style="height: 46px; border-radius: 11px; border: 1.5px solid {{ l.border }}; background: {{ l.bg }}; display: grid; place-items: center; cursor: pointer; font-size: 11px; font-weight: 600; color: #4a5178;">{{ l.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;"><span>Section padding</span><span style="color: #1f2450;">{{ padding }}px</span></div>
+            <input type="range" min="16" max="120" value="{{ padding }}" onChange="{{ onPadding }}" style="width: 100%; accent-color: #5b6ef5;" />
+          </div>
+          <div style="border-radius: 14px; background: #f6f7fc; padding: 14px;">
+            <div style="font-size: 12px; font-weight: 700; color: #1f2450;">AI assist</div>
+            <div style="font-size: 12px; color: #6b7196; line-height: 1.5; margin-top: 5px;">Rewrite this hero to sound more senior and outcome-focused.</div>
+            <div style="margin-top: 11px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Rewrite with AI</div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isAnalytics }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;">
+          <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+            <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 20px 22px;">
+              <div style="font-size: 12.5px; font-weight: 600; color: #8d93b4;">{{ k.label }}</div>
+              <div style="font-size: 28px; font-weight: 700; color: #1f2450; letter-spacing: -0.8px; margin-top: 8px;">{{ k.value }}</div>
+              <div style="display: flex; align-items: center; gap: 7px; margin-top: 8px;">
+                <div style="font-size: 12px; font-weight: 700; color: {{ k.ink }}; background: {{ k.tint }}; border-radius: 8px; padding: 4px 8px;">{{ k.delta }}</div>
+                <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">vs last month</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px 14px 24px; display: flex; flex-direction: column;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Visitors &amp; recruiter views</div>
+              <div style="flex: 1;"></div>
+              <div style="display: flex; gap: 5px; background: #f1f2f9; border-radius: 11px; padding: 4px;">
+                <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="3">
+                  <div onClick="{{ r.select }}" style="font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; color: {{ r.ink }}; background: {{ r.bg }}; box-shadow: {{ r.shadow }};">{{ r.label }}</div>
+                </sc-for>
+              </div>
+            </div>
+            <div style="position: relative; min-height: 216px; flex: 1; margin-top: 10px;">{{ chart }}</div>
+            <div style="display: flex; justify-content: space-between; padding: 4px 4px 0 4px;">
+              <sc-for list="{{ months }}" as="m" hint-placeholder-count="12">
+                <div style="font-size: 11.5px; font-weight: 500; color: #a2a8c6;">{{ m.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Top pages</div>
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 18px;">
+              <sc-for list="{{ topPages }}" as="p" hint-placeholder-count="5">
+                <div>
+                  <div style="display: flex; align-items: center; font-size: 13px; font-weight: 600; color: #2b3163;">
+                    <div style="flex: 1;">{{ p.name }}</div>
+                    <div style="color: #8d93b4; font-weight: 600;">{{ p.views }}</div>
+                  </div>
+                  <div style="height: 7px; border-radius: 4px; background: #edeef7; margin-top: 7px; overflow: hidden;">
+                    <div style="height: 100%; width: {{ p.pct }}; border-radius: 4px; background: linear-gradient(90deg, #8f9bfb, #5b6ef5);"></div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Countries</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
+              <sc-for list="{{ countries }}" as="c" hint-placeholder-count="5">
+                <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #2b3163;">
+                  <div style="width: 22px; height: 16px; border-radius: 4px; background: {{ c.tint }};"></div>
+                  <div style="flex: 1;">{{ c.name }}</div>
+                  <div style="color: #8d93b4;">{{ c.share }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Conversions</div>
+            <div style="display: flex; flex-direction: column; gap: 13px; margin-top: 16px;">
+              <sc-for list="{{ conversions }}" as="c" hint-placeholder-count="4">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="width: 36px; height: 36px; border-radius: 12px; background: {{ c.tint }}; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: {{ c.ink }};">{{ c.abbr }}</div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13px; font-weight: 600; color: #2b3163;">{{ c.label }}</div>
+                    <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">{{ c.sub }}</div>
+                  </div>
+                  <div style="font-size: 15px; font-weight: 700; color: #1f2450;">{{ c.value }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; flex-direction: column;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Traffic sources</div>
+            <div style="flex: 1; display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; min-height: 120px;">
+              <sc-for list="{{ bars }}" as="b" hint-placeholder-count="8">
+                <div onMouseEnter="{{ b.hover }}" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer;">
+                  <div style="width: 100%; height: {{ b.h }}; border-radius: 9px 9px 5px 5px; background: {{ b.bg }}; box-shadow: {{ b.shadow }};"></div>
+                  <div style="font-size: 10.5px; font-weight: 600; color: #a2a8c6;">{{ b.label }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: start;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Tracked goals</div>
+              <div style="flex: 1;"></div>
+              <div onClick="{{ toggleGoal }}" style="height: 34px; padding: 0 14px; border-radius: 11px; background: #eef0fe; color: #5b6ef5; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">+ New goal</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+              <sc-for list="{{ goals }}" as="g" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; background: #fafbfe; border: 1px solid #eceef8;">
+                  <div style="font-size: 13px; font-weight: 600; color: #1f2450; flex: 1;">{{ g.name }}</div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4;">{{ g.kind }}</div>
+                  <div style="font-size: 13px; font-weight: 700; color: #1f2450; width: 54px; text-align: right;">{{ g.hits }}</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #5b6ef5; cursor: pointer;">Edit</div>
+                </div>
+              </sc-for>
+            </div>
+            <sc-if value="{{ showGoal }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 14px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Goal name</div>
+                  <input value="{{ goalName }}" onChange="{{ onGoalName }}" placeholder="Case study read" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Element or path</div>
+                  <input value="{{ goalSelector }}" onChange="{{ onGoalSelector }}" placeholder="/projects/northwind" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none; font-family: ui-monospace, monospace;" />
+                </div>
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Trigger</div>
+                  <div style="display: flex; gap: 8px;">
+                    <sc-for list="{{ goalKinds }}" as="k" hint-placeholder-count="3">
+                      <div onClick="{{ k.select }}" style="flex: 1; height: 38px; border-radius: 11px; border: 1.5px solid {{ k.border }}; background: {{ k.bg }}; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ k.label }}</div>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+                  <div style="height: 42px; padding: 0 22px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Create goal</div>
+                  <div onClick="{{ toggleGoal }}" style="height: 42px; padding: 0 18px; border-radius: 13px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Email reports</div>
+              <div style="flex: 1;"></div>
+              <div onClick="{{ toggleReport }}" style="font-size: 12.5px; font-weight: 700; color: #5b6ef5; cursor: pointer;">{{ reportToggleLabel }}</div>
+            </div>
+            <div style="font-size: 13px; color: #6b7196; line-height: 1.55; margin-top: 8px;">A digest of views, top pages, and new inquiries — sent to your inbox.</div>
+            <sc-if value="{{ showReport }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Send to</div>
+                  <input value="{{ reportEmail }}" onChange="{{ onReportEmail }}" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Cadence</div>
+                  <div style="display: flex; gap: 8px;">
+                    <sc-for list="{{ cadences }}" as="c" hint-placeholder-count="3">
+                      <div onClick="{{ c.select }}" style="flex: 1; height: 38px; border-radius: 11px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ c.label }}</div>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="height: 42px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save schedule</div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isTemplates }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <sc-for list="{{ templateFilters }}" as="f" hint-placeholder-count="6">
+            <div onClick="{{ f.select }}" style="height: 38px; padding: 0 16px; border-radius: 13px; background: {{ f.bg }}; border: 1px solid {{ f.border }}; box-shadow: {{ f.shadow }}; color: {{ f.ink }}; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">{{ f.label }}</div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+          <sc-for list="{{ templateCards }}" as="t" hint-placeholder-count="6">
+            <div onClick="{{ t.select }}" style="border-radius: 22px; background: rgba(255,255,255,0.88); border: 2px solid {{ t.border }}; box-shadow: {{ t.shadow }}; padding: 14px; cursor: pointer; transition: transform .2s ease;" style-hover="transform: translateY(-3px);">
+              <div style="height: 178px; border-radius: 16px; background: {{ t.thumb }}; position: relative; overflow: hidden; display: grid; place-items: center;">
+                <div style="width: 74%; border-radius: 10px; background: rgba(255,255,255,0.92); padding: 14px; box-shadow: 0 10px 24px rgba(31,36,80,0.12);">
+                  <div style="height: 9px; width: 52%; border-radius: 3px; background: #2b3163;"></div>
+                  <div style="height: 6px; width: 76%; border-radius: 3px; background: #c9cde2; margin-top: 8px;"></div>
+                  <div style="display: flex; gap: 6px; margin-top: 12px;">
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: #e8eaf6;"></div>
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: #e8eaf6;"></div>
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: #e8eaf6;"></div>
+                  </div>
+                </div>
+                <div style="position: absolute; top: 12px; right: 12px; font-size: 10.5px; font-weight: 700; color: {{ t.badgeInk }}; background: {{ t.badgeBg }}; border-radius: 8px; padding: 5px 9px;">{{ t.badge }}</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px; padding: 14px 6px 4px 6px;">
+                <div style="flex: 1;">
+                  <div style="font-size: 15px; font-weight: 700; color: #1f2450;">{{ t.name }}</div>
+                  <div style="font-size: 12px; color: #8d93b4; font-weight: 500; margin-top: 3px;">{{ t.desc }}</div>
+                </div>
+                <div style="font-size: 12px; font-weight: 700; color: {{ t.ctaInk }}; background: {{ t.ctaBg }}; border-radius: 10px; padding: 8px 13px;">{{ t.cta }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: start;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Set up before applying</div>
+            <div style="font-size: 13px; color: #6b7196; margin-top: 6px;">These fields fill the template's hero and meta on apply.</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px;">
+              <div>
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Site name</div>
+                <input value="{{ tSiteName }}" onChange="{{ onTSiteName }}" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              </div>
+              <div>
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Tagline</div>
+                <input value="{{ tTagline }}" onChange="{{ onTTagline }}" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              </div>
+              <div style="grid-column: 1 / -1;">
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Apply scope</div>
+                <div style="display: flex; gap: 8px;">
+                  <sc-for list="{{ tScopes }}" as="s" hint-placeholder-count="2">
+                    <div onClick="{{ s.select }}" style="flex: 1; height: 40px; border-radius: 12px; border: 1.5px solid {{ s.border }}; background: {{ s.bg }}; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ s.label }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="grid-column: 1 / -1; display: flex; gap: 9px;">
+                <div style="height: 46px; padding: 0 24px; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.36);">Apply template</div>
+                <div style="height: 46px; padding: 0 20px; border-radius: 14px; background: #fff; border: 1px solid #e6e8f3; color: #4a5178; font-size: 13.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Preview full page</div>
+              </div>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Request a template</div>
+            <div>
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Discipline</div>
+              <input placeholder="Sound design, architecture…" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+            </div>
+            <div>
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">What's missing today?</div>
+              <textarea rows="3" placeholder="I need audio players inside case studies" style="width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 13px; font-size: 13.5px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+            </div>
+            <div style="height: 44px; border-radius: 13px; background: #2b3163; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Send request</div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isCustomize }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; align-items: start;">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Palette</div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px;">
+              <sc-for list="{{ palettes }}" as="p" hint-placeholder-count="4">
+                <div onClick="{{ p.select }}" style="border-radius: 14px; border: 2px solid {{ p.border }}; padding: 9px; cursor: pointer; background: #fff;">
+                  <div style="display: flex; gap: 4px;">
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: {{ p.c1 }};"></div>
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: {{ p.c2 }};"></div>
+                    <div style="flex: 1; height: 30px; border-radius: 6px; background: {{ p.c3 }};"></div>
+                  </div>
+                  <div style="font-size: 11px; font-weight: 700; color: #4a5178; margin-top: 8px; text-align: center;">{{ p.name }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Typography</div>
+            <div style="display: flex; flex-direction: column; gap: 9px; margin-top: 16px;">
+              <sc-for list="{{ fontPairs }}" as="f" hint-placeholder-count="3">
+                <div onClick="{{ f.select }}" style="display: flex; align-items: center; gap: 14px; padding: 13px 15px; border-radius: 14px; border: 1.5px solid {{ f.border }}; background: {{ f.bg }}; cursor: pointer;">
+                  <div style="font-size: 21px; font-weight: 700; color: #1f2450; font-family: {{ f.family }};">Aa</div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13.5px; font-weight: 700; color: #2b3163;">{{ f.name }}</div>
+                    <div style="font-size: 11.5px; color: #8d93b4; font-weight: 500;">{{ f.desc }}</div>
+                  </div>
+                  <div style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid {{ f.dot }}; background: {{ f.dotFill }};"></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; flex-direction: column; gap: 18px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Shape &amp; feel</div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #8d93b4; margin-bottom: 8px;"><span>Corner radius</span><span style="color: #1f2450;">{{ radius }}px</span></div>
+              <input type="range" min="0" max="34" value="{{ radius }}" onChange="{{ onRadius }}" style="width: 100%; accent-color: #5b6ef5;" />
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #8d93b4; margin-bottom: 8px;"><span>Glass blur</span><span style="color: #1f2450;">{{ blur }}px</span></div>
+              <input type="range" min="0" max="40" value="{{ blur }}" onChange="{{ onBlur }}" style="width: 100%; accent-color: #5b6ef5;" />
+            </div>
+            <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="3">
+              <div onClick="{{ t.toggle }}" style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                <div style="width: 42px; height: 24px; border-radius: 13px; background: {{ t.track }}; position: relative; transition: background .18s ease; flex: none;">
+                  <div style="position: absolute; top: 3px; left: {{ t.knob }}; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(31,36,80,0.2); transition: left .18s ease;"></div>
+                </div>
+                <div style="font-size: 13px; font-weight: 600; color: #2b3163;">{{ t.label }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 18px; position: sticky; top: 22px;">
+          <div style="display: flex; align-items: center; padding: 0 6px 14px 6px;">
+            <div style="font-size: 13px; font-weight: 700; color: #1f2450;">Live preview</div>
+            <div style="flex: 1;"></div>
+            <div style="font-size: 12px; font-weight: 600; color: #8d93b4;">{{ activePaletteName }} · {{ activeFontName }}</div>
+          </div>
+          <div style="border-radius: 18px; overflow: hidden; border: 1px solid #edeef7; background: {{ previewBg }};">
+            <div style="padding: 34px 32px;">
+              <div style="display: flex; align-items: center; gap: 16px;">
+                <div style="width: 62px; height: 62px; border-radius: {{ previewRadius }}; background: repeating-linear-gradient(135deg, rgba(0,0,0,0.06) 0 6px, rgba(0,0,0,0.02) 6px 12px);"></div>
+                <div>
+                  <div style="font-size: 22px; font-weight: 700; letter-spacing: -0.4px; color: {{ previewInk }}; font-family: {{ previewFont }};">Liam Turner</div>
+                  <div style="font-size: 13px; color: {{ previewMuted }}; margin-top: 4px;">Product designer, Berlin</div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap;">
+                <sc-for list="{{ previewChips }}" as="c" hint-placeholder-count="4">
+                  <div style="font-size: 11.5px; font-weight: 600; color: {{ previewAccent }}; background: {{ previewChipBg }}; border-radius: {{ previewChipRadius }}; padding: 7px 12px;">{{ c.label }}</div>
+                </sc-for>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px;">
+                <sc-for list="{{ previewCards }}" as="c" hint-placeholder-count="4">
+                  <div style="border-radius: {{ previewRadius }}; background: {{ previewCardBg }}; padding: 14px; border: 1px solid rgba(0,0,0,0.05);">
+                    <div style="height: 54px; border-radius: 8px; background: repeating-linear-gradient(135deg, rgba(0,0,0,0.05) 0 7px, rgba(0,0,0,0.02) 7px 14px);"></div>
+                    <div style="font-size: 12.5px; font-weight: 700; color: {{ previewInk }}; margin-top: 10px;">{{ c.name }}</div>
+                    <div style="font-size: 11px; color: {{ previewMuted }}; margin-top: 3px;">{{ c.meta }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="margin-top: 20px; height: 42px; border-radius: {{ previewRadius }}; background: {{ previewAccent }}; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center;">Get in touch</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start;">
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 24px 26px;">
+          <div style="display: flex; align-items: center; gap: 18px;">
+            <div style="width: 76px; height: 76px; border-radius: 26px; background: linear-gradient(140deg, #8f9bfb, #c8a9f2); color: #fff; font-size: 24px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 12px 26px rgba(91,110,245,0.28);">LT</div>
+            <div style="flex: 1;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Profile photo</div>
+              <div style="font-size: 12.5px; color: #8d93b4; margin-top: 4px;">PNG or JPG, at least 600×600</div>
+              <div style="display: flex; gap: 9px; margin-top: 11px;">
+                <div style="height: 34px; padding: 0 14px; border-radius: 11px; background: #f1f2f9; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">Upload</div>
+                <div style="height: 34px; padding: 0 14px; border-radius: 11px; background: #fff; border: 1px solid #e6e8f3; font-size: 12.5px; font-weight: 600; color: #6b7196; display: grid; place-items: center; cursor: pointer;">Remove</div>
+              </div>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px;">
+            <sc-for list="{{ profileFields }}" as="f" hint-placeholder-count="6">
+              <div style="grid-column: {{ f.span }};">
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">{{ f.label }}</div>
+                <input value="{{ f.value }}" onChange="{{ f.onChange }}" placeholder="{{ f.placeholder }}" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              </div>
+            </sc-for>
+            <div style="grid-column: 1 / -1;">
+              <div style="display: flex; align-items: center; margin-bottom: 7px;">
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; flex: 1;">Bio</div>
+                <div onClick="{{ suggestBio }}" style="font-size: 11.5px; font-weight: 700; color: #5b6ef5; cursor: pointer;">✦ Suggest with AI</div>
+              </div>
+              <textarea value="{{ bio }}" onChange="{{ onBio }}" rows="4" style="width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 13px; font-size: 13.5px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+              <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500; margin-top: 6px;">{{ bioCount }} / 400 characters</div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Skills</div>
+              <div style="flex: 1;"></div>
+              <div style="font-size: 12px; font-weight: 600; color: #8d93b4;">{{ skillCount }} added</div>
+            </div>
+            <div style="display: flex; gap: 9px; margin-top: 16px;">
+              <input value="{{ skillDraft }}" onChange="{{ onSkillDraft }}" onKeyDown="{{ onSkillKey }}" placeholder="Add a skill and press Enter" style="flex: 1; height: 42px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              <div onClick="{{ addSkill }}" style="height: 42px; padding: 0 18px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Add</div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px;">
+              <sc-for list="{{ skills }}" as="s" hint-placeholder-count="8">
+                <div onClick="{{ s.remove }}" style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #3f4573; background: #f2f3fa; border: 1px solid #e9ebf6; border-radius: 11px; padding: 8px 12px; cursor: pointer;" style-hover="background: #ffecec; color: #c4425a;">
+                  {{ s.name }}<span style="font-size: 11px; color: #8d93b4;">{{ s.level }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Experience</div>
+            <div style="display: flex; flex-direction: column; gap: 0; margin-top: 16px;">
+              <sc-for list="{{ experience }}" as="e" hint-placeholder-count="3">
+                <div style="display: flex; gap: 14px; padding-bottom: 18px;">
+                  <div style="display: flex; flex-direction: column; align-items: center; flex: none;">
+                    <div style="width: 12px; height: 12px; border-radius: 50%; background: #5b6ef5; border: 3px solid #dfe3fb;"></div>
+                    <div style="flex: 1; width: 2px; background: #ebedf7; margin-top: 4px;"></div>
+                  </div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13.5px; font-weight: 700; color: #1f2450;">{{ e.role }}</div>
+                    <div style="font-size: 12.5px; color: #6b7196; margin-top: 3px;">{{ e.company }} · {{ e.period }}</div>
+                  </div>
+                  <div onClick="{{ e.edit }}" style="font-size: 12px; font-weight: 600; color: #5b6ef5; cursor: pointer;">Edit</div>
+                </div>
+              </sc-for>
+            </div>
+            <div onClick="{{ toggleAddExp }}" style="height: 40px; border-radius: 13px; border: 1.5px dashed #c3c8de; color: #6b7196; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;" style-hover="border-color: #5b6ef5; color: #5b6ef5;">+ Add experience</div>
+            <sc-if value="{{ showAddExp }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 14px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Role</div>
+                  <input value="{{ expRole }}" onChange="{{ onExpRole }}" placeholder="Senior product designer" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Company</div>
+                  <input value="{{ expCompany }}" onChange="{{ onExpCompany }}" placeholder="Northwind" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">From</div>
+                  <input value="{{ expStart }}" onChange="{{ onExpStart }}" placeholder="2023" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">To</div>
+                  <input value="{{ expEnd }}" onChange="{{ onExpEnd }}" placeholder="2026" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div onClick="{{ toggleExpCurrent }}" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 11px; cursor: pointer;">
+                  <div style="width: 40px; height: 23px; border-radius: 13px; background: {{ expCurrentTrack }}; position: relative; flex: none; transition: background .18s ease;">
+                    <div style="position: absolute; top: 3px; left: {{ expCurrentKnob }}; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(31,36,80,0.2); transition: left .18s ease;"></div>
+                  </div>
+                  <div style="font-size: 12.5px; font-weight: 600; color: #2b3163;">I currently work here</div>
+                </div>
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">What you did</div>
+                  <textarea value="{{ expSummary }}" onChange="{{ onExpSummary }}" rows="3" placeholder="One or two outcomes, with numbers if you have them" style="width: 100%; box-sizing: border-box; border-radius: 13px; border: 1px solid #e6e8f3; background: #fff; padding: 12px; font-size: 13px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+                  <div onClick="{{ saveExp }}" style="height: 42px; padding: 0 22px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save role</div>
+                  <div onClick="{{ toggleAddExp }}" style="height: 42px; padding: 0 18px; border-radius: 13px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Education</div>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+              <sc-for list="{{ education }}" as="e" hint-placeholder-count="2">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; background: #fafbfe; border: 1px solid #eceef8;">
+                  <div style="flex: 1;">
+                    <div style="font-size: 13px; font-weight: 700; color: #1f2450;">{{ e.degree }}</div>
+                    <div style="font-size: 11.5px; color: #8d93b4; font-weight: 500; margin-top: 3px;">{{ e.school }} · {{ e.period }}</div>
+                  </div>
+                  <div onClick="{{ e.remove }}" style="font-size: 12px; font-weight: 600; color: #c4425a; cursor: pointer;">Remove</div>
+                </div>
+              </sc-for>
+            </div>
+            <div onClick="{{ toggleAddEdu }}" style="height: 40px; border-radius: 13px; border: 1.5px dashed #c3c8de; color: #6b7196; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer; margin-top: 14px;" style-hover="border-color: #5b6ef5; color: #5b6ef5;">+ Add education</div>
+            <sc-if value="{{ showAddEdu }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 14px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Degree or course</div>
+                  <input value="{{ eduDegree }}" onChange="{{ onEduDegree }}" placeholder="MA Interaction Design" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">School</div>
+                  <input value="{{ eduSchool }}" onChange="{{ onEduSchool }}" placeholder="UdK Berlin" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Years</div>
+                  <input value="{{ eduPeriod }}" onChange="{{ onEduPeriod }}" placeholder="2013 — 2017" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+                  <div onClick="{{ saveEdu }}" style="height: 42px; padding: 0 22px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save</div>
+                  <div onClick="{{ toggleAddEdu }}" style="height: 42px; padding: 0 18px; border-radius: 13px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isProjects }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 356px; gap: 20px; align-items: start;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+          <sc-for list="{{ projects }}" as="p" hint-placeholder-count="4">
+            <div style="border-radius: 22px; background: rgba(255,255,255,0.88); border: 2px solid {{ p.cardBorder }}; box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 14px;">
+              <div style="height: 138px; border-radius: 16px; background: repeating-linear-gradient(135deg, #e7e9f6 0 8px, #f4f5fb 8px 16px); position: relative; display: grid; place-items: center;">
+                <div style="font-size: 11.5px; font-weight: 600; color: #a2a8c6; font-family: ui-monospace, monospace;">{{ p.shot }}</div>
+                <div style="position: absolute; top: 11px; left: 11px; font-size: 10.5px; font-weight: 700; color: {{ p.ink }}; background: {{ p.tint }}; border-radius: 8px; padding: 5px 9px;">{{ p.status }}</div>
+              </div>
+              <div style="padding: 14px 8px 6px 8px;">
+                <div style="font-size: 15px; font-weight: 700; color: #1f2450;">{{ p.name }}</div>
+                <div style="font-size: 12.5px; color: #6b7196; line-height: 1.5; margin-top: 5px;">{{ p.desc }}</div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px;">
+                  <sc-for list="{{ p.tags }}" as="t" hint-placeholder-count="3">
+                    <div style="font-size: 11px; font-weight: 600; color: #4a5178; background: #f2f3fa; border-radius: 8px; padding: 5px 9px;">{{ t.label }}</div>
+                  </sc-for>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 14px;">
+                  <div onClick="{{ p.edit }}" style="height: 34px; padding: 0 14px; border-radius: 11px; background: #f1f2f9; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;" style-hover="background: #eef0fe; color: #5b6ef5;">Edit</div>
+                  <div style="height: 34px; padding: 0 14px; border-radius: 11px; background: #fff; border: 1px solid #e6e8f3; font-size: 12.5px; font-weight: 600; color: #6b7196; display: grid; place-items: center; cursor: pointer;">Duplicate</div>
+                  <div style="flex: 1;"></div>
+                  <div style="font-size: 12px; font-weight: 600; color: #a2a8c6;">{{ p.views }}</div>
+                </div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; position: sticky; top: 22px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: center;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450; flex: 1;">{{ projectFormTitle }}</div>
+            <sc-if value="{{ isEditingProject }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ cancelProjectEdit }}" style="font-size: 12px; font-weight: 700; color: #5b6ef5; cursor: pointer;">New instead</div>
+            </sc-if>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Title</div>
+            <input value="{{ pfName }}" onChange="{{ onPfName }}" placeholder="Northwind design system" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Role &amp; year</div>
+            <div style="display: flex; gap: 9px;">
+              <input value="{{ pfRole }}" onChange="{{ onPfRole }}" placeholder="Lead designer" style="flex: 1; min-width: 0; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              <input value="{{ pfYear }}" onChange="{{ onPfYear }}" placeholder="2026" style="width: 84px; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Summary</div>
+            <textarea value="{{ pfDesc }}" onChange="{{ onPfDesc }}" rows="3" placeholder="One or two sentences on the outcome" style="width: 100%; box-sizing: border-box; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 12px; font-size: 13px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Cover image</div>
+            <div style="border-radius: 14px; border: 1.5px dashed #c3c8de; height: 104px; display: grid; place-items: center; gap: 4px; text-align: center; cursor: pointer; background: #fafbfe;">
+              <div>
+                <div style="font-size: 12.5px; font-weight: 600; color: #4a5178;">Drop image or browse</div>
+                <div style="font-size: 11px; color: #a2a8c6; font-family: ui-monospace, monospace; margin-top: 4px;">1600×1000 recommended</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Case study</div>
+            <div style="display: flex; gap: 8px;">
+              <sc-for list="{{ caseModes }}" as="c" hint-placeholder-count="2">
+                <div onClick="{{ c.select }}" style="flex: 1; height: 40px; border-radius: 12px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ c.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; gap: 9px;">
+            <div style="flex: 1; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.36);">{{ projectFormCta }}</div>
+            <sc-if value="{{ isEditingProject }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ cancelProjectEdit }}" style="height: 46px; padding: 0 18px; border-radius: 14px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isServices }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 330px; gap: 20px; align-items: start;">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <sc-for list="{{ services }}" as="s" hint-placeholder-count="3">
+            <div style="border-radius: 22px; background: rgba(255,255,255,0.88); border: 2px solid {{ s.cardBorder }}; box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; gap: 18px; align-items: flex-start;">
+              <div style="width: 48px; height: 48px; border-radius: 16px; background: {{ s.tint }}; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: {{ s.ink }}; flex: none;">{{ s.abbr }}</div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <div style="font-size: 16px; font-weight: 700; color: #1f2450;">{{ s.name }}</div>
+                  <div style="font-size: 11px; font-weight: 700; color: {{ s.ink }}; background: {{ s.tint }}; border-radius: 8px; padding: 4px 9px;">{{ s.badge }}</div>
+                </div>
+                <div style="font-size: 13px; color: #6b7196; line-height: 1.55; margin-top: 6px; max-width: 520px;">{{ s.desc }}</div>
+                <div style="display: flex; gap: 20px; margin-top: 14px;">
+                  <div>
+                    <div style="font-size: 11px; font-weight: 600; color: #a2a8c6;">Starting at</div>
+                    <div style="font-size: 15px; font-weight: 700; color: #1f2450; margin-top: 2px;">{{ s.price }}</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 11px; font-weight: 600; color: #a2a8c6;">Timeline</div>
+                    <div style="font-size: 15px; font-weight: 700; color: #1f2450; margin-top: 2px;">{{ s.timeline }}</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 11px; font-weight: 600; color: #a2a8c6;">Inquiries</div>
+                    <div style="font-size: 15px; font-weight: 700; color: #1f2450; margin-top: 2px;">{{ s.leads }}</div>
+                  </div>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px; flex: none;">
+                <div onClick="{{ s.edit }}" style="height: 34px; padding: 0 16px; border-radius: 11px; background: #f1f2f9; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;" style-hover="background: #eef0fe; color: #5b6ef5;">Edit</div>
+                <div onClick="{{ s.toggle }}" style="height: 34px; padding: 0 16px; border-radius: 11px; background: #fff; border: 1px solid #e6e8f3; font-size: 12.5px; font-weight: 600; color: #6b7196; display: grid; place-items: center; cursor: pointer;">{{ s.visibility }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; position: sticky; top: 22px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: center;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450; flex: 1;">{{ serviceFormTitle }}</div>
+            <sc-if value="{{ isEditingService }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ cancelServiceEdit }}" style="font-size: 12px; font-weight: 700; color: #5b6ef5; cursor: pointer;">New instead</div>
+            </sc-if>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Service name</div>
+            <input value="{{ sfName }}" onChange="{{ onSfName }}" placeholder="Design sprint" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Price model</div>
+            <div style="display: flex; gap: 8px;">
+              <sc-for list="{{ priceModes }}" as="p" hint-placeholder-count="3">
+                <div onClick="{{ p.select }}" style="flex: 1; height: 40px; border-radius: 12px; border: 1.5px solid {{ p.border }}; background: {{ p.bg }}; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">{{ p.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; gap: 9px;">
+            <div style="flex: 1;">
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Rate</div>
+              <input value="{{ sfPrice }}" onChange="{{ onSfPrice }}" placeholder="$4,500" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+            </div>
+            <div style="width: 116px;">
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Timeline</div>
+              <input value="{{ sfTimeline }}" onChange="{{ onSfTimeline }}" placeholder="2 weeks" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">What's included</div>
+            <textarea value="{{ sfDesc }}" onChange="{{ onSfDesc }}" rows="4" placeholder="One line per deliverable" style="width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 13px; font-size: 13.5px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+          </div>
+          <div style="display: flex; gap: 9px;">
+            <div style="flex: 1; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.36);">{{ serviceFormCta }}</div>
+            <sc-if value="{{ isEditingService }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ cancelServiceEdit }}" style="height: 46px; padding: 0 18px; border-radius: 14px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isImport }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start;">
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 24px 26px;">
+          <div style="border-radius: 18px; border: 1.5px dashed #b9bfd9; background: linear-gradient(180deg, #fafbfe, #f4f5fc); padding: 40px 24px; text-align: center;">
+            <div style="width: 54px; height: 54px; border-radius: 18px; background: #eef0fe; display: grid; place-items: center; margin: 0 auto; font-size: 12px; font-weight: 700; color: #5b6ef5;">PDF</div>
+            <div style="font-size: 16px; font-weight: 700; color: #1f2450; margin-top: 16px;">Drop your resume or CV</div>
+            <div style="font-size: 13px; color: #6b7196; margin-top: 6px;">PDF, DOCX or plain text · up to 10 MB</div>
+            <div style="height: 42px; width: 168px; margin: 18px auto 0 auto; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.36);">Browse files</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+            <sc-for list="{{ imports }}" as="i" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; background: #f8f9fd; border: 1px solid #eceef8;">
+                <div style="width: 34px; height: 34px; border-radius: 11px; background: {{ i.tint }}; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: {{ i.ink }};">{{ i.kind }}</div>
+                <div style="flex: 1; min-width: 0;">
+                  <div style="font-size: 13px; font-weight: 600; color: #1f2450;">{{ i.name }}</div>
+                  <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">{{ i.meta }}</div>
+                </div>
+                <div style="font-size: 11.5px; font-weight: 700; color: {{ i.ink }};">{{ i.state }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top: 20px; border-radius: 16px; background: #f6f7fc; padding: 16px 18px;">
+            <div style="font-size: 13px; font-weight: 700; color: #1f2450;">Or paste a link</div>
+            <div style="display: flex; gap: 9px; margin-top: 11px;">
+              <input placeholder="linkedin.com/in/…, behance, github" style="flex: 1; min-width: 0; height: 42px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fff; padding: 0 13px; font-size: 13px; color: #1f2450; outline: none;" />
+              <div style="height: 42px; padding: 0 18px; border-radius: 13px; background: #2b3163; color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Fetch</div>
+            </div>
+          </div>
+        </div>
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 24px 26px;">
+          <div style="display: flex; align-items: center;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Fields AI extracted</div>
+            <div style="flex: 1;"></div>
+            <div style="font-size: 12px; font-weight: 700; color: #22a37c; background: #e6f8f1; border-radius: 9px; padding: 6px 11px;">34 of 42 mapped</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 18px;">
+            <sc-for list="{{ mapped }}" as="m" hint-placeholder-count="6">
+              <div style="display: grid; grid-template-columns: 118px 1fr 92px; gap: 12px; align-items: center; padding: 13px 14px; border-radius: 14px; background: #fafbfe; border: 1px solid #eceef8;">
+                <div style="font-size: 11.5px; font-weight: 700; color: #8d93b4; text-transform: uppercase; letter-spacing: .6px;">{{ m.field }}</div>
+                <div style="font-size: 13px; font-weight: 600; color: #1f2450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ m.value }}</div>
+                <div style="font-size: 11.5px; font-weight: 700; color: {{ m.ink }}; background: {{ m.tint }}; border-radius: 8px; padding: 5px 8px; text-align: center;">{{ m.confidence }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <div style="flex: 1; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer; box-shadow: 0 12px 24px rgba(91,110,245,0.36);">Build my portfolio</div>
+            <div style="height: 46px; padding: 0 20px; border-radius: 14px; background: #fff; border: 1px solid #e6e8f3; color: #4a5178; font-size: 13.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Review manually</div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isDomain }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Your address</div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 16px;">
+              <input value="{{ subdomain }}" onChange="{{ onSubdomain }}" style="flex: 1; min-width: 0; height: 46px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 14px; font-weight: 600; color: #1f2450; outline: none;" />
+              <div style="font-size: 14px; font-weight: 600; color: #8d93b4;">.folio.site</div>
+              <div style="font-size: 12px; font-weight: 700; color: #22a37c; background: #e6f8f1; border-radius: 9px; padding: 7px 11px;">Available</div>
+            </div>
+            <div style="margin-top: 20px; padding-top: 18px; border-top: 1px solid #eff0f8;">
+              <div style="font-size: 13.5px; font-weight: 700; color: #1f2450;">Custom domain</div>
+              <div style="display: flex; gap: 9px; margin-top: 11px;">
+                <input placeholder="liamturner.com" style="flex: 1; min-width: 0; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+                <div style="height: 44px; padding: 0 18px; border-radius: 13px; background: #2b3163; color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Connect</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+                <sc-for list="{{ dns }}" as="d" hint-placeholder-count="2">
+                  <div style="display: grid; grid-template-columns: 54px 1fr 1fr; gap: 12px; font-family: ui-monospace, monospace; font-size: 11.5px; color: #4a5178; background: #f7f8fc; border: 1px solid #eceef8; border-radius: 11px; padding: 11px 13px;">
+                    <div style="font-weight: 700; color: #5b6ef5;">{{ d.type }}</div>
+                    <div>{{ d.host }}</div>
+                    <div style="color: #8d93b4;">{{ d.value }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">SEO</div>
+            <div>
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Page title</div>
+              <input value="{{ seoTitle }}" onChange="{{ onSeoTitle }}" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+            </div>
+            <div>
+              <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Meta description</div>
+              <textarea value="{{ seoDesc }}" onChange="{{ onSeoDesc }}" rows="3" style="width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 13px; font-size: 13.5px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Redirects</div>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+              <sc-for list="{{ redirects }}" as="r" hint-placeholder-count="1">
+                <div style="display: flex; align-items: center; gap: 10px; font-family: ui-monospace, monospace; font-size: 12px; color: #4a5178; background: #f7f8fc; border: 1px solid #eceef8; border-radius: 11px; padding: 11px 13px;">
+                  <div style="flex: 1;">{{ r.from }}</div>
+                  <div style="color: #a2a8c6;">→</div>
+                  <div style="flex: 1;">{{ r.to }}</div>
+                  <div onClick="{{ r.remove }}" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11.5px; font-weight: 700; color: #c4425a; cursor: pointer;">Remove</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 9px; margin-top: 14px;">
+              <input value="{{ redirectFrom }}" onChange="{{ onRedirectFrom }}" placeholder="/old-path" style="flex: 1; min-width: 0; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none; font-family: ui-monospace, monospace;" />
+              <input value="{{ redirectTo }}" onChange="{{ onRedirectTo }}" placeholder="/projects" style="flex: 1; min-width: 0; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none; font-family: ui-monospace, monospace;" />
+              <div onClick="{{ addRedirect }}" style="height: 42px; padding: 0 18px; border-radius: 12px; background: #2b3163; color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Add</div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Search result preview</div>
+            <div style="border-radius: 16px; background: #fff; border: 1px solid #eceef8; padding: 18px; margin-top: 16px;">
+              <div style="font-size: 12px; color: #6b7196;">{{ subdomain }}.folio.site</div>
+              <div style="font-size: 18px; font-weight: 600; color: #2b53c8; margin-top: 6px;">{{ seoTitle }}</div>
+              <div style="font-size: 13px; color: #4a5178; line-height: 1.55; margin-top: 6px;">{{ seoDesc }}</div>
+            </div>
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450; margin-top: 24px;">Social card</div>
+            <div style="border-radius: 16px; overflow: hidden; border: 1px solid #eceef8; margin-top: 14px;">
+              <div style="height: 148px; background: repeating-linear-gradient(135deg, #e7e9f6 0 8px, #f4f5fb 8px 16px); display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: #a2a8c6; font-family: ui-monospace, monospace;">og image · 1200×630</div>
+              <div style="padding: 14px 16px; background: #fafbfe;">
+                <div style="font-size: 13.5px; font-weight: 700; color: #1f2450;">{{ seoTitle }}</div>
+                <div style="font-size: 12px; color: #8d93b4; margin-top: 4px;">{{ subdomain }}.folio.site</div>
+              </div>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Checks</div>
+            <div style="display: flex; flex-direction: column; gap: 11px; margin-top: 16px;">
+              <sc-for list="{{ seoChecks }}" as="c" hint-placeholder-count="4">
+                <div style="display: flex; align-items: center; gap: 11px;">
+                  <div style="width: 20px; height: 20px; border-radius: 50%; background: {{ c.tint }}; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: {{ c.ink }};">{{ c.mark }}</div>
+                  <div style="font-size: 13px; font-weight: 600; color: #2b3163; flex: 1;">{{ c.label }}</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #a2a8c6;">{{ c.note }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isBilling }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 18px;">
+          <div style="border-radius: 22px; background: linear-gradient(140deg, #6b7cf8, #5b6ef5); box-shadow: 0 18px 38px rgba(91,110,245,0.34); padding: 24px 26px; color: #fff;">
+            <div style="font-size: 12.5px; font-weight: 600; opacity: .85;">Current plan</div>
+            <div style="font-size: 26px; font-weight: 700; letter-spacing: -0.6px; margin-top: 6px;">Pro · $19/mo</div>
+            <div style="font-size: 12.5px; opacity: .85; margin-top: 8px;">Renews Aug 24, 2026 · Visa ····4218</div>
+            <div style="display: flex; gap: 9px; margin-top: 18px;">
+              <div onClick="{{ goPricing }}" style="height: 38px; padding: 0 16px; border-radius: 12px; background: rgba(255,255,255,0.95); color: #4152dd; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Change plan</div>
+              <div style="height: 38px; padding: 0 16px; border-radius: 12px; background: rgba(255,255,255,0.18); color: #fff; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+            </div>
+          </div>
+          <sc-for list="{{ usage }}" as="u" hint-placeholder-count="2">
+            <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+              <div style="font-size: 12.5px; font-weight: 600; color: #8d93b4;">{{ u.label }}</div>
+              <div style="font-size: 26px; font-weight: 700; color: #1f2450; letter-spacing: -0.7px; margin-top: 6px;">{{ u.value }}</div>
+              <div style="height: 7px; border-radius: 4px; background: #edeef7; margin-top: 14px; overflow: hidden;">
+                <div style="height: 100%; width: {{ u.pct }}; border-radius: 4px; background: linear-gradient(90deg, #8f9bfb, #5b6ef5);"></div>
+              </div>
+              <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500; margin-top: 8px;">{{ u.note }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px 10px 24px;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Invoices</div>
+              <div style="flex: 1;"></div>
+              <div style="font-size: 12.5px; font-weight: 600; color: #5b6ef5; cursor: pointer;">Download all</div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr 80px; padding: 14px 0 10px 0; font-size: 11px; font-weight: 700; color: #a2a8c6; text-transform: uppercase; letter-spacing: .7px;">
+              <div>Invoice</div><div>Date</div><div>Amount</div><div style="text-align: right;">Status</div>
+            </div>
+            <sc-for list="{{ invoices }}" as="i" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr 80px; align-items: center; padding: 14px 0; border-top: 1px solid #f1f2f9;">
+                <div style="font-size: 13px; font-weight: 600; color: #1f2450;">{{ i.id }}</div>
+                <div style="font-size: 13px; color: #6b7196;">{{ i.date }}</div>
+                <div style="font-size: 13px; font-weight: 600; color: #1f2450;">{{ i.amount }}</div>
+                <div style="text-align: right;"><span style="font-size: 11.5px; font-weight: 700; color: #22a37c; background: #e6f8f1; border-radius: 8px; padding: 5px 9px;">{{ i.status }}</span></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Payment method</div>
+            <div style="border-radius: 16px; background: linear-gradient(140deg, #2b3163, #1f2450); padding: 20px; margin-top: 16px; color: #fff;">
+              <div style="display: flex; align-items: center;">
+                <div style="width: 30px; height: 20px; border-radius: 5px; background: rgba(255,255,255,0.3);"></div>
+                <div style="flex: 1;"></div>
+                <div style="font-size: 12px; font-weight: 700; opacity: .8;">VISA</div>
+              </div>
+              <div style="font-size: 16px; font-weight: 600; letter-spacing: 2.5px; margin-top: 22px;">•••• •••• •••• 4218</div>
+              <div style="display: flex; margin-top: 14px; font-size: 11.5px; opacity: .8;">
+                <div>Liam Turner</div><div style="flex: 1;"></div><div>09/29</div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 9px; margin-top: 16px;">
+              <div onClick="{{ toggleCardForm }}" style="flex: 1; height: 40px; border-radius: 12px; background: #f1f2f9; font-size: 12.5px; font-weight: 600; color: #2b3163; display: grid; place-items: center; cursor: pointer;">Update card</div>
+              <div onClick="{{ toggleBillingDetails }}" style="flex: 1; height: 40px; border-radius: 12px; background: #fff; border: 1px solid #e6e8f3; font-size: 12.5px; font-weight: 600; color: #6b7196; display: grid; place-items: center; cursor: pointer;">Billing info</div>
+            </div>
+            <sc-if value="{{ showCardForm }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 16px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Card number</div>
+                  <input placeholder="4242 4242 4242 4242" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none; font-family: ui-monospace, monospace;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Expiry</div>
+                  <input placeholder="09/29" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">CVC</div>
+                  <input placeholder="123" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+                  <div style="flex: 1; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save card</div>
+                  <div onClick="{{ toggleCardForm }}" style="height: 42px; padding: 0 16px; border-radius: 12px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ showBillingDetails }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 16px; border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+                <sc-for list="{{ billingFields }}" as="f" hint-placeholder-count="4">
+                  <div>
+                    <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">{{ f.label }}</div>
+                    <input value="{{ f.value }}" onChange="{{ f.onChange }}" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                  </div>
+                </sc-for>
+                <div style="display: flex; gap: 8px;">
+                  <div style="flex: 1; height: 42px; border-radius: 12px; background: #2b3163; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save details</div>
+                  <div onClick="{{ toggleBillingDetails }}" style="height: 42px; padding: 0 16px; border-radius: 12px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isPricing }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 22px;">
+        <div style="display: flex; justify-content: center;">
+          <div onClick="{{ toggleCycle }}" style="display: flex; gap: 5px; background: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 8px 20px rgba(43,52,99,0.07); border-radius: 14px; padding: 5px; cursor: pointer;">
+            <div style="font-size: 12.5px; font-weight: 700; padding: 9px 18px; border-radius: 10px; color: {{ monthlyInk }}; background: {{ monthlyBg }};">Monthly</div>
+            <div style="font-size: 12.5px; font-weight: 700; padding: 9px 18px; border-radius: 10px; color: {{ yearlyInk }}; background: {{ yearlyBg }};">Yearly · save 20%</div>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start;">
+          <sc-for list="{{ plans }}" as="p" hint-placeholder-count="3">
+            <div style="border-radius: 24px; background: {{ p.bg }}; border: 2px solid {{ p.border }}; box-shadow: {{ p.shadow }}; padding: 26px 26px 28px 26px; color: {{ p.ink }}; position: relative;">
+              <div style="font-size: 11.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; opacity: .7;">{{ p.name }}</div>
+              <div style="display: flex; align-items: flex-end; gap: 6px; margin-top: 12px;">
+                <div style="font-size: 40px; font-weight: 700; letter-spacing: -1.5px; line-height: 1;">{{ p.price }}</div>
+                <div style="font-size: 13px; font-weight: 600; opacity: .65; padding-bottom: 4px;">{{ p.per }}</div>
+              </div>
+              <div style="font-size: 13px; line-height: 1.55; opacity: .78; margin-top: 12px; min-height: 42px;">{{ p.desc }}</div>
+              <div style="height: 46px; border-radius: 14px; background: {{ p.ctaBg }}; color: {{ p.ctaInk }}; font-size: 13.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer; margin-top: 4px;">{{ p.cta }}</div>
+              <div style="display: flex; flex-direction: column; gap: 11px; margin-top: 22px;">
+                <sc-for list="{{ p.features }}" as="f" hint-placeholder-count="5">
+                  <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500;">
+                    <div style="width: 18px; height: 18px; border-radius: 50%; background: {{ p.checkBg }}; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: {{ p.checkInk }}; flex: none;">✓</div>
+                    {{ f.label }}
+                  </div>
+                </sc-for>
+              </div>
+              <div style="position: absolute; top: 20px; right: 20px; font-size: 10.5px; font-weight: 700; color: {{ p.badgeInk }}; background: {{ p.badgeBg }}; border-radius: 8px; padding: 5px 9px;">{{ p.badge }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 24px 26px;">
+          <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Compare features</div>
+          <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; padding: 16px 0 10px 0; font-size: 11px; font-weight: 700; color: #a2a8c6; text-transform: uppercase; letter-spacing: .7px;">
+            <div></div><div style="text-align: center;">Free</div><div style="text-align: center;">Pro</div><div style="text-align: center;">Studio</div>
+          </div>
+          <sc-for list="{{ compare }}" as="row" hint-placeholder-count="6">
+            <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; align-items: center; padding: 14px 0; border-top: 1px solid #f1f2f9; font-size: 13px; color: #2b3163; font-weight: 500;">
+              <div style="font-weight: 600;">{{ row.label }}</div>
+              <div style="text-align: center; color: #6b7196;">{{ row.free }}</div>
+              <div style="text-align: center; font-weight: 700; color: #5b6ef5;">{{ row.pro }}</div>
+              <div style="text-align: center; color: #2b3163; font-weight: 600;">{{ row.studio }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 20px; align-items: start;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Have a code?</div>
+            <div style="font-size: 13px; color: #6b7196; margin-top: 6px;">Student, community, and partner codes apply at checkout.</div>
+            <div style="display: flex; gap: 9px; margin-top: 16px;">
+              <input value="{{ promo }}" onChange="{{ onPromo }}" placeholder="FOLIO-STUDENT" style="flex: 1; min-width: 0; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none; letter-spacing: .4px;" />
+              <div style="height: 44px; padding: 0 20px; border-radius: 13px; background: #2b3163; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Apply</div>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="display: flex; align-items: center;">
+              <div style="font-size: 15px; font-weight: 700; color: #1f2450; flex: 1;">Need more than Studio?</div>
+              <div onClick="{{ toggleContactSales }}" style="font-size: 12.5px; font-weight: 700; color: #5b6ef5; cursor: pointer;">{{ salesToggleLabel }}</div>
+            </div>
+            <div style="font-size: 13px; color: #6b7196; line-height: 1.55; margin-top: 6px;">Agencies and schools get seat pooling, SSO, and invoicing.</div>
+            <sc-if value="{{ showContactSales }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Work email</div>
+                  <input placeholder="you@company.com" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Seats needed</div>
+                  <input placeholder="25" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div style="grid-column: 1 / -1;">
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">What do you need?</div>
+                  <textarea rows="3" placeholder="30 student seats for a spring cohort" style="width: 100%; box-sizing: border-box; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 12px; font-size: 13px; color: #1f2450; outline: none; resize: vertical; line-height: 1.55;"></textarea>
+                </div>
+                <div style="grid-column: 1 / -1; height: 44px; width: 176px; border-radius: 13px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Send enquiry</div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Account</div>
+            <sc-for list="{{ accountFields }}" as="f" hint-placeholder-count="3">
+              <div>
+                <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">{{ f.label }}</div>
+                <input value="{{ f.value }}" onChange="{{ f.onChange }}" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 13px; border: 1px solid #e6e8f3; background: #fafbfe; padding: 0 13px; font-size: 13.5px; color: #1f2450; outline: none;" />
+              </div>
+            </sc-for>
+            <div style="display: flex; gap: 9px; align-items: center;">
+              <div style="height: 44px; width: 150px; border-radius: 13px; background: #2b3163; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Save changes</div>
+              <div onClick="{{ togglePassword }}" style="height: 44px; padding: 0 18px; border-radius: 13px; background: #fff; border: 1px solid #e6e8f3; color: #4a5178; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">{{ pwToggleLabel }}</div>
+            </div>
+            <sc-if value="{{ showPassword }}" hint-placeholder-val="{{ false }}">
+              <div style="border-radius: 16px; background: #f7f8fd; border: 1px solid #e6e8f3; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">Current password</div>
+                  <input value="{{ pwCurrent }}" onChange="{{ onPwCurrent }}" type="password" placeholder="••••••••" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 600; color: #8d93b4; margin-bottom: 7px;">New password</div>
+                  <input value="{{ pwNext }}" onChange="{{ onPwNext }}" type="password" placeholder="At least 10 characters" style="width: 100%; box-sizing: border-box; height: 42px; border-radius: 12px; border: 1px solid #e6e8f3; background: #fff; padding: 0 12px; font-size: 13px; color: #1f2450; outline: none;" />
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+                  <div style="height: 42px; padding: 0 20px; border-radius: 12px; background: linear-gradient(135deg, #6b7cf8, #5b6ef5); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Update password</div>
+                  <div onClick="{{ togglePassword }}" style="height: 42px; padding: 0 16px; border-radius: 12px; background: #fff; border: 1px solid #e6e8f3; color: #6b7196; font-size: 13px; font-weight: 600; display: grid; place-items: center; cursor: pointer;">Cancel</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Notifications</div>
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 16px;">
+              <sc-for list="{{ notifs }}" as="n" hint-placeholder-count="4">
+                <div onClick="{{ n.toggle }}" style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                  <div style="width: 42px; height: 24px; border-radius: 13px; background: {{ n.track }}; position: relative; flex: none; transition: background .18s ease;">
+                    <div style="position: absolute; top: 3px; left: {{ n.knob }}; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(31,36,80,0.2); transition: left .18s ease;"></div>
+                  </div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13px; font-weight: 600; color: #2b3163;">{{ n.label }}</div>
+                    <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">{{ n.sub }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Integrations</div>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+              <sc-for list="{{ integrations }}" as="i" hint-placeholder-count="5">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; background: #fafbfe; border: 1px solid #eceef8;">
+                  <div style="width: 34px; height: 34px; border-radius: 11px; background: {{ i.tint }}; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: {{ i.ink }};">{{ i.abbr }}</div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13px; font-weight: 600; color: #1f2450;">{{ i.name }}</div>
+                    <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">{{ i.sub }}</div>
+                  </div>
+                  <div onClick="{{ i.toggle }}" style="height: 32px; padding: 0 14px; border-radius: 10px; background: {{ i.btnBg }}; color: {{ i.btnInk }}; font-size: 12px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">{{ i.btn }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 14px 34px rgba(43,52,99,0.07); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1f2450;">Team access</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
+              <sc-for list="{{ team }}" as="t" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="width: 36px; height: 36px; border-radius: 50%; background: {{ t.bg }}; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center;">{{ t.abbr }}</div>
+                  <div style="flex: 1;">
+                    <div style="font-size: 13px; font-weight: 600; color: #1f2450;">{{ t.name }}</div>
+                    <div style="font-size: 11.5px; color: #a2a8c6; font-weight: 500;">{{ t.email }}</div>
+                  </div>
+                  <div style="font-size: 11.5px; font-weight: 700; color: #4a5178; background: #f2f3fa; border-radius: 8px; padding: 6px 10px;">{{ t.role }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="height: 40px; border-radius: 13px; border: 1.5px dashed #c3c8de; color: #6b7196; font-size: 12.5px; font-weight: 600; display: grid; place-items: center; cursor: pointer; margin-top: 16px;">+ Invite collaborator</div>
+          </div>
+          <div style="border-radius: 22px; background: rgba(255,240,241,0.85); border: 1px solid #f6d9dd; box-shadow: 0 14px 34px rgba(43,52,99,0.06); padding: 22px 24px;">
+            <div style="font-size: 15px; font-weight: 700; color: #a83a52;">Danger zone</div>
+            <div style="font-size: 12.5px; color: #96566a; line-height: 1.55; margin-top: 6px;">Unpublishing hides your site immediately. Deleting removes all content and analytics permanently.</div>
+            <div style="display: flex; gap: 9px; margin-top: 14px;">
+              <div style="height: 40px; padding: 0 16px; border-radius: 12px; background: #fff; border: 1px solid #f0cdd3; color: #a83a52; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Unpublish site</div>
+              <div style="height: 40px; padding: 0 16px; border-radius: 12px; background: #c4425a; color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; cursor: pointer;">Delete account</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1560}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'editor', search: '', range: 1, bar: 4, block: 0, device: 0, layout: 0, padding: 64,
+    template: 2, tFilter: 0, palette: 0, font: 0, radius: 18, blur: 22,
+    toggles: [true, false, true], heroName: 'Liam Turner',
+    bio: 'Product designer focused on design systems, motion, and AI-assisted tools. Ten years shipping software for teams that care about craft.',
+    skillDraft: '', skills: [
+      { name: 'Design systems', level: 'Expert' }, { name: 'Prototyping', level: 'Expert' },
+      { name: 'Figma', level: 'Expert' }, { name: 'Motion', level: 'Advanced' },
+      { name: 'Research', level: 'Advanced' }, { name: 'React', level: 'Intermediate' }
+    ],
+    newProject: '', caseMode: 0, priceMode: 1, cycle: 'monthly',
+    subdomain: 'liam', seoTitle: 'Liam Turner — Product Designer', seoDesc: 'Portfolio of Liam Turner: design systems, motion, and AI product work for teams in Berlin and remote.',
+    notifs: [true, true, false, true], integrations: [true, false, true, false, false],
+    fullName: 'Liam Turner', email: 'liam@turner.design', headline: 'Product designer', location: 'Berlin, Germany', phone: '+49 30 555 0134', pronouns: 'he/him',
+    serviceHidden: [false, false, true],
+    showAddBlock: false, newBlockType: 0, newBlockName: '',
+    showAddExp: false, showAddEdu: false,
+    expForm: { role: '', company: '', start: '', end: '', current: false, summary: '' },
+    education: [
+      { degree: 'BA Communication Design', school: 'UdK Berlin', period: '2013 — 2017' },
+      { degree: 'Interaction Design Certificate', school: 'CIID', period: '2018' }
+    ],
+    eduForm: { degree: '', school: '', period: '' },
+    editingProject: null, projectForm: { name: '', role: '', year: '', desc: '' },
+    editingService: null, serviceForm: { name: '', price: '', timeline: '', desc: '' },
+    showBillingDetails: false, showCardForm: false,
+    billing: { company: 'Turner Design UG', vat: 'DE312884901', address: 'Oranienstr. 4, 10999 Berlin', email: 'billing@turner.design' },
+    promo: '', showContactSales: false, showInvite: false,
+    invite: { email: '', role: 'Editor' }, inviteRole: 1,
+    showPassword: false, password: { current: '', next: '' },
+    redirects: [{ from: '/work', to: '/projects' }], redirectForm: { from: '', to: '' },
+    goalForm: { name: '', selector: '', kind: 0 }, showGoal: false, showReport: false,
+    reportForm: { email: 'liam@turner.design', cadence: 1 },
+    tCustom: { siteName: 'Liam Turner', tagline: 'Product designer, Berlin', scope: 0 }
+  };
+
+  setIn = (obj, k) => (e) => {
+    const v = e && e.target ? e.target.value : e;
+    this.setState(s => ({ [obj]: Object.assign({}, s[obj], { [k]: v }) }));
+  };
+  toggle = (k) => () => this.setState(s => ({ [k]: !s[k] }));
+
+  set = (k) => (e) => this.setState({ [k]: e.target.value });
+  go = (s) => this.setState({ screen: s });
+
+  pages() {
+    return {
+      editor: { title: 'Visual editor', crumb: 'BUILD', sub: 'Drag blocks, edit copy in place, and let AI rewrite any section. Everything autosaves.', actions: [{ label: 'Preview', dot: '#35b79b' }, { label: 'Version history', dot: '#cf6fd8' }] },
+      analytics: { title: 'Analytics', crumb: 'INSIGHTS', sub: 'Who visits your portfolio, what they open, and which projects turn into conversations.', actions: [{ label: 'Export CSV', dot: '#f59b3c' }, { label: 'Weekly digest', dot: '#5b6ef5' }] },
+      templates: { title: 'Templates', crumb: 'DESIGN', sub: 'Start from a layout built for your discipline. Switch any time — your content stays.', actions: [{ label: 'Import theme', dot: '#cf6fd8' }] },
+      customize: { title: 'Customization', crumb: 'DESIGN', sub: 'Palette, type, corner radius, and glass depth. Preview updates as you tune.', actions: [{ label: 'Reset', dot: '#8d93b4' }, { label: 'Save theme', dot: '#5b6ef5' }] },
+      profile: { title: 'Profile & skills', crumb: 'CONTENT', sub: 'The details that anchor your site. AI can draft your bio from imported material.', actions: [{ label: 'Import from PDF', dot: '#f59b3c' }] },
+      projects: { title: 'Projects', crumb: 'CONTENT', sub: 'Case studies and shots. Reorder them anywhere — the layout adapts.', actions: [{ label: 'Bulk upload', dot: '#cf6fd8' }] },
+      services: { title: 'Services', crumb: 'CONTENT', sub: 'What clients can hire you for, with rates and timelines shown on your site.', actions: [{ label: 'Inquiry form', dot: '#35b79b' }] },
+      importer: { title: 'AI import', crumb: 'CONTENT', sub: 'Drop a resume or paste a profile link. We parse it into structured, editable fields.', actions: [{ label: 'Import history', dot: '#8d93b4' }] },
+      domain: { title: 'Domain & SEO', crumb: 'PUBLISH', sub: 'Pick your address, connect a custom domain, and control how you appear in search.', actions: [{ label: 'Run audit', dot: '#5b6ef5' }] },
+      billing: { title: 'Billing', crumb: 'ACCOUNT', sub: 'Plan, usage, invoices, and payment method.', actions: [{ label: 'Contact support', dot: '#8d93b4' }] },
+      pricing: { title: 'Plans & pricing', crumb: 'ACCOUNT', sub: 'Upgrade for custom domains, unlimited AI generations, and client-ready case studies.', actions: [] },
+      settings: { title: 'Settings', crumb: 'ACCOUNT', sub: 'Account details, notifications, integrations, and collaborators.', actions: [] }
+    };
+  }
+
+  renderVals() {
+    const S = this.state, P = this.pages()[S.screen];
+    const pick = (on, onBg, offBg) => on ? onBg : offBg;
+
+    const groups = [
+      { title: 'Build', items: [['editor', 'Visual editor', 'New'], ['templates', 'Templates', ''], ['customize', 'Customization', '']] },
+      { title: 'Content', items: [['profile', 'Profile & skills', ''], ['projects', 'Projects', '4'], ['services', 'Services', '3'], ['importer', 'AI import', '✦']] },
+      { title: 'Grow', items: [['analytics', 'Analytics', ''], ['domain', 'Domain & SEO', '']] },
+      { title: 'Account', items: [['billing', 'Billing', ''], ['pricing', 'Plans & pricing', ''], ['settings', 'Settings', '']] }
+    ];
+
+    const navGroups = groups.map(g => ({
+      title: g.title,
+      items: g.items.map(([key, label, tag]) => {
+        const on = S.screen === key;
+        return {
+          label, tag,
+          bg: on ? 'rgba(255,255,255,0.95)' : 'transparent',
+          shadow: on ? '0 8px 20px rgba(43,52,99,0.09)' : 'none',
+          ink: on ? '#1f2450' : '#6b7196',
+          tagBg: tag ? (on ? '#eef0fe' : '#f1f2f9') : 'transparent',
+          tagInk: tag ? '#5b6ef5' : 'transparent',
+          select: () => this.go(key)
+        };
+      })
+    }));
+
+    const seg = (arr, idx) => arr.map((label, i) => ({
+      label,
+      ink: idx === i ? '#1f2450' : '#8d93b4',
+      bg: idx === i ? '#ffffff' : 'transparent',
+      shadow: idx === i ? '0 4px 10px rgba(43,52,99,0.10)' : 'none',
+      select: () => {}
+    }));
+
+    const ranges = ['7d', '30d', '12m'].map((label, i) => ({
+      label, ink: S.range === i ? '#1f2450' : '#8d93b4',
+      bg: S.range === i ? '#ffffff' : 'transparent',
+      shadow: S.range === i ? '0 4px 10px rgba(43,52,99,0.10)' : 'none',
+      select: () => this.setState({ range: i })
+    }));
+
+    const blockNames = ['Hero', 'About', 'Skills', 'Projects', 'Services', 'Experience', 'Contact'];
+    const blockDots = ['#5b6ef5', '#f59b3c', '#35b79b', '#cf6fd8', '#6f7ba0', '#f2879a', '#5b6ef5'];
+    const blocks = blockNames.map((name, i) => ({
+      name, dot: blockDots[i],
+      bg: S.block === i ? '#eef0fe' : '#fafbfe',
+      border: S.block === i ? '#c9d1fd' : '#eceef8',
+      select: () => this.setState({ block: i })
+    }));
+
+    const devices = ['Desktop', 'Tablet', 'Phone'].map((label, i) => ({
+      label, ink: S.device === i ? '#1f2450' : '#8d93b4',
+      bg: S.device === i ? '#ffffff' : 'transparent',
+      shadow: S.device === i ? '0 4px 10px rgba(43,52,99,0.10)' : 'none',
+      select: () => this.setState({ device: i })
+    }));
+
+    const layouts = ['Left', 'Center', 'Split'].map((label, i) => ({
+      label, border: S.layout === i ? '#5b6ef5' : '#e6e8f3', bg: S.layout === i ? '#eef0fe' : '#fafbfe',
+      select: () => this.setState({ layout: i })
+    }));
+
+    const tFilters = ['All', 'Design', 'Engineering', 'Photography', 'Writing', 'Freelance'].map((label, i) => ({
+      label,
+      bg: S.tFilter === i ? '#2b3163' : 'rgba(255,255,255,0.85)',
+      border: S.tFilter === i ? '#2b3163' : 'rgba(255,255,255,0.95)',
+      ink: S.tFilter === i ? '#ffffff' : '#4a5178',
+      shadow: S.tFilter === i ? '0 10px 22px rgba(43,49,99,0.24)' : '0 6px 16px rgba(43,52,99,0.06)',
+      select: () => this.setState({ tFilter: i })
+    }));
+
+    const tData = [
+      ['Minimal', 'Type-first, one column', 'Free', 'linear-gradient(150deg,#e8ebfd,#f6f7ff)'],
+      ['Editorial', 'Long-form case studies', 'Pro', 'linear-gradient(150deg,#fdeedd,#fff8f0)'],
+      ['Studio', 'Big visuals, grid gallery', 'Pro', 'linear-gradient(150deg,#f6e6fb,#fdf6ff)'],
+      ['Grid', 'Dense project index', 'Free', 'linear-gradient(150deg,#e3f5ef,#f4fbf8)'],
+      ['Mono', 'Developer-friendly, dark', 'Pro', 'linear-gradient(150deg,#e6e8f1,#f6f7fb)'],
+      ['Resume', 'One-page hiring layout', 'Free', 'linear-gradient(150deg,#fdeaee,#fff6f8)']
+    ];
+    const templateCards = tData.map(([name, desc, badge, thumb], i) => {
+      const on = S.template === i;
+      return {
+        name, desc, badge, thumb,
+        border: on ? '#5b6ef5' : 'rgba(255,255,255,0.95)',
+        shadow: on ? '0 18px 40px rgba(91,110,245,0.24)' : '0 14px 34px rgba(43,52,99,0.07)',
+        badgeBg: badge === 'Pro' ? '#2b3163' : '#ffffff',
+        badgeInk: badge === 'Pro' ? '#ffffff' : '#4a5178',
+        cta: on ? 'In use' : 'Use',
+        ctaBg: on ? '#eef0fe' : '#f2f3fa',
+        ctaInk: on ? '#5b6ef5' : '#4a5178',
+        select: () => this.setState({ template: i })
+      };
+    });
+
+    const palData = [
+      ['Indigo', '#5b6ef5', '#8f9bfb', '#eef0fe', '#f7f8fd', '#171b3d', '#6b7196', '#ffffff'],
+      ['Ember', '#ef7a3a', '#f9a94d', '#fdeedd', '#fdf8f4', '#2b1c12', '#7d6a5e', '#ffffff'],
+      ['Forest', '#2fa88f', '#57cfb4', '#e3f5ef', '#f5faf8', '#12261f', '#5e786f', '#ffffff'],
+      ['Slate', '#404a75', '#6f7ba0', '#e8eaf3', '#f7f8fb', '#161a2c', '#69708c', '#ffffff']
+    ];
+    const palettes = palData.map((p, i) => ({
+      name: p[0], c1: p[1], c2: p[2], c3: p[3],
+      border: S.palette === i ? '#5b6ef5' : '#eceef8',
+      select: () => this.setState({ palette: i })
+    }));
+    const pal = palData[S.palette];
+
+    const fonts = [
+      ['Jakarta / Jakarta', 'Geometric, product-like', "'Plus Jakarta Sans', sans-serif"],
+      ['Georgia / Jakarta', 'Editorial serif headings', 'Georgia, serif'],
+      ['Helvetica / Helvetica', 'Neutral Swiss classic', 'Helvetica, Arial, sans-serif']
+    ].map(([name, desc, family], i) => ({
+      name, desc, family,
+      border: S.font === i ? '#5b6ef5' : '#eceef8',
+      bg: S.font === i ? '#f7f8ff' : '#ffffff',
+      dot: S.font === i ? '#5b6ef5' : '#d3d7e7',
+      dotFill: S.font === i ? '#5b6ef5' : 'transparent',
+      select: () => this.setState({ font: i })
+    }));
+
+    const toggleLabels = ['Glass cards', 'Page transitions', 'Show availability badge'];
+    const toggles = toggleLabels.map((label, i) => ({
+      label,
+      track: S.toggles[i] ? '#5b6ef5' : '#dcdfec',
+      knob: S.toggles[i] ? '21px' : '3px',
+      toggle: () => this.setState(s => { const t = s.toggles.slice(); t[i] = !t[i]; return { toggles: t }; })
+    }));
+
+    const notifLabels = [
+      ['Recruiter views', 'Email me when a recruiter opens my site'],
+      ['New inquiry', 'Service and contact form submissions'],
+      ['Weekly digest', 'Traffic summary every Monday'],
+      ['Product updates', 'New templates and features']
+    ];
+    const notifs = notifLabels.map(([label, sub], i) => ({
+      label, sub,
+      track: S.notifs[i] ? '#5b6ef5' : '#dcdfec',
+      knob: S.notifs[i] ? '21px' : '3px',
+      toggle: () => this.setState(s => { const n = s.notifs.slice(); n[i] = !n[i]; return { notifs: n }; })
+    }));
+
+    const intData = [
+      ['GH', 'GitHub', 'Sync repos as projects', '#eef0fe', '#5b6ef5'],
+      ['DR', 'Dribbble', 'Import shots', '#f6e6fb', '#a45fc4'],
+      ['LI', 'LinkedIn', 'Pull experience', '#e6f0fb', '#2b7cc4'],
+      ['NO', 'Notion', 'Case studies from docs', '#f1f2f9', '#4a5178'],
+      ['GA', 'Google Analytics', 'Forward pageviews', '#fff2e4', '#e08234']
+    ];
+    const integrations = intData.map(([abbr, name, sub, tint, ink], i) => ({
+      abbr, name, sub, tint, ink,
+      btn: S.integrations[i] ? 'Connected' : 'Connect',
+      btnBg: S.integrations[i] ? '#e6f8f1' : '#2b3163',
+      btnInk: S.integrations[i] ? '#22a37c' : '#ffffff',
+      toggle: () => this.setState(s => { const n = s.integrations.slice(); n[i] = !n[i]; return { integrations: n }; })
+    }));
+
+    const barData = [46, 62, 38, 74, 112, 58, 44, 66];
+    const barLabels = ['Direct', 'LinkedIn', 'X', 'GitHub', 'Search', 'Drib', 'Mail', 'IG'];
+    const bars = barData.map((h, i) => ({
+      h: h + 'px', label: barLabels[i],
+      bg: S.bar === i ? 'linear-gradient(180deg,#8f9bfb,#5b6ef5)' : '#e9ebf8',
+      shadow: S.bar === i ? '0 12px 22px rgba(91,110,245,0.32)' : 'none',
+      hover: () => this.setState({ bar: i })
+    }));
+
+    const yearly = S.cycle === 'yearly';
+    const planData = [
+      { name: 'Free', price: '$0', desc: 'One portfolio on a folio.site address, with the essentials.', cta: 'Current tier', badge: 'Starter',
+        features: ['1 portfolio site', '3 templates', '5 AI generations / mo', 'Basic analytics', 'Folio badge'] },
+      { name: 'Pro', price: yearly ? '$15' : '$19', desc: 'For working designers and developers who need a real domain.', cta: 'Keep Pro', badge: 'Most popular',
+        features: ['Custom domain', 'All templates', 'Unlimited AI generations', 'Full analytics + SEO', 'Case study pages', 'No Folio badge'] },
+      { name: 'Studio', price: yearly ? '$39' : '$49', desc: 'Multiple sites, client sharing, and collaborator seats.', cta: 'Upgrade', badge: 'Teams',
+        features: ['5 portfolio sites', '3 collaborator seats', 'Client review links', 'Password-protected pages', 'Priority support'] }
+    ];
+    const plans = planData.map((p, i) => {
+      const hero = i === 1;
+      return {
+        name: p.name, price: p.price, per: yearly ? '/mo billed yearly' : '/month', desc: p.desc, cta: p.cta, badge: p.badge,
+        features: p.features.map(label => ({ label })),
+        bg: hero ? 'linear-gradient(150deg,#6b7cf8,#5b6ef5)' : 'rgba(255,255,255,0.88)',
+        border: hero ? '#5b6ef5' : 'rgba(255,255,255,0.95)',
+        shadow: hero ? '0 22px 46px rgba(91,110,245,0.36)' : '0 14px 34px rgba(43,52,99,0.07)',
+        ink: hero ? '#ffffff' : '#1f2450',
+        ctaBg: hero ? '#ffffff' : '#f1f2f9',
+        ctaInk: hero ? '#4152dd' : '#2b3163',
+        checkBg: hero ? 'rgba(255,255,255,0.22)' : '#eef0fe',
+        checkInk: hero ? '#ffffff' : '#5b6ef5',
+        badgeBg: hero ? 'rgba(255,255,255,0.2)' : '#f1f2f9',
+        badgeInk: hero ? '#ffffff' : '#8d93b4'
+      };
+    });
+
+    const services = [
+      { abbr: 'PD', name: 'Product design sprint', badge: 'Popular', tint: '#eef0fe', ink: '#5b6ef5', price: '$4,500', timeline: '2 weeks', leads: '12',
+        desc: 'A focused two-week engagement: audit, concepts, and a clickable prototype your team can test with users.' },
+      { abbr: 'DS', name: 'Design system build', badge: 'Retainer', tint: '#f6e6fb', ink: '#a45fc4', price: '$9,000', timeline: '6 weeks', leads: '5',
+        desc: 'Tokens, components, and documentation handed off in Figma and code, with a rollout plan for your engineers.' },
+      { abbr: 'AD', name: 'Advisory hours', badge: 'Hidden', tint: '#f1f2f9', ink: '#4a5178', price: '$220/hr', timeline: 'Ongoing', leads: '3',
+        desc: 'Standing weekly design critique and hiring support for early product teams.' }
+    ].map((s, i) => ({
+      ...s,
+      visibility: S.serviceHidden[i] ? 'Show on site' : 'Hide',
+      cardBorder: S.editingService === i ? '#5b6ef5' : 'rgba(255,255,255,0.95)',
+      edit: () => this.setState({ editingService: i, serviceForm: { name: s.name, price: s.price, timeline: s.timeline, desc: s.desc } }),
+      toggle: () => this.setState(st => { const h = st.serviceHidden.slice(); h[i] = !h[i]; return { serviceHidden: h }; })
+    }));
+
+    const projectData = [
+      { name: 'Northwind design system', desc: 'Tokens, 60 components, and adoption tooling for 4 product teams.', status: 'Published', tint: '#e6f8f1', ink: '#22a37c', views: '842 views', shot: 'cover · 1600×1000', role: 'Lead designer', year: '2026', tags: [{ label: 'Systems' }, { label: 'Figma' }, { label: '2026' }] },
+      { name: 'Halcyon iOS app', desc: 'Rebuilt onboarding and raised activation by 31% in eight weeks.', status: 'Published', tint: '#e6f8f1', ink: '#22a37c', views: '514 views', shot: 'cover · 1600×1000', role: 'Product designer', year: '2025', tags: [{ label: 'iOS' }, { label: 'Motion' }] },
+      { name: 'Fieldnote research tool', desc: 'Internal tool that turned raw interviews into shareable insight boards.', status: 'Draft', tint: '#f1f2f9', ink: '#4a5178', views: '—', shot: 'cover · 1600×1000', role: 'Design lead', year: '2025', tags: [{ label: 'Research' }, { label: 'Web' }] },
+      { name: 'Ledger fintech dashboard', desc: 'Glass-forward money movement dashboard for small business owners.', status: 'In review', tint: '#fff2e4', ink: '#e08234', views: '96 views', shot: 'cover · 1600×1000', role: 'Contract designer', year: '2024', tags: [{ label: 'Fintech' }, { label: 'Data viz' }] }
+    ];
+    const projects = projectData.map((p, i) => ({
+      ...p,
+      selected: S.editingProject === i,
+      cardBorder: S.editingProject === i ? '#5b6ef5' : 'rgba(255,255,255,0.95)',
+      edit: () => this.setState({ editingProject: i, projectForm: { name: p.name, role: p.role, year: p.year, desc: p.desc } })
+    }));
+
+    const profileFields = [
+      ['Full name', 'fullName', 'span 1', 'Liam Turner'],
+      ['Headline', 'headline', 'span 1', 'Product designer'],
+      ['Email', 'email', 'span 1', 'you@domain.com'],
+      ['Phone', 'phone', 'span 1', '+49 …'],
+      ['Location', 'location', 'span 1', 'City, country'],
+      ['Pronouns', 'pronouns', 'span 1', 'they/them']
+    ].map(([label, key, span, placeholder]) => ({
+      label, span, placeholder, value: S[key], onChange: this.set(key)
+    }));
+
+    return {
+      crumb: P.crumb, title: P.title, subtitle: P.sub,
+      pageActions: P.actions.map(a => ({
+        label: a.label, dot: a.dot,
+        bg: 'rgba(255,255,255,0.88)', border: 'rgba(255,255,255,0.95)',
+        ink: '#2b3163', shadow: '0 6px 16px rgba(43,52,99,0.07)'
+      })),
+      navGroups, goPricing: () => this.go('pricing'),
+
+      showAddBlock: S.showAddBlock, toggleAddBlock: this.toggle('showAddBlock'),
+      newBlockName: S.newBlockName, onNewBlockName: this.set('newBlockName'),
+      blockTypes: ['Text', 'Gallery', 'Logos', 'Testimonial', 'Contact form', 'Embed'].map((label, i) => ({
+        label, border: S.newBlockType === i ? '#5b6ef5' : '#e6e8f3', bg: S.newBlockType === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setState({ newBlockType: i })
+      })),
+
+      showGoal: S.showGoal, toggleGoal: this.toggle('showGoal'),
+      goalName: S.goalForm.name, onGoalName: this.setIn('goalForm', 'name'),
+      goalSelector: S.goalForm.selector, onGoalSelector: this.setIn('goalForm', 'selector'),
+      goalKinds: ['Click', 'Page view', 'Form submit'].map((label, i) => ({
+        label, border: S.goalForm.kind === i ? '#5b6ef5' : '#e6e8f3', bg: S.goalForm.kind === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setIn('goalForm', 'kind')(i)
+      })),
+      showReport: S.showReport, toggleReport: this.toggle('showReport'),
+      reportToggleLabel: S.showReport ? 'Close' : 'Set up',
+      reportEmail: S.reportForm.email, onReportEmail: this.setIn('reportForm', 'email'),
+      cadences: ['Daily', 'Weekly', 'Monthly'].map((label, i) => ({
+        label, border: S.reportForm.cadence === i ? '#5b6ef5' : '#e6e8f3', bg: S.reportForm.cadence === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setIn('reportForm', 'cadence')(i)
+      })),
+      goals: [
+        { name: 'Contact click', kind: 'Click', hits: '186' },
+        { name: 'Resume download', kind: 'Click', hits: '232' },
+        { name: 'Service inquiry', kind: 'Form submit', hits: '20' }
+      ],
+
+      tSiteName: S.tCustom.siteName, onTSiteName: this.setIn('tCustom', 'siteName'),
+      tTagline: S.tCustom.tagline, onTTagline: this.setIn('tCustom', 'tagline'),
+      tScopes: ['Apply to whole site', 'Only new sections'].map((label, i) => ({
+        label, border: S.tCustom.scope === i ? '#5b6ef5' : '#e6e8f3', bg: S.tCustom.scope === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setIn('tCustom', 'scope')(i)
+      })),
+
+      showAddExp: S.showAddExp, toggleAddExp: this.toggle('showAddExp'),
+      expRole: S.expForm.role, onExpRole: this.setIn('expForm', 'role'),
+      expCompany: S.expForm.company, onExpCompany: this.setIn('expForm', 'company'),
+      expStart: S.expForm.start, onExpStart: this.setIn('expForm', 'start'),
+      expEnd: S.expForm.end, onExpEnd: this.setIn('expForm', 'end'),
+      expSummary: S.expForm.summary, onExpSummary: this.setIn('expForm', 'summary'),
+      expCurrent: S.expForm.current,
+      expCurrentTrack: S.expForm.current ? '#5b6ef5' : '#dcdfec',
+      expCurrentKnob: S.expForm.current ? '21px' : '3px',
+      toggleExpCurrent: () => this.setIn('expForm', 'current')(!S.expForm.current),
+
+      education: S.education.map((e, i) => ({ ...e, remove: () => this.setState(st => ({ education: st.education.filter((_, j) => j !== i) })) })),
+      showAddEdu: S.showAddEdu, toggleAddEdu: this.toggle('showAddEdu'),
+      eduDegree: S.eduForm.degree, onEduDegree: this.setIn('eduForm', 'degree'),
+      eduSchool: S.eduForm.school, onEduSchool: this.setIn('eduForm', 'school'),
+      eduPeriod: S.eduForm.period, onEduPeriod: this.setIn('eduForm', 'period'),
+      saveEdu: () => {
+        const f = S.eduForm;
+        if (!f.degree.trim()) return;
+        this.setState(st => ({ education: st.education.concat([{ degree: f.degree, school: f.school || '—', period: f.period || '—' }]), eduForm: { degree: '', school: '', period: '' }, showAddEdu: false }));
+      },
+
+      projectFormTitle: S.editingProject === null ? 'Add a project' : 'Edit project',
+      projectFormCta: S.editingProject === null ? 'Save project' : 'Update project',
+      isEditingProject: S.editingProject !== null,
+      pfName: S.projectForm.name, onPfName: this.setIn('projectForm', 'name'),
+      pfRole: S.projectForm.role, onPfRole: this.setIn('projectForm', 'role'),
+      pfYear: S.projectForm.year, onPfYear: this.setIn('projectForm', 'year'),
+      pfDesc: S.projectForm.desc, onPfDesc: this.setIn('projectForm', 'desc'),
+      cancelProjectEdit: () => this.setState({ editingProject: null, projectForm: { name: '', role: '', year: '', desc: '' } }),
+
+      serviceFormTitle: S.editingService === null ? 'New service' : 'Edit service',
+      serviceFormCta: S.editingService === null ? 'Publish service' : 'Save changes',
+      isEditingService: S.editingService !== null,
+      sfName: S.serviceForm.name, onSfName: this.setIn('serviceForm', 'name'),
+      sfPrice: S.serviceForm.price, onSfPrice: this.setIn('serviceForm', 'price'),
+      sfTimeline: S.serviceForm.timeline, onSfTimeline: this.setIn('serviceForm', 'timeline'),
+      sfDesc: S.serviceForm.desc, onSfDesc: this.setIn('serviceForm', 'desc'),
+      cancelServiceEdit: () => this.setState({ editingService: null, serviceForm: { name: '', price: '', timeline: '', desc: '' } }),
+
+      showCardForm: S.showCardForm, toggleCardForm: this.toggle('showCardForm'),
+      showBillingDetails: S.showBillingDetails, toggleBillingDetails: this.toggle('showBillingDetails'),
+      billingFields: [
+        ['Company', 'company'], ['VAT / Tax ID', 'vat'], ['Billing address', 'address'], ['Billing email', 'email']
+      ].map(([label, k]) => ({ label, value: S.billing[k], onChange: this.setIn('billing', k) })),
+
+      promo: S.promo, onPromo: this.set('promo'),
+      showContactSales: S.showContactSales, toggleContactSales: this.toggle('showContactSales'),
+      salesToggleLabel: S.showContactSales ? 'Close' : 'Contact sales',
+      pwToggleLabel: S.showPassword ? 'Close' : 'Change password',
+
+      showInvite: S.showInvite, toggleInvite: this.toggle('showInvite'),
+      inviteEmail: S.invite.email, onInviteEmail: this.setIn('invite', 'email'),
+      inviteRoles: ['Viewer', 'Editor', 'Admin'].map((label, i) => ({
+        label, border: S.inviteRole === i ? '#5b6ef5' : '#e6e8f3', bg: S.inviteRole === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setState({ inviteRole: i })
+      })),
+      showPassword: S.showPassword, togglePassword: this.toggle('showPassword'),
+      pwCurrent: S.password.current, onPwCurrent: this.setIn('password', 'current'),
+      pwNext: S.password.next, onPwNext: this.setIn('password', 'next'),
+
+      redirects: S.redirects.map((r, i) => ({ ...r, remove: () => this.setState(st => ({ redirects: st.redirects.filter((_, j) => j !== i) })) })),
+      redirectFrom: S.redirectForm.from, onRedirectFrom: this.setIn('redirectForm', 'from'),
+      redirectTo: S.redirectForm.to, onRedirectTo: this.setIn('redirectForm', 'to'),
+      addRedirect: () => {
+        const f = S.redirectForm;
+        if (!f.from.trim()) return;
+        this.setState(st => ({ redirects: st.redirects.concat([{ from: f.from, to: f.to || '/' }]), redirectForm: { from: '', to: '' } }));
+      },
+
+      search: S.search, onSearch: this.set('search'),
+      isEditor: S.screen === 'editor', isAnalytics: S.screen === 'analytics', isTemplates: S.screen === 'templates',
+      isCustomize: S.screen === 'customize', isProfile: S.screen === 'profile', isProjects: S.screen === 'projects',
+      isServices: S.screen === 'services', isImport: S.screen === 'importer', isDomain: S.screen === 'domain',
+      isBilling: S.screen === 'billing', isPricing: S.screen === 'pricing', isSettings: S.screen === 'settings',
+
+      blocks, devices, layouts, activeBlock: blockNames[S.block],
+      canvasWidth: ['100%', '620px', '390px'][S.device],
+      padding: S.padding, onPadding: this.set('padding'),
+      heroName: S.heroName, onHeroName: this.set('heroName'),
+      canvasProjects: [{ name: 'Northwind', meta: 'Design system' }, { name: 'Halcyon', meta: 'iOS app' }, { name: 'Fieldnote', meta: 'Research tool' }],
+
+      kpis: [
+        { label: 'Portfolio views', value: '3,120', delta: '+24%', tint: '#e6f8f1', ink: '#22a37c' },
+        { label: 'Unique visitors', value: '2,480', delta: '+18%', tint: '#e6f8f1', ink: '#22a37c' },
+        { label: 'Contact clicks', value: '186', delta: '+9%', tint: '#e6f8f1', ink: '#22a37c' },
+        { label: 'Avg. time on site', value: '2m 14s', delta: '-6%', tint: '#fdeaee', ink: '#c4425a' }
+      ],
+      ranges, chart: this.chart(), bars,
+      months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map(m => ({ label: m })),
+      topPages: [
+        { name: '/ — Home', views: '1,204', pct: '92%' },
+        { name: '/projects/northwind', views: '842', pct: '68%' },
+        { name: '/about', views: '515', pct: '44%' },
+        { name: '/services', views: '327', pct: '28%' },
+        { name: '/resume.pdf', views: '232', pct: '19%' }
+      ],
+      countries: [
+        { name: 'Germany', share: '34%', tint: '#dfe3fb' }, { name: 'United States', share: '26%', tint: '#fdeedd' },
+        { name: 'United Kingdom', share: '14%', tint: '#e3f5ef' }, { name: 'Netherlands', share: '9%', tint: '#f6e6fb' },
+        { name: 'Other', share: '17%', tint: '#f1f2f9' }
+      ],
+      conversions: [
+        { abbr: 'CT', label: 'Contact clicks', sub: 'Email + form', value: '186', tint: '#eef0fe', ink: '#5b6ef5' },
+        { abbr: 'CV', label: 'Resume downloads', sub: 'PDF', value: '232', tint: '#fff2e4', ink: '#e08234' },
+        { abbr: 'SV', label: 'Service inquiries', sub: 'From services page', value: '20', tint: '#e6f8f1', ink: '#22a37c' },
+        { abbr: 'CS', label: 'Case study reads', sub: 'Scrolled 80%+', value: '419', tint: '#f6e6fb', ink: '#a45fc4' }
+      ],
+
+      templateFilters: tFilters, templateCards,
+
+      palettes, fontPairs: fonts, toggles,
+      radius: S.radius, onRadius: this.set('radius'), blur: S.blur, onBlur: this.set('blur'),
+      activePaletteName: pal[0], activeFontName: fonts[S.font].name,
+      previewBg: pal[4], previewInk: pal[5], previewMuted: pal[6], previewAccent: pal[1],
+      previewCardBg: pal[7], previewChipBg: pal[3], previewChipRadius: Math.max(6, S.radius * 0.6) + 'px',
+      previewRadius: S.radius + 'px', previewFont: fonts[S.font].family,
+      previewChips: ['Design systems', 'Motion', 'Prototyping', 'AI tools'].map(label => ({ label })),
+      previewCards: [{ name: 'Northwind', meta: '2026 · Systems' }, { name: 'Halcyon', meta: '2025 · iOS' }, { name: 'Fieldnote', meta: '2025 · Research' }, { name: 'Ledger', meta: '2024 · Fintech' }],
+
+      profileFields, bio: S.bio, onBio: this.set('bio'), bioCount: S.bio.length,
+      suggestBio: () => this.setState({ bio: 'Product designer working at the seam of systems and motion. I turn messy product problems into interfaces teams can actually ship — most recently design systems and AI-assisted tooling.' }),
+      skills: S.skills.map((s, i) => ({ name: s.name, level: s.level, remove: () => this.setState(st => ({ skills: st.skills.filter((_, j) => j !== i) })) })),
+      skillCount: S.skills.length, skillDraft: S.skillDraft, onSkillDraft: this.set('skillDraft'),
+      addSkill: () => this.addSkill(), onSkillKey: (e) => { if (e.key === 'Enter') this.addSkill(); },
+      experience: this.expList().map((e, i) => ({
+        ...e,
+        edit: () => this.setState({ showAddExp: true, expForm: { role: e.role, company: e.company, start: e.period.split(' — ')[0] || '', end: e.period.split(' — ')[1] || '', current: /now/.test(e.period), summary: '' } })
+      })),
+      saveExp: () => {
+        const f = S.expForm;
+        if (!f.role.trim()) return;
+        const period = (f.start || '—') + ' — ' + (f.current ? 'now' : (f.end || '—'));
+        this.setState(st => ({ extraExp: (st.extraExp || []).concat([{ role: f.role, company: f.company || '—', period }]), expForm: { role: '', company: '', start: '', end: '', current: false, summary: '' }, showAddExp: false }));
+      },
+
+      projects,
+      newProject: S.newProject, onNewProject: this.set('newProject'),
+      caseModes: ['Write with AI', 'Blank page'].map((label, i) => ({
+        label, border: S.caseMode === i ? '#5b6ef5' : '#e6e8f3', bg: S.caseMode === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setState({ caseMode: i })
+      })),
+
+      services,
+      priceModes: ['Fixed', 'Hourly', 'Retainer'].map((label, i) => ({
+        label, border: S.priceMode === i ? '#5b6ef5' : '#e6e8f3', bg: S.priceMode === i ? '#eef0fe' : '#fafbfe',
+        select: () => this.setState({ priceMode: i })
+      })),
+
+      imports: [
+        { kind: 'PDF', name: 'resume-2026.pdf', meta: '248 KB · parsed 34 fields', state: 'Done', tint: '#eef0fe', ink: '#5b6ef5' },
+        { kind: 'LI', name: 'linkedin.com/in/liamturner', meta: 'Experience + education', state: 'Done', tint: '#e6f0fb', ink: '#2b7cc4' },
+        { kind: 'ZIP', name: 'case-studies.zip', meta: '12 files · 84 MB', state: 'Parsing', tint: '#fff2e4', ink: '#e08234' }
+      ],
+      mapped: [
+        { field: 'Full name', value: 'Liam Turner', confidence: 'High', tint: '#e6f8f1', ink: '#22a37c' },
+        { field: 'Headline', value: 'Staff product designer, Northwind', confidence: 'High', tint: '#e6f8f1', ink: '#22a37c' },
+        { field: 'Location', value: 'Berlin, Germany', confidence: 'High', tint: '#e6f8f1', ink: '#22a37c' },
+        { field: 'Skills', value: 'Design systems, motion, prototyping +9', confidence: 'Medium', tint: '#fff2e4', ink: '#e08234' },
+        { field: 'Experience', value: '3 roles between 2017 and now', confidence: 'High', tint: '#e6f8f1', ink: '#22a37c' },
+        { field: 'Education', value: 'BA Communication Design — unclear dates', confidence: 'Low', tint: '#fdeaee', ink: '#c4425a' }
+      ],
+
+      subdomain: S.subdomain, onSubdomain: this.set('subdomain'),
+      seoTitle: S.seoTitle, onSeoTitle: this.set('seoTitle'),
+      seoDesc: S.seoDesc, onSeoDesc: this.set('seoDesc'),
+      dns: [{ type: 'A', host: '@', value: '76.76.21.21' }, { type: 'CNAME', host: 'www', value: 'cname.folio.site' }],
+      seoChecks: [
+        { label: 'Title length is healthy', note: '38 chars', mark: '✓', tint: '#e6f8f1', ink: '#22a37c' },
+        { label: 'Meta description set', note: '146 chars', mark: '✓', tint: '#e6f8f1', ink: '#22a37c' },
+        { label: 'Social card image', note: 'missing', mark: '!', tint: '#fff2e4', ink: '#e08234' },
+        { label: 'All images have alt text', note: '2 missing', mark: '!', tint: '#fff2e4', ink: '#e08234' }
+      ],
+
+      usage: [
+        { label: 'AI generations', value: '32 / 50', pct: '64%', note: 'Resets Aug 1' },
+        { label: 'Storage', value: '1.8 / 5 GB', pct: '36%', note: 'Images and PDFs' }
+      ],
+      invoices: [
+        { id: 'INV-2026-07', date: 'Jul 24, 2026', amount: '$19.00', status: 'Paid' },
+        { id: 'INV-2026-06', date: 'Jun 24, 2026', amount: '$19.00', status: 'Paid' },
+        { id: 'INV-2026-05', date: 'May 24, 2026', amount: '$19.00', status: 'Paid' },
+        { id: 'INV-2026-04', date: 'Apr 24, 2026', amount: '$19.00', status: 'Paid' },
+        { id: 'INV-2026-03', date: 'Mar 24, 2026', amount: '$19.00', status: 'Paid' }
+      ],
+
+      plans, toggleCycle: () => this.setState(s => ({ cycle: s.cycle === 'monthly' ? 'yearly' : 'monthly' })),
+      monthlyBg: yearly ? 'transparent' : '#2b3163', monthlyInk: yearly ? '#8d93b4' : '#ffffff',
+      yearlyBg: yearly ? '#2b3163' : 'transparent', yearlyInk: yearly ? '#ffffff' : '#8d93b4',
+      compare: [
+        { label: 'Portfolio sites', free: '1', pro: '1', studio: '5' },
+        { label: 'Custom domain', free: '—', pro: 'Included', studio: 'Included' },
+        { label: 'AI generations', free: '5 / mo', pro: 'Unlimited', studio: 'Unlimited' },
+        { label: 'Case study pages', free: '—', pro: 'Unlimited', studio: 'Unlimited' },
+        { label: 'Collaborators', free: '—', pro: '—', studio: '3 seats' },
+        { label: 'Password protection', free: '—', pro: '1 page', studio: 'All pages' },
+        { label: 'Support', free: 'Community', pro: 'Email', studio: 'Priority' }
+      ],
+
+      accountFields: [
+        { label: 'Full name', value: S.fullName, onChange: this.set('fullName') },
+        { label: 'Email', value: S.email, onChange: this.set('email') },
+        { label: 'Password', value: '••••••••••', onChange: () => {} }
+      ],
+      notifs, integrations,
+      team: [
+        { abbr: 'LT', name: 'Liam Turner', email: 'liam@turner.design', role: 'Owner', bg: 'linear-gradient(140deg,#8f9bfb,#5b6ef5)' },
+        { abbr: 'AR', name: 'Ana Reis', email: 'ana@studio.co', role: 'Editor', bg: 'linear-gradient(140deg,#f9a94d,#ef7a3a)' },
+        { abbr: 'MK', name: 'Milo Kade', email: 'milo@studio.co', role: 'Viewer', bg: 'linear-gradient(140deg,#57cfb4,#2fa88f)' }
+      ]
+    };
+  }
+
+  expList() {
+    return [
+      { role: 'Staff product designer', company: 'Northwind', period: '2023 — now' },
+      { role: 'Senior product designer', company: 'Halcyon', period: '2020 — 2023' },
+      { role: 'Product designer', company: 'Fieldnote', period: '2017 — 2020' }
+    ].concat(this.state.extraExp || []);
+  }
+
+  addSkill() {
+    const v = this.state.skillDraft.trim();
+    if (!v) return;
+    this.setState(s => ({ skills: s.skills.concat([{ name: v, level: 'Advanced' }]), skillDraft: '' }));
+  }
+
+  chart() {
+    const h = 216, w = 900, E = React.createElement;
+    const smooth = (pts) => {
+      let d = 'M' + pts[0][0] + ',' + pts[0][1];
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1], p1 = pts[i], cx = (p0[0] + p1[0]) / 2;
+        d += ' C' + cx + ',' + p0[1] + ' ' + cx + ',' + p1[1] + ' ' + p1[0] + ',' + p1[1];
+      }
+      return d;
+    };
+    const a = [[0,158],[90,126],[180,142],[270,100],[360,114],[450,66],[540,84],[630,48],[720,64],[810,36],[900,46]];
+    const b = [[0,110],[90,90],[180,120],[270,78],[360,96],[450,124],[540,104],[630,136],[720,116],[810,142],[900,124]];
+    return E('svg', { viewBox: '0 0 ' + w + ' ' + h, preserveAspectRatio: 'none', style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' } }, [
+      E('defs', { key: 'd' }, E('linearGradient', { id: 'gB', x1: '0', y1: '0', x2: '0', y2: '1' }, [
+        E('stop', { key: '1', offset: '0%', stopColor: '#5b6ef5', stopOpacity: 0.16 }),
+        E('stop', { key: '2', offset: '100%', stopColor: '#5b6ef5', stopOpacity: 0 })
+      ])),
+      E('path', { key: 'f', d: smooth(a) + ' L' + w + ',' + h + ' L0,' + h + ' Z', fill: 'url(#gB)' }),
+      E('path', { key: 'a', d: smooth(a), fill: 'none', stroke: '#5b6ef5', strokeWidth: 3, strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' }),
+      E('path', { key: 'b', d: smooth(b), fill: 'none', stroke: '#f59b3c', strokeWidth: 3, strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' }),
+      E('line', { key: 'l', x1: 450, y1: 8, x2: 450, y2: h, stroke: '#dfe2f0', strokeWidth: 1.5, strokeDasharray: '4 5', vectorEffect: 'non-scaling-stroke' })
+    ]);
+  }
+}
+
+</script>
+</body>
+</html>

@@ -6,7 +6,6 @@
  * Requires: MONGODB_URI, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
  */
 
-import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import mongoose from "mongoose";
 import connectDB from "../src/lib/db.js";
@@ -17,23 +16,20 @@ import { AnalyticsDaily } from "../src/models/analytics-daily.model.js";
 const ANALYTICS_QUEUE_KEY = "analytics:events";
 const BATCH_SIZE = 50;
 const POLL_MS = 1500;
-const BOT_UA_PATTERN = /bot|crawler|spider|headless|curl|wget|python|java|go-http/i;
+const EVENTS = new Set([
+  "page_view",
+  "contact_click",
+  "resume_download",
+  "project_click",
+  "service_click",
+  "form_submit",
+]);
 
 function getRedis() {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
   return new Redis({ url, token });
-}
-
-function visitorKey(ip, userAgent) {
-  const str = [ip || "", userAgent || ""].join("|");
-  return createHash("sha256").update(str).digest("hex").slice(0, 24);
-}
-
-function isLikelyBot(userAgent) {
-  if (!userAgent) return true;
-  return BOT_UA_PATTERN.test(userAgent);
 }
 
 function detectDevice(userAgent) {
@@ -76,6 +72,10 @@ function normalizePath(path) {
   return p || "/";
 }
 
+function encodeMapKey(value) {
+  return `b64_${Buffer.from(String(value || ""), "utf8").toString("base64url")}`;
+}
+
 async function resolvePortfolioId(host, DomainModel) {
   const hostWithoutPort = host.split(":")[0].toLowerCase();
   let doc = await DomainModel.findOne({ domain: hostWithoutPort }).lean();
@@ -102,10 +102,21 @@ async function processBatch(redis, events) {
     } catch {
       continue;
     }
-    const { host, path, referrer, userAgent, ip, cf_country, ts } = payload;
-    if (isLikelyBot(userAgent)) continue;
+    const {
+      host,
+      path,
+      referrer,
+      userAgent,
+      visitorKey,
+      portfolioId: suppliedPortfolioId,
+      cf_country,
+      ts,
+    } = payload;
+    const event = EVENTS.has(payload.event) ? payload.event : "page_view";
 
-    if (!hostCache.hasOwnProperty(host)) {
+    if (suppliedPortfolioId) {
+      hostCache[host] = suppliedPortfolioId;
+    } else if (!hostCache.hasOwnProperty(host)) {
       hostCache[host] = await resolvePortfolioId(host, Domain);
     }
     const portfolioId = hostCache[host];
@@ -116,7 +127,7 @@ async function processBatch(redis, events) {
     const hour = String(now.getUTCHours());
     const pathNorm = normalizePath(path || "/");
     const refNorm = normalizeReferrer(referrer);
-    const vk     = visitorKey(ip, userAgent);
+    const vk = String(visitorKey || "").slice(0, 64);
     const device = detectDevice(userAgent);
     const browser = detectBrowser(userAgent);
     const country = (cf_country || "").toUpperCase().slice(0, 2) || "XX";
@@ -124,13 +135,13 @@ async function processBatch(redis, events) {
     rawDocs.push({
       portfolioId: new mongoose.Types.ObjectId(portfolioId),
       path: pathNorm,
-      event: "page_view",
+      event,
       host: host || "",
-      referrer: referrer?.slice(0, 256) || "",
-      userAgent: userAgent?.slice(0, 256) || "",
       country,
       device,
       visitorKey: vk,
+      createdAt: now,
+      updatedAt: now,
     });
 
     const key = `${portfolioId}:${date}`;
@@ -140,18 +151,23 @@ async function processBatch(redis, events) {
         pageCounts: {}, referrerCounts: {},
         deviceCounts: { desktop: 0, mobile: 0, tablet: 0 },
         countryCounts: {}, hourCounts: {}, browserCounts: {},
+        eventCounts: {},
         visitorKeys: new Set(),
       };
     }
     const agg = byPortfolioDate[key];
-    agg.views += 1;
-    agg.pageCounts[pathNorm]  = (agg.pageCounts[pathNorm]  || 0) + 1;
-    agg.referrerCounts[refNorm] = (agg.referrerCounts[refNorm] || 0) + 1;
-    agg.deviceCounts[device]  = (agg.deviceCounts[device]  || 0) + 1;
-    agg.countryCounts[country] = (agg.countryCounts[country] || 0) + 1;
-    agg.hourCounts[hour]       = (agg.hourCounts[hour]       || 0) + 1;
-    agg.browserCounts[browser] = (agg.browserCounts[browser] || 0) + 1;
-    agg.visitorKeys.add(vk);
+    if (event === "page_view") {
+      agg.views += 1;
+      agg.pageCounts[pathNorm] = (agg.pageCounts[pathNorm] || 0) + 1;
+      agg.referrerCounts[refNorm] = (agg.referrerCounts[refNorm] || 0) + 1;
+      agg.deviceCounts[device] = (agg.deviceCounts[device] || 0) + 1;
+      agg.countryCounts[country] = (agg.countryCounts[country] || 0) + 1;
+      agg.hourCounts[hour] = (agg.hourCounts[hour] || 0) + 1;
+      agg.browserCounts[browser] = (agg.browserCounts[browser] || 0) + 1;
+      if (vk) agg.visitorKeys.add(vk);
+    } else {
+      agg.eventCounts[event] = (agg.eventCounts[event] || 0) + 1;
+    }
   }
 
   if (rawDocs.length > 0) {
@@ -159,13 +175,25 @@ async function processBatch(redis, events) {
   }
 
   for (const agg of Object.values(byPortfolioDate)) {
-    const { portfolioId, date, views, pageCounts, referrerCounts, deviceCounts, countryCounts, hourCounts, browserCounts } = agg;
+    const {
+      portfolioId,
+      date,
+      views,
+      pageCounts,
+      referrerCounts,
+      deviceCounts,
+      countryCounts,
+      hourCounts,
+      browserCounts,
+      eventCounts,
+      visitorKeys,
+    } = agg;
     const inc = { views };
     for (const [path, count] of Object.entries(pageCounts)) {
-      inc["pageCounts." + path.replace(/\./g, "_")] = count;
+      inc["pageCounts." + encodeMapKey(path)] = count;
     }
     for (const [ref, count] of Object.entries(referrerCounts)) {
-      inc["referrerCounts." + ref.replace(/\./g, "_")] = count;
+      inc["referrerCounts." + encodeMapKey(ref)] = count;
     }
     for (const [device, count] of Object.entries(deviceCounts)) {
       if (count > 0) inc[`deviceCounts.${device}`] = count;
@@ -179,14 +207,17 @@ async function processBatch(redis, events) {
     for (const [br, count] of Object.entries(browserCounts)) {
       if (br && count > 0) inc[`browserCounts.${br}`] = count;
     }
-    const startOfDay = new Date(date + "T00:00:00.000Z");
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
-    const uniqueKeys = await AnalyticsEvent.distinct("visitorKey", {
-      portfolioId: new mongoose.Types.ObjectId(portfolioId),
-      createdAt: { $gte: startOfDay, $lt: endOfDay },
-    });
-    const uniqueVisitors = uniqueKeys.length;
+    for (const [event, count] of Object.entries(eventCounts)) {
+      if (count > 0) inc[`eventCounts.${event}`] = count;
+    }
+
+    // A short-lived Redis set makes daily uniques O(batch), not O(all events today).
+    const uniqueKey = `analytics:unique:${portfolioId}:${date}`;
+    if (visitorKeys.size) {
+      await redis.sadd(uniqueKey, ...visitorKeys);
+      await redis.expire(uniqueKey, 172800);
+    }
+    const uniqueVisitors = await redis.scard(uniqueKey);
     await AnalyticsDaily.findOneAndUpdate(
       { portfolioId: new mongoose.Types.ObjectId(portfolioId), date },
       { $inc: inc, $set: { uniqueVisitors } },
@@ -209,8 +240,8 @@ async function run() {
   console.log("Analytics worker started. Consuming queue:", ANALYTICS_QUEUE_KEY);
 
   while (true) {
+    const batch = [];
     try {
-      const batch = [];
       for (let i = 0; i < BATCH_SIZE; i++) {
         const item = await redis.lpop(ANALYTICS_QUEUE_KEY);
         if (item == null) break;
@@ -222,6 +253,10 @@ async function run() {
       }
     } catch (err) {
       console.error("Worker error:", err.message);
+      // The queue is popped before processing; put the batch back on failure.
+      if (batch.length) {
+        await redis.lpush(ANALYTICS_QUEUE_KEY, ...batch.reverse()).catch(() => {});
+      }
     }
     await new Promise((r) => setTimeout(r, POLL_MS));
   }

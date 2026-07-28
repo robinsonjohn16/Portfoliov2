@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false,
+
   turbopack: {
     root: process.cwd(),
   },
@@ -12,6 +14,7 @@ const nextConfig = {
     "@langchain/openai",
     "pdf-parse",
     "mammoth",
+    "sharp",
   ],
 
   images: {

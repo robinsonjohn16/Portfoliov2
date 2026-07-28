@@ -3,6 +3,7 @@ import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { Domain } from "@/models/domain.model";
 import { AnalyticsDaily } from "@/models/analytics-daily.model";
+import { AnalyticsEvent } from "@/models/analytics-event.model";
 import { getAuthenticatedUserId, apiError, checkRateLimit } from "@/lib/api-helpers";
 
 // GET /api/analytics?period=1-365
@@ -22,25 +23,24 @@ export async function GET(request) {
     }
     const period = rawPeriod;
 
-    // Current period days
+    const utcDay = (daysAgo) =>
+      new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+
+    // Current period days (UTC, matching the worker).
     const days = [];
     for (let i = period - 1; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      days.push(d.toISOString().slice(0, 10));
+      days.push(utcDay(i));
     }
 
     // Previous period days (same length, immediately before)
     const prevDays = [];
     for (let i = period * 2 - 1; i >= period; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      prevDays.push(d.toISOString().slice(0, 10));
+      prevDays.push(utcDay(i));
     }
 
     await connectDB();
 
-    const portfolios = await Portfolio.find({ userId }).select("_id title").lean();
+    const portfolios = await Portfolio.find({ userId, deletedAt: null }).select("_id title").lean();
     const portfolioIds = portfolios.map((p) => p._id);
 
     const empty = {
@@ -53,17 +53,35 @@ export async function GET(request) {
       countryBreakdown: [],
       hourBreakdown: [],
       browserBreakdown: [],
+      eventBreakdown: [],
     };
 
     if (portfolioIds.length === 0) return NextResponse.json(empty);
 
     // Single query covers both current + previous period
     const allDates = [...prevDays, ...days];
-    const [subdomainDomains, allDocs] = await Promise.all([
+    const currentStart = new Date(`${days[0]}T00:00:00.000Z`);
+    const previousStart = new Date(`${prevDays[0]}T00:00:00.000Z`);
+    const currentEnd = new Date(`${days[days.length - 1]}T00:00:00.000Z`);
+    currentEnd.setUTCDate(currentEnd.getUTCDate() + 1);
+
+    const [subdomainDomains, allDocs, currentUniqueKeys, previousUniqueKeys] = await Promise.all([
       Domain.find({ portfolioId: { $in: portfolioIds }, type: "subdomain" })
         .select("portfolioId slug")
         .lean(),
       AnalyticsDaily.find({ portfolioId: { $in: portfolioIds }, date: { $in: allDates } }).lean(),
+      AnalyticsEvent.distinct("visitorKey", {
+        portfolioId: { $in: portfolioIds },
+        event: "page_view",
+        visitorKey: { $ne: "" },
+        createdAt: { $gte: currentStart, $lt: currentEnd },
+      }),
+      AnalyticsEvent.distinct("visitorKey", {
+        portfolioId: { $in: portfolioIds },
+        event: "page_view",
+        visitorKey: { $ne: "" },
+        createdAt: { $gte: previousStart, $lt: currentStart },
+      }),
     ]);
 
     const prevDaySet = new Set(prevDays);
@@ -89,6 +107,7 @@ export async function GET(request) {
     const allCountryCounts = {};
     const allHourCounts = {};
     const allBrowserCounts = {};
+    const allEventCounts = {};
 
     for (const doc of allDocs) {
       const isCurr = currDaySet.has(doc.date);
@@ -101,7 +120,6 @@ export async function GET(request) {
           chartByDate[doc.date].visitors += doc.uniqueVisitors || 0;
         }
         totalViews  += doc.views || 0;
-        totalUnique += doc.uniqueVisitors || 0;
         portfolioViews[pid]    = (portfolioViews[pid]    || 0) + (doc.views || 0);
         portfolioVisitors[pid] = (portfolioVisitors[pid] || 0) + (doc.uniqueVisitors || 0);
 
@@ -114,11 +132,13 @@ export async function GET(request) {
         for (const [k, v] of Object.entries(doc.countryCounts  || {})) allCountryCounts[k]  = (allCountryCounts[k]  || 0) + v;
         for (const [k, v] of Object.entries(doc.hourCounts     || {})) allHourCounts[k]     = (allHourCounts[k]     || 0) + v;
         for (const [k, v] of Object.entries(doc.browserCounts  || {})) allBrowserCounts[k]  = (allBrowserCounts[k]  || 0) + v;
+        for (const [k, v] of Object.entries(doc.eventCounts || {})) allEventCounts[k] = (allEventCounts[k] || 0) + v;
       } else if (isPrev) {
         prevTotalViews  += doc.views || 0;
-        prevTotalUnique += doc.uniqueVisitors || 0;
       }
     }
+    totalUnique = currentUniqueKeys.length;
+    prevTotalUnique = previousUniqueKeys.length;
 
     const chart = days.map((d) => chartByDate[d] || { date: d, views: 0, visitors: 0 });
 
@@ -130,6 +150,14 @@ export async function GET(request) {
       .sort((a, b) => b.views - a.views);
 
     const decodePathKey = (k) => (k === "_" ? "/" : "/" + k.replace(/_/g, "/").replace(/~/g, "."));
+    const decodeMapKey = (key) => {
+      if (!key.startsWith("b64_")) return key;
+      try {
+        return Buffer.from(key.slice(4), "base64url").toString("utf8");
+      } catch {
+        return key;
+      }
+    };
     const displayPath = (raw) => {
       const p = raw.startsWith("/") ? raw : decodePathKey(raw);
       if (/^\/portfolio\/[^/]+\/?$/.test(p)) return "/";
@@ -137,7 +165,8 @@ export async function GET(request) {
     };
     const pathCounts = {};
     for (const [key, count] of Object.entries(allPageCounts)) {
-      const display = displayPath(key.startsWith("/") ? key : decodePathKey(key));
+      const decoded = decodeMapKey(key);
+      const display = displayPath(decoded.startsWith("/") ? decoded : decodePathKey(decoded));
       pathCounts[display] = (pathCounts[display] || 0) + count;
     }
     const topPages = Object.entries(pathCounts)
@@ -146,7 +175,12 @@ export async function GET(request) {
       .slice(0, 10);
 
     const trafficSources = Object.entries(allReferrerCounts)
-      .map(([source, count]) => ({ source: source.replace(/_/g, "."), count }))
+      .map(([source, count]) => ({
+        source: source.startsWith("b64_")
+          ? decodeMapKey(source)
+          : source.replace(/_/g, "."),
+        count,
+      }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
     const totalForSources = trafficSources.reduce((s, t) => s + t.count, 0);
@@ -179,6 +213,19 @@ export async function GET(request) {
       .map(([browser, count]) => ({ browser, count, pct: browserTotal ? Math.round((count / browserTotal) * 100) : 0 }))
       .sort((a, b) => b.count - a.count);
 
+    const EVENT_LABELS = {
+      contact_click: "Contact clicks",
+      resume_download: "Resume downloads",
+      project_click: "Project clicks",
+      service_click: "Service clicks",
+      form_submit: "Form submissions",
+    };
+    const eventBreakdown = Object.entries(EVENT_LABELS).map(([event, label]) => ({
+      event,
+      label,
+      count: allEventCounts[event] || 0,
+    }));
+
     return NextResponse.json({
       chart,
       totals: { views: totalViews, uniqueVisitors: totalUnique, prevViews: prevTotalViews, prevVisitors: prevTotalUnique },
@@ -189,6 +236,7 @@ export async function GET(request) {
       countryBreakdown,
       hourBreakdown,
       browserBreakdown,
+      eventBreakdown,
     });
   } catch (error) {
     console.error("[GET /api/analytics]", error);

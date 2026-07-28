@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
+import { Portfolio } from "@/models/portfolio.model";
+import { Domain } from "@/models/domain.model";
 import { requireAdmin, apiError } from "@/lib/api-helpers";
+import { activePortfolioFilter } from "@/lib/portfolio-soft-delete";
 
 function formatUser(u) {
   const pkg = u.packageId;
@@ -40,7 +43,44 @@ export async function GET(request, context) {
       .lean();
     if (!user) return apiError("User not found.", 404);
 
-    return NextResponse.json({ user: formatUser(user) });
+    const [portfolio, deletedPortfolios] = await Promise.all([
+      Portfolio.findOne({ userId: id, ...activePortfolioFilter })
+        .select("_id title status updatedAt")
+        .lean(),
+      Portfolio.find({ userId: id, deletedAt: { $ne: null } })
+        .select("_id title status deletedAt deletedSlug updatedAt")
+        .sort({ deletedAt: -1 })
+        .limit(20)
+        .lean(),
+    ]);
+
+    let portfolioMeta = null;
+    if (portfolio) {
+      const domain = await Domain.findOne({ portfolioId: portfolio._id, type: "subdomain" })
+        .select("slug domain")
+        .lean();
+      portfolioMeta = {
+        id: portfolio._id.toString(),
+        title: portfolio.title,
+        status: portfolio.status,
+        updatedAt: portfolio.updatedAt,
+        slug: domain?.slug ?? "",
+        url: domain?.domain ? `https://${domain.domain}` : null,
+      };
+    }
+
+    return NextResponse.json({
+      user: formatUser(user),
+      portfolio: portfolioMeta,
+      deletedPortfolios: deletedPortfolios.map((p) => ({
+        id: p._id.toString(),
+        title: p.title,
+        status: p.status,
+        deletedAt: p.deletedAt,
+        deletedSlug: p.deletedSlug || "",
+        updatedAt: p.updatedAt,
+      })),
+    });
   } catch (err) {
     console.error("[GET /api/admin/users/[id]]", err);
     return apiError("Failed to fetch user.", 500);
