@@ -27,7 +27,9 @@ export async function POST(req) {
     const order = await razorpay.orders.create({
       amount,
       currency: "INR",
-      receipt: `rcpt_${session.user.id}_${planId}_${Date.now()}`,
+      // Razorpay caps receipt at 40 chars: "rcpt_"(5) + ObjectId(24) + "_"(1)
+      // + base36 timestamp(8) = 38. planId/billing travel in notes instead.
+      receipt: `rcpt_${session.user.id}_${Date.now().toString(36)}`.slice(0, 40),
       notes: {
         userId: session.user.id,
         planId,

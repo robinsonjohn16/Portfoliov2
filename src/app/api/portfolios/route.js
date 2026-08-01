@@ -104,8 +104,14 @@ export async function POST(request) {
     }
 
     const templateIdResolved = portfolioData.templateId
-      ? await resolveTemplateId(portfolioData.templateId, Template)
+      ? await resolveTemplateId(portfolioData.templateId, Template).catch((err) => {
+          if (err?.code === "TEMPLATE_NOT_FOUND") return null;
+          throw err;
+        })
       : await getDefaultTemplateId(Template);
+    if (portfolioData.templateId && !templateIdResolved) {
+      return NextResponse.json({ error: `Template not found: ${portfolioData.templateId}` }, { status: 404 });
+    }
 
     // Unique slug: subdomain must be unique (stored only in Domain)
     const rootHost = APP_CONFIG.mainDomain.split(":")[0];
@@ -269,9 +275,7 @@ export async function GET(request) {
     const machineNameById = {};
     templateDocs.forEach((t) => {
       machineNameById[t._id.toString()] =
-        t.machineName?.trim?.().toLowerCase?.() === "elegance"
-          ? "elegance"
-          : "elegance";
+        t.machineName?.trim?.().toLowerCase?.() || "elegance";
     });
 
     // 4. Build response

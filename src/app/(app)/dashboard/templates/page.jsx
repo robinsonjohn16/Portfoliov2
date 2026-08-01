@@ -146,6 +146,9 @@ export default function TemplatesPage() {
 
   const isAdmin = user?.role === "admin";
   const currentMN = (primaryPortfolio?.machineName || "elegance").toLowerCase();
+  const currentTemplateId = primaryPortfolio?.templateId
+    ? String(primaryPortfolio.templateId)
+    : "";
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -170,11 +173,13 @@ export default function TemplatesPage() {
 
   useEffect(() => {
     if (!templates.length || selected) return;
-    const current = templates.find(
-      (t) => (t.machineName || t._id || "").toLowerCase() === currentMN
-    );
+    const current = templates.find((t) => {
+      const tid = t._id != null ? String(t._id) : "";
+      if (currentTemplateId && tid) return tid === currentTemplateId;
+      return (t.machineName || t._id || "").toLowerCase() === currentMN;
+    });
     setSelected(current || templates[0]);
-  }, [templates, currentMN, selected]);
+  }, [templates, currentMN, currentTemplateId, selected]);
 
   const filtered = templates.filter((t) => {
     if (filter === "All") return true;
@@ -186,11 +191,12 @@ export default function TemplatesPage() {
     const t = template || selected;
     if (!t) return;
     const mn = (t.machineName || t._id || "").toLowerCase();
+    const templateId = t._id != null ? String(t._id) : mn;
     if (!primaryPortfolio) {
       showToast("Create a portfolio first.", "error");
       return;
     }
-    if (currentMN === mn) {
+    if (currentMN === mn || String(primaryPortfolio.templateId || "") === templateId) {
       showToast("Already in use.", "success");
       return;
     }
@@ -199,14 +205,19 @@ export default function TemplatesPage() {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/meta`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId: t._id ?? mn }),
+        body: JSON.stringify({ templateId }),
       });
+      const d = await res.json().catch(() => ({}));
       if (res.ok) {
+        const applied = (d.portfolio?.machineName || "").toLowerCase();
+        if (applied && applied !== mn) {
+          showToast(`Switch failed — still on "${applied}".`, "error");
+          return;
+        }
         await fetchPortfolios();
         showToast(`Switched to "${t.name}".`, "success");
         router.push(`/dashboard/editor?id=${primaryPortfolio.id}`);
       } else {
-        const d = await res.json();
         showToast(d.error || "Failed to switch.", "error");
       }
     } catch {
@@ -251,13 +262,17 @@ export default function TemplatesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filtered.map((t, i) => {
               const mn = (t.machineName || t._id || "").toLowerCase();
+              const tid = t._id != null ? String(t._id) : "";
               const selMn = (selected?.machineName || selected?._id || "").toLowerCase();
+              const isCurrent =
+                (currentTemplateId && tid && currentTemplateId === tid) ||
+                (!currentTemplateId && currentMN === mn);
               return (
                 <TemplateCard
                   key={t._id || mn}
                   template={t}
                   index={i}
-                  isCurrent={currentMN === mn}
+                  isCurrent={isCurrent}
                   isSelected={selMn === mn}
                   isSwitching={switchingId === mn}
                   onSelect={setSelected}

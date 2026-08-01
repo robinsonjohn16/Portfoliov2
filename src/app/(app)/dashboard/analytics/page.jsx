@@ -5,8 +5,6 @@ import dynamic from "next/dynamic";
 import { LoadingPage, LoadingSpinner } from "@/components/ui/Loading";
 import { DashPageHeader, dashBtnSecondary } from "@/components/dashboard/ui";
 import GlassTooltip from "@/components/ui/GlassTooltip";
-import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
-import { ANALYTICS_TOUR } from "@/lib/dashboard-tours";
 
 const AnalyticsAreaChart = dynamic(
   () => import("./_components/AnalyticsAreaChart"),
@@ -65,7 +63,6 @@ export default function AnalyticsPage() {
   const [period, setPeriod] = useState(PERIODS[1]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tourRun, setTourRun] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,7 +145,6 @@ export default function AnalyticsPage() {
         className="mb-0"
         actions={
           <>
-            <TourTrigger onClick={() => setTourRun(true)} />
             <div className="builder-tabs" role="tablist" aria-label="Time period" data-tour="analytics-period">
               {PERIODS.map((r) => (
                 <button
@@ -281,14 +277,6 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      <GlassTour
-        id={ANALYTICS_TOUR.id}
-        steps={ANALYTICS_TOUR.steps}
-        run={tourRun}
-        onClose={() => setTourRun(false)}
-        autoStart
-        autoDelay={1100}
-      />
     </div>
   );
 }

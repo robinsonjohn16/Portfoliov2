@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
+import EleganceThemeToggle from "./ThemeToggle.client";
+
 export interface NavLink {
   id: string;
   label: string;
@@ -28,6 +30,7 @@ interface EleganceNavigationProps {
   logoName: string;
   logoUrl?: string;
   navbar?: Partial<NavbarResolved>;
+  defaultDark?: boolean;
 }
 
 export default function EleganceNavigation({
@@ -35,6 +38,7 @@ export default function EleganceNavigation({
   logoName,
   logoUrl,
   navbar = {},
+  defaultDark = false,
 }: EleganceNavigationProps) {
   const [activeSection, setActiveSection] = useState("hero");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -144,6 +148,8 @@ export default function EleganceNavigation({
         </nav>
 
         <div className="eg-nav-actions">
+          <EleganceThemeToggle defaultDark={defaultDark} />
+
           {showCta ? (
             <a
               href={ctaHref}

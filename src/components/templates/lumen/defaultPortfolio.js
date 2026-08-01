@@ -35,30 +35,48 @@ export const defaultPortfolio = {
   projects: [
     {
       title: "The Italian Summer",
+      slug: "the-italian-summer",
       category: "Wedding",
       thumbnail: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1200",
-      description: "A destination wedding in Lake Como.",
+      images: [
+        "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1478146896981-b80fe463b330?auto=format&fit=crop&q=80&w=1200"
+      ],
+      description: "A three-day destination wedding on Lake Como, shot entirely on film across two villas and a midnight boat crossing.",
       client: "Sarah & James",
       role: "Lead Photographer",
+      mediaType: "video",
+      videoUrl: "https://example.com/film",
+      caseStudy: "Scouted the location a week ahead to map the light. Shot 42 rolls of Portra 400, hand-scanned and graded to match the villa's warm stone.",
       featured: true,
       startDate: "2023-06-01",
       endDate: "2023-06-03",
       tags: ["Destination", "Film", "Editorial"],
-      technologies: [{ name: "Leica M6", icon: "mdi:camera" }],
+      technologies: [{ name: "Leica M6", icon: "mdi:camera" }, { name: "Portra 400", icon: "mdi:film" }],
       liveUrl: "https://example.com/gallery",
       order: 1
     },
     {
       title: "Neon Nights",
+      slug: "neon-nights",
       category: "Editorial",
       thumbnail: "https://images.unsplash.com/photo-1502899576159-f224dc2349fa?auto=format&fit=crop&q=80&w=800",
-      description: "Fashion editorial shot on 35mm film.",
+      images: [
+        "https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&q=80&w=1200",
+        "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&q=80&w=1200"
+      ],
+      description: "Fashion editorial shot on 35mm film across Shinjuku at night.",
       client: "Vogue",
       role: "Photographer",
       featured: false,
       startDate: "2022-10-15",
       tags: ["Fashion", "Night"],
       technologies: [{ name: "Sony A7RV", icon: "mdi:camera" }],
+      externalUrl: "https://example.com/feature",
       order: 2
     }
   ],
@@ -75,9 +93,10 @@ export const defaultPortfolio = {
     }
   ],
   services: [
-    { title: "Wedding Photography", description: "Full day coverage, second shooter, high-res gallery.", price: "$4500", priceUnit: "starting at", ctaUrl: "#contact", icon: "mdi:ring", order: 1 },
-    { title: "Editorial Portraits", description: "2 hour session, styling consultation, 20 retouched images.", price: "$800", priceUnit: "per session", ctaUrl: "#contact", icon: "mdi:camera-portrait", order: 2 },
-    { title: "Commercial Campaign", description: "Half-day or full-day rates for brand storytelling.", price: "$2500", priceUnit: "day rate", ctaUrl: "#contact", icon: "mdi:briefcase", order: 3 }
+    { title: "Wedding Photography", description: "Full day coverage, second shooter, high-res gallery.", price: "$4500", priceUnit: "starting at", timeline: "4–6 week delivery", ctaUrl: "#contact", icon: "mdi:ring", order: 1 },
+    { title: "Editorial Portraits", description: "2 hour session, styling consultation, 20 retouched images.", price: "$800", priceUnit: "per session", timeline: "2 week delivery", ctaUrl: "#contact", icon: "mdi:camera-portrait", order: 2 },
+    { title: "Commercial Campaign", description: "Half-day or full-day rates for brand storytelling.", price: "$2500", priceUnit: "day rate", timeline: "Booked 1 month out", ctaUrl: "#contact", icon: "mdi:briefcase", order: 3 },
+    { title: "Retired Package", description: "Should never render — hidden is true.", price: "$0", hidden: true, order: 4 }
   ],
   experience: [
     {
@@ -118,7 +137,6 @@ export const defaultPortfolio = {
       endDate: "2015-05-01",
       grade: "Honors",
       description: "Graduated with honors. Focused on analog film processing and visual narrative.",
-      details: "Senior Thesis: 'Silence in the Urban Landscape'",
       order: 1
     }
   ],
@@ -146,19 +164,27 @@ export const defaultPortfolio = {
   ],
   socialLinks: {
     instagram: "https://instagram.com",
-    email: "hello@example.com",
     twitter: "https://twitter.com",
     linkedin: "https://linkedin.com",
+    github: "https://github.com",
+    youtube: "https://youtube.com",
+    dribbble: "https://dribbble.com",
+    behance: "https://behance.net",
+    medium: "https://medium.com",
     customLinks: [
-      { label: "Behance", url: "https://behance.net", icon: "mdi:behance" }
+      { label: "Print Shop", url: "https://example.com/shop", icon: "mdi:store" }
     ]
   },
   contactForm: {
     isEnabled: true,
     fields: [
-      { id: "name", type: "text", label: "Name", required: true, order: 1 },
-      { id: "email", type: "email", label: "Email", required: true, order: 2 },
-      { id: "message", type: "textarea", label: "Message", required: true, order: 3 }
+      { id: "name", type: "text", label: "Name", placeholder: "Your name", required: true, order: 1 },
+      { id: "email", type: "email", label: "Email", placeholder: "you@studio.com", required: true, order: 2 },
+      { id: "shoot", type: "select", label: "Shoot type", options: ["Wedding", "Editorial", "Commercial"], required: true, order: 3 },
+      { id: "budget", type: "radio", label: "Budget", options: ["Under $2k", "$2k–$5k", "$5k+"], order: 4 },
+      { id: "extras", type: "checkbox", label: "Add-ons", options: ["Second shooter", "Album", "Prints"], order: 5 },
+      { id: "brief", type: "file", label: "Mood board", order: 6 },
+      { id: "message", type: "textarea", label: "Message", placeholder: "Tell me about the day…", required: true, order: 7 }
     ]
   }
 };

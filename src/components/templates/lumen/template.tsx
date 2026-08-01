@@ -1,885 +1,1611 @@
 // @ts-nocheck
 "use client";
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence, useScroll, useTransform } from 'motion/react';
-import { Icon } from '@iconify/react';
-import Image from 'next/image';
-import { ArrowRight, ArrowUpRight, Menu, Mail, Phone, MapPin, Star, ExternalLink, ChevronDown, ChevronUp, Sparkles, X, ChevronLeft, ChevronRight, Github, Linkedin, Twitter, Instagram, Youtube, Dribbble, Download, Play, Code } from 'lucide-react';
-import ContactFormRenderer from '@/components/ui/ContactFormRenderer';
-import { SavedMedia } from '@/components/ui/SavedMedia';
-import { TEMPLATE_DEFAULT_CUSTOMIZATION, TEMPLATE_CUSTOMIZATION_FIELDS, TEMPLATE_COLOR_PRESETS } from './manifest';
-import { isSectionVisible, getOrderedLiveSections, getSectionTitle } from '@/lib/portfolio-sections';
-import { buildAutoNavLinks, resolveNavbar } from '@/lib/navbar';
-import { getPortfolioBrandAssets } from '@/lib/portfolio-brand-assets';
 
-export { TEMPLATE_DEFAULT_CUSTOMIZATION, TEMPLATE_CUSTOMIZATION_FIELDS, TEMPLATE_COLOR_PRESETS };
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useSpring,
+  useTransform,
+  useMotionValue,
+  useInView,
+  useReducedMotion,
+  animate,
+} from "motion/react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Menu,
+  X,
+  Mail,
+  Phone,
+  MapPin,
+  Globe,
+  Star,
+  Quote,
+  Download,
+  Play,
+  Code2,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  BadgeCheck,
+  Sparkles,
+  Clock,
+  Images,
+} from "lucide-react";
+import ContactFormRenderer from "@/components/ui/ContactFormRenderer";
+import { SavedMedia } from "@/components/ui/SavedMedia";
+import {
+  TEMPLATE_DEFAULT_CUSTOMIZATION,
+  TEMPLATE_CUSTOMIZATION_FIELDS,
+  TEMPLATE_COLOR_PRESETS,
+} from "./manifest";
+import {
+  isSectionVisible,
+  getOrderedLiveSections,
+  getSectionTitle,
+} from "@/lib/portfolio-sections";
+import { buildAutoNavLinks, resolveNavbar } from "@/lib/navbar";
+import {
+  resolvePortfolioLogo,
+  getPortfolioBrandAssets,
+} from "@/lib/portfolio-brand-assets";
+
+export {
+  TEMPLATE_DEFAULT_CUSTOMIZATION,
+  TEMPLATE_CUSTOMIZATION_FIELDS,
+  TEMPLATE_COLOR_PRESETS,
+};
 
 export function getLumenAssets(portfolio: any) {
   return getPortfolioBrandAssets(portfolio);
 }
 
-// ════════════════════════════════════════════════
-// HELPER: IMAGE WITH GRACEFUL FALLBACK
-// ════════════════════════════════════════════════
-function SafeImage({ src, alt = "", fallbackClassName = "", ...props }: any) {
+/** three.js stays out of the server bundle and off the critical path. */
+const LumenScene = dynamic(() => import("./Scene.client"), { ssr: false });
+
+/* ══════════════════════════════════════════════════════════════
+   CONSTANTS & TINY HELPERS
+   ══════════════════════════════════════════════════════════════ */
+
+const SOCIAL_META = {
+  github: { label: "GitHub", icon: "simple-icons:github" },
+  linkedin: { label: "LinkedIn", icon: "simple-icons:linkedin" },
+  twitter: { label: "Twitter", icon: "simple-icons:x" },
+  instagram: { label: "Instagram", icon: "simple-icons:instagram" },
+  youtube: { label: "YouTube", icon: "simple-icons:youtube" },
+  dribbble: { label: "Dribbble", icon: "simple-icons:dribbble" },
+  behance: { label: "Behance", icon: "simple-icons:behance" },
+  medium: { label: "Medium", icon: "simple-icons:medium" },
+};
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const byOrder = (list) =>
+  Array.isArray(list) ? [...list].sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0)) : [];
+
+const yearOf = (d) => (d ? String(d).split("-")[0] : "");
+
+const rangeOf = (start, end, current) => {
+  const a = yearOf(start);
+  const b = current ? "Present" : yearOf(end);
+  if (a && b) return `${a} — ${b}`;
+  return a || b || "";
+};
+
+const initialsOf = (name) =>
+  String(name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase() || "—";
+
+const hostOf = (url) => String(url || "").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+
+/** Cover + gallery as one de-duplicated list — the dashboard accepts 6 images past the cover. */
+function galleryOf(p) {
+  const list = [p?.thumbnail, ...(Array.isArray(p?.images) ? p.images : [])];
+  return Array.from(new Set(list.filter(Boolean)));
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PRIMITIVES
+   ══════════════════════════════════════════════════════════════ */
+
+function SafeImage({ src, alt = "", fallback = null, className = "", ...props }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <div className={`absolute inset-0 flex items-center justify-center bg-white/5 ${fallbackClassName}`} aria-hidden>
-        <Sparkles className="w-8 h-8 opacity-20" />
-      </div>
+      fallback ?? (
+        <div className="absolute inset-0 flex items-center justify-center lm-soft" aria-hidden>
+          <Sparkles size={18} className="lm-muted opacity-40" />
+        </div>
+      )
     );
   }
-  return <Image src={src} alt={alt} onError={() => setFailed(true)} {...props} />;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={className}
+      unoptimized
+      {...props}
+    />
+  );
 }
 
-export function LumenTemplateView({ portfolio, customization = {}, isDarkMode = true, previewViewport = null }) {
-  const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
-  const [isCompact, setIsCompact] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [navVisible, setNavVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const currentScrollY = window.scrollY;
-      setIsCompact(currentScrollY > 80);
-      
-      if (currentScrollY > lastScrollY && currentScrollY > 200) {
-        setNavVisible(false);
-      } else {
-        setNavVisible(true);
-      }
-      setLastScrollY(currentScrollY);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [lastScrollY]);
-
-  const scrollToSection = (id) => { document.getElementById(id)?.scrollIntoView({ behavior:'smooth' }); setMenuOpen(false); };
-  
-  const nav = resolveNavbar(portfolio?.navbar || {}, portfolio, buildAutoNavLinks(portfolio));
-  const handleNav = (item) => {
-    const href = String(item?.href || '').trim();
-    if (href.startsWith('#')) return scrollToSection(href.slice(1));
-    if (item?.openInNewTab || /^https?:\/\//i.test(href)) window.open(href,'_blank','noopener,noreferrer');
-    else if (href) window.location.href = href;
-    setMenuOpen(false);
-  };
-
-  const sectionsToRender = getOrderedLiveSections(portfolio?.sectionVisibility, portfolio?.sectionOrder);
-  const titles = portfolio?.sectionTitles || {};
-  const heading = (id, fallback) => getSectionTitle(titles, id, fallback);
-  
-  const fontStyle = merged.fontFamily === 'Space Grotesk' ? "'Space Grotesk',sans-serif"
-    : merged.fontFamily === 'Outfit' ? "'Outfit',sans-serif"
-    : merged.fontFamily === 'Playfair Display' ? "'Playfair Display',serif"
-    : merged.fontFamily === 'JetBrains Mono' ? "'JetBrains Mono',monospace"
-    : "'Inter',sans-serif";
-
-  const sectionMap = {
-    hero:        <HeroBlock key="hero" profile={portfolio?.profile} projects={portfolio?.projects} scrollToSection={scrollToSection} merged={merged} containerRef={containerRef} />,
-    about:       <AboutBlock key="about" about={portfolio?.about} merged={merged} heading={heading('about', 'About Me')} />,
-    skills:      <SkillsBlock key="skills" skills={portfolio?.skills} merged={merged} heading={heading('skills', 'Skills & Expertise')} />,
-    projects:    <ProjectsBlock key="projects" projects={portfolio?.projects} merged={merged} heading={heading('projects', 'Selected Works')} />,
-    publications:<PublicationsBlock key="publications" publications={portfolio?.publications} merged={merged} heading={heading('publications', 'Publications')} />,
-    services:    <ServicesBlock key="services" services={portfolio?.services} merged={merged} heading={heading('services', 'Services & Packages')} />,
-    experience:  <ExperienceBlock key="experience" experience={portfolio?.experience} merged={merged} heading={heading('experience', 'Experience')} />,
-    education:   <EducationBlock key="education" education={portfolio?.education} merged={merged} heading={heading('education', 'Education')} />,
-    credentials: <CredentialsBlock key="credentials" certifications={portfolio?.certifications} achievements={portfolio?.achievements} merged={merged} heading={heading('credentials', 'Certifications')} />,
-    testimonials:<TestimonialsBlock key="testimonials" testimonials={portfolio?.testimonials} merged={merged} heading={heading('testimonials', 'Testimonials')} />,
-    contact:     <ContactBlock key="contact" profile={portfolio?.profile} socialLinks={portfolio?.socialLinks} contactForm={portfolio?.contactForm} portfolioId={portfolio?.id} merged={merged} heading={heading('contact', "Let's Work Together")} />,
-  };
-
+/** Square lettermark used wherever a logo/avatar can be missing. */
+function Lettermark({ name, className = "" }) {
   return (
-    <div ref={containerRef} style={{ fontFamily: fontStyle, backgroundColor: merged.backgroundColor, color: merged.textColor }}
-         className={`min-h-screen antialiased relative overflow-x-hidden ${merged.showGridPattern ? 'bg-grid-pattern' : ''}`}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@300;400;500&family=Outfit:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
-        :root{--primary:${merged.primaryColor};--secondary:${merged.secondaryColor};--accent:${merged.accentColor};
-        --bg:${merged.backgroundColor};--text:${merged.textColor};--text-muted:${merged.textSecondaryColor};
-        --card-bg:${merged.cardBackgroundColor};--card-border:${merged.cardBorderColor};--radius:${merged.borderRadius};}
-        .dynamic-primary-bg{background-color:var(--primary)!important}.dynamic-primary-text{color:var(--primary)!important}
-        .dynamic-secondary-bg{background-color:var(--secondary)!important}.dynamic-secondary-text{color:var(--secondary)!important}
-        .dynamic-accent-text{color:var(--accent)!important}
-        .dynamic-bg{background-color:var(--bg)!important}.dynamic-text{color:var(--text)!important}.dynamic-text-muted{color:var(--text-muted)!important}
-        .dynamic-card-bg{background-color:var(--card-bg)!important}.dynamic-card-border{border-color:var(--card-border)!important}.dynamic-radius{border-radius:var(--radius)!important}
-        .bg-grid-pattern{background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px);background-size:32px 32px}
-        ${merged.glassmorphism ? `.glass-card{background-color:rgba(20,20,20,.6)!important;backdrop-filter:blur(16px)!important;border-color:rgba(255,255,255,.05)!important}` : ''}
-        @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
-      `}</style>
-      
-      {/* Navigation */}
-      <motion.nav
-        initial={{ y: -100 }}
-        animate={{ y: navVisible ? 0 : -100 }}
-        transition={{ duration: 0.3, ease: "easeInOut" }}
-        className={`fixed top-0 left-0 right-0 z-50 flex justify-center w-full px-4 pt-6 pb-4 transition-all duration-300 pointer-events-none`}
-      >
-        <div className={`pointer-events-auto flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${isCompact ? 'px-6 py-3 dynamic-card-bg shadow-2xl shadow-black/50 border dynamic-card-border rounded-full' : 'w-full max-w-7xl px-4 py-2 bg-transparent'}`}>
-          <div className="flex items-center gap-8">
-            <button onClick={() => scrollToSection('hero')} className="text-xl font-medium tracking-tight dynamic-text hover:opacity-70 transition-opacity">
-              {nav.logoText}
-            </button>
-            <div className="hidden md:flex items-center gap-6">
-              {nav.navLinks.map(link => (
-                <button key={link.id} onClick={() => handleNav(link)} className="text-sm uppercase tracking-widest dynamic-text-muted hover:dynamic-text transition-colors">
-                  {link.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            {nav.showCta && nav.ctaLabel && (
-              <button onClick={() => handleNav({ href: nav.ctaHref })} className="hidden md:block px-5 py-2 dynamic-primary-bg dynamic-text text-sm uppercase tracking-widest font-medium dynamic-radius hover:brightness-110 transition-all">
-                {nav.ctaLabel}
-              </button>
-            )}
-            <button onClick={() => setMenuOpen(true)} className="md:hidden p-2 dynamic-text">
-              <Menu size={24} />
-            </button>
-          </div>
-        </div>
-      </motion.nav>
-
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-lg flex flex-col justify-center items-center p-8">
-            <button onClick={() => setMenuOpen(false)} className="absolute top-8 right-8 p-2 text-white">
-              <X size={32} strokeWidth={1} />
-            </button>
-            <div className="flex flex-col items-center gap-8 text-center">
-              {nav.navLinks.map(link => (
-                <button key={link.id} onClick={() => handleNav(link)} className="text-3xl font-light tracking-widest text-white/70 hover:text-white transition-colors">
-                  {link.label}
-                </button>
-              ))}
-              {nav.showCta && nav.ctaLabel && (
-                <button onClick={() => handleNav({ href: nav.ctaHref })} className="mt-8 px-8 py-3 dynamic-primary-bg text-white text-lg uppercase tracking-widest">
-                  {nav.ctaLabel}
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <main className="w-full flex flex-col">
-        {sectionsToRender.map((id) => isSectionVisible(portfolio?.sectionVisibility, id) ? sectionMap[id] : null)}
-      </main>
+    <div
+      className={`absolute inset-0 flex items-center justify-center lm-soft lm-display text-sm tracking-widest lm-muted ${className}`}
+      aria-hidden
+    >
+      {initialsOf(name)}
     </div>
   );
 }
 
-function HeroBlock({ profile, projects, scrollToSection, merged }) {
-  if (!profile) return null;
-  const bgImage = profile.avatar || projects?.[0]?.thumbnail;
-  
+function Reveal({ children, delay = 0, y = 24, className = "" }) {
   return (
-    <section id="hero" data-section="hero" className="relative w-full h-screen min-h-[600px] overflow-hidden bg-black flex items-end">
-      {bgImage && (
-        <motion.div 
-          initial={{ scale: 1 }}
-          animate={{ scale: 1.1 }}
-          transition={{ duration: 10, ease: "easeOut" }}
-          className="absolute inset-0 z-0"
-        >
-          <SafeImage src={bgImage} alt={profile.name || "Hero"} fill className="object-cover opacity-60" unoptimized />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-        </motion.div>
-      )}
-      
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 pb-24 md:pb-32 flex flex-col items-start">
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.5 }}>
-          {profile.availability && (
-            <div className="inline-flex items-center gap-2 px-3 py-1 mb-6 border border-white/20 text-white/80 text-xs uppercase tracking-widest bg-black/30 backdrop-blur-md rounded-full">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              {profile.availability}
-            </div>
-          )}
-          <h1 className="text-5xl md:text-8xl font-medium tracking-tight text-white mb-4 leading-tight">
-            {profile.name}
-          </h1>
-          {profile.tagline && (
-            <p className="text-xl md:text-2xl text-white/80 max-w-2xl font-light tracking-wide mb-8">
-              {profile.tagline}
-            </p>
-          )}
-          
-          <div className="flex flex-wrap gap-4 items-center mb-10">
-            {profile.headline && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 border border-white/20 text-white/90 text-sm uppercase tracking-widest bg-black/30 backdrop-blur-md">
-                <span className="w-1.5 h-1.5 rounded-full dynamic-primary-bg" />
-                {profile.headline}
-              </div>
-            )}
-            
-            {profile.location && (
-              <div className="flex items-center gap-2 text-white/70 text-sm tracking-widest uppercase">
-                <MapPin size={16} />
-                {profile.location}
-              </div>
-            )}
-          </div>
-          
-          <div className="flex flex-wrap gap-4 items-center">
-            {profile.resumeUrl && profile.resumeUrl !== "#" && (
-              <a href={profile.resumeUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-6 py-3 dynamic-primary-bg text-white text-sm uppercase tracking-widest font-medium dynamic-radius hover:brightness-110 transition-all">
-                <Download size={16} />
-                Download Resume/CV
-              </a>
-            )}
-            
-            {profile.languages && profile.languages.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-4 md:mt-0">
-                {profile.languages.map((lang, idx) => (
-                  <span key={idx} className="px-3 py-1 bg-white/5 border border-white/10 text-white/60 text-xs tracking-widest uppercase dynamic-radius">
-                    {lang.name} &middot; {lang.level}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </motion.div>
-      </div>
-
-      <motion.div 
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2, duration: 1 }}
-        className="absolute bottom-12 right-12 hidden md:flex items-center gap-4 text-white/50 hover:text-white transition-colors cursor-pointer"
-        onClick={() => scrollToSection('projects')}
-      >
-        <span className="text-xs uppercase tracking-widest rotate-90 origin-left translate-y-8">Scroll</span>
-        <div className="w-[1px] h-16 bg-white/20 relative overflow-hidden">
-          <motion.div animate={{ y: [0, 64] }} transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }} className="absolute top-0 w-full h-8 bg-white" />
-        </div>
-      </motion.div>
-    </section>
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.7, delay, ease: EASE }}
+    >
+      {children}
+    </motion.div>
   );
 }
 
-function ProjectsBlock({ projects, merged, heading = "Selected Works" }) {
-  const [filter, setFilter] = useState("All");
-  const [lightboxIndex, setLightboxIndex] = useState(-1);
+/** Counts up to a number once it scrolls into view. Falls back to the plain value. */
+function CountUp({ value, suffix = "", className = "" }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin: "-60px" });
+  const reduced = useReducedMotion();
+  const [display, setDisplay] = useState(reduced ? value : 0);
 
-  if (!projects || projects.length === 0) return null;
-  const sorted = [...projects].sort((a,b) => (a.order??0)-(b.order??0));
-  const categories = ["All", ...Array.from(new Set(sorted.map(p => p.category).filter(Boolean)))];
-  const filtered = filter === "All" ? sorted : sorted.filter(p => p.category === filter);
+  useEffect(() => {
+    if (!inView || reduced) return;
+    const controls = animate(0, Number(value) || 0, {
+      duration: 1.4,
+      ease: EASE,
+      onUpdate: (v) => setDisplay(Math.round(v)),
+    });
+    return () => controls.stop();
+  }, [inView, value, reduced]);
 
   return (
-    <section id="projects" data-section="projects" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-screen-2xl mx-auto px-6 mb-16 flex flex-col md:flex-row md:items-end justify-between gap-8">
-        <div>
-          <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-4">{heading}</h2>
-          <p className="text-lg dynamic-text-muted font-light max-w-xl">A selection of recent projects and work.</p>
-        </div>
-        
-        {categories.length > 2 && (
-          <div className="flex flex-wrap gap-2">
-            {categories.map(cat => (
-              <button 
-                key={cat} onClick={() => setFilter(cat)}
-                className={`px-4 py-2 text-xs uppercase tracking-widest transition-all ${filter === cat ? 'dynamic-primary-bg text-white' : 'transparent dynamic-text hover:bg-white/5'}`}
+    <span ref={ref} className={className}>
+      {display}
+      {suffix}
+    </span>
+  );
+}
+
+/** Infinite ticker. The duplicate run is aria-hidden so it is not read twice. */
+function Marquee({ items, speed = 38 }) {
+  if (!items || items.length === 0) return null;
+  const run = (hidden) => (
+    <ul className="lm-marquee-run" aria-hidden={hidden || undefined}>
+      {items.map((item, i) => (
+        <li key={item + i} className="lm-marquee-item">
+          <span className="lm-marquee-star" aria-hidden>
+            ✳
+          </span>
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="lm-marquee" style={{ "--lm-marquee-speed": `${speed}s` }}>
+      {run(false)}
+      {run(true)}
+    </div>
+  );
+}
+
+/** Words brighten as the block crosses the viewport — reads as a scroll-scrubbed reveal. */
+function ScrollHighlight({ text, className = "" }) {
+  const ref = useRef(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start 0.85", "end 0.45"],
+  });
+  const words = String(text || "").split(" ");
+
+  if (reduced) return <span className={className}>{text}</span>;
+
+  return (
+    <span ref={ref} className={className}>
+      {words.map((word, i) => (
+        <HighlightWord
+          key={word + i}
+          progress={scrollYProgress}
+          range={[i / words.length, (i + 1) / words.length]}
+        >
+          {word}
+        </HighlightWord>
+      ))}
+    </span>
+  );
+}
+
+function HighlightWord({ children, progress, range }) {
+  const opacity = useTransform(progress, range, [0.22, 1]);
+  return (
+    <motion.span style={{ opacity }} className="inline-block">
+      {children}
+      <span> </span>
+    </motion.span>
+  );
+}
+
+/**
+ * Pointer-tracked highlight + subtle 3D tilt.
+ * Writes CSS vars instead of re-rendering, and no-ops for coarse pointers
+ * and reduced-motion users.
+ */
+function Spotlight({ children, className = "", tilt = 6, as: Tag = "div", ...rest }) {
+  const ref = useRef(null);
+  const reduced = useReducedMotion();
+
+  const onMove = (e) => {
+    const el = ref.current;
+    if (!el || reduced) return;
+    const rect = el.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    el.style.setProperty("--mx", `${px * 100}%`);
+    el.style.setProperty("--my", `${py * 100}%`);
+    el.style.setProperty("--rx", `${(0.5 - py) * tilt}deg`);
+    el.style.setProperty("--ry", `${(px - 0.5) * tilt}deg`);
+  };
+
+  const onLeave = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  };
+
+  return (
+    <Tag
+      ref={ref}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      className={`lm-spotlight ${className}`}
+      {...rest}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+/** Editorial section header: 01 / KICKER  +  oversized display heading. */
+function SectionHead({ index, heading, lead, align = "left", aside = null }) {
+  return (
+    <div
+      className={`mb-12 flex flex-col gap-6 md:mb-16 md:flex-row md:items-end ${
+        align === "center" ? "text-center md:flex-col md:items-center" : "md:justify-between"
+      }`}
+    >
+      <div className={align === "center" ? "mx-auto max-w-2xl" : "max-w-2xl"}>
+        {index ? (
+          <div
+            className={`lm-kicker mb-5 flex items-center gap-3 ${
+              align === "center" ? "justify-center" : ""
+            }`}
+          >
+            <span className="lm-primary-text">{index}</span>
+            <span className="lm-rule h-px w-10" />
+            <span>{heading}</span>
+          </div>
+        ) : null}
+        <h2 className="lm-display lm-text overflow-hidden text-[clamp(2.25rem,6vw,4.25rem)]">
+          <motion.span
+            className="inline-block"
+            initial={{ y: "105%", rotate: 2 }}
+            whileInView={{ y: 0, rotate: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.85, ease: EASE }}
+          >
+            {heading}
+          </motion.span>
+        </h2>
+        {lead ? (
+          <p className="lm-muted mt-5 text-base leading-relaxed md:text-lg">{lead}</p>
+        ) : null}
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PROJECT LIGHTBOX — image gallery + full case metadata
+   ══════════════════════════════════════════════════════════════ */
+
+function ProjectLightbox({ project, images, index, onClose, onIndex }) {
+  const count = images.length;
+  const next = useCallback(() => onIndex((index + 1) % Math.max(count, 1)), [index, count, onIndex]);
+  const prev = useCallback(
+    () => onIndex((index - 1 + Math.max(count, 1)) % Math.max(count, 1)),
+    [index, count, onIndex]
+  );
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowRight") next();
+      else if (e.key === "ArrowLeft") prev();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [onClose, next, prev]);
+
+  if (!project) return null;
+  const src = images[index];
+  const meta = [
+    project.client && { label: "Client", value: project.client },
+    project.role && { label: "Role", value: project.role },
+    rangeOf(project.startDate, project.endDate) && {
+      label: "Year",
+      value: rangeOf(project.startDate, project.endDate),
+    },
+    project.category && { label: "Discipline", value: project.category },
+  ].filter(Boolean);
+
+  const links = [
+    project.liveUrl && { href: project.liveUrl, label: "Visit live", icon: ArrowUpRight },
+    project.githubUrl && { href: project.githubUrl, label: "Source", icon: Code2 },
+    project.videoUrl && { href: project.videoUrl, label: "Watch", icon: Play },
+    project.externalUrl && { href: project.externalUrl, label: "Read more", icon: ExternalLink },
+  ].filter(Boolean);
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={project.title || "Project"}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25 }}
+      className="lm-overlay fixed inset-0 z-[100] flex flex-col lg:flex-row"
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="lm-icon-btn absolute right-4 top-4 z-20"
+      >
+        <X size={18} />
+      </button>
+
+      {/* Stage */}
+      <div
+        className="relative flex h-[46vh] w-full items-center justify-center p-4 sm:p-8 lg:h-full lg:w-[62%]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={prev}
+              aria-label="Previous image"
+              className="lm-icon-btn absolute left-3 top-1/2 z-20 -translate-y-1/2 md:left-6"
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              aria-label="Next image"
+              className="lm-icon-btn absolute right-3 top-1/2 z-20 -translate-y-1/2 md:right-6"
+            >
+              <ChevronRight size={20} />
+            </button>
+          </>
+        )}
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={src || index}
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="relative h-full w-full"
+          >
+            <SafeImage src={src} alt={project.title || "Project image"} fill className="object-contain" />
+          </motion.div>
+        </AnimatePresence>
+
+        {count > 1 && (
+          <div className="absolute bottom-4 left-1/2 z-20 flex max-w-[80%] -translate-x-1/2 gap-2 overflow-x-auto">
+            {images.map((img, i) => (
+              <button
+                key={img + i}
+                type="button"
+                onClick={() => onIndex(i)}
+                aria-label={`Image ${i + 1}`}
+                aria-current={i === index}
+                className={`relative h-12 w-16 shrink-0 overflow-hidden lm-radius transition ${
+                  i === index ? "lm-ring-primary opacity-100" : "opacity-45 hover:opacity-80"
+                }`}
               >
-                {cat}
+                <SafeImage src={img} alt="" fill className="object-cover" />
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <div className="w-full max-w-screen-2xl mx-auto px-6">
-        <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 auto-rows-[400px]">
-          <AnimatePresence mode="popLayout">
-            {filtered.map((project, idx) => {
-              const displayImg = project.thumbnail || project.images?.[0];
-              return (
-                <motion.div
-                  layout
-                  initial={{ opacity: 0, filter: "blur(10px)" }}
-                  animate={{ opacity: 1, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.4 }}
-                  key={project.title}
-                  className={`relative group cursor-pointer overflow-hidden dynamic-card-bg ${merged.cardHoverEffect ? 'hover:z-10' : ''} ${(project.featured || idx % 5 === 0) ? 'md:col-span-2 lg:col-span-2 auto-rows-[600px]' : ''}`}
-                  onClick={() => setLightboxIndex(sorted.findIndex(p => p === project))}
-                >
-                  {displayImg && (
-                    <SafeImage src={displayImg} alt={project.title} fill className="object-cover transition-transform duration-1000 group-hover:scale-105" unoptimized />
-                  )}
-                  {project.featured && (
-                    <div className="absolute top-6 left-6 z-20 px-3 py-1 bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs uppercase tracking-widest flex items-center gap-2">
-                      <Star size={12} className="dynamic-accent-text fill-current" /> Featured
-                    </div>
-                  )}
-                  {project.mediaType === 'video' && (
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-16 h-16 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <Play size={24} className="ml-1" fill="currentColor" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/60 transition-colors duration-500" />
-                  <div className="absolute inset-0 p-8 flex flex-col justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-500 translate-y-4 group-hover:translate-y-0">
-                    <div className="flex flex-wrap items-center gap-3 mb-3">
-                      {project.category && <span className="dynamic-accent-text text-xs uppercase tracking-widest">{project.category}</span>}
-                      {(project.startDate || project.endDate) && (
-                        <span className="text-white/60 text-xs tracking-widest">
-                          {project.startDate?.split('-')[0]} {project.endDate ? `— ${project.endDate.split('-')[0]}` : ''}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-3xl text-white font-medium mb-2">{project.title}</h3>
-                    {(project.client || project.role) && (
-                      <p className="text-white/70 text-sm tracking-widest mb-4">
-                        {project.client && `Client: ${project.client}`} {project.client && project.role && ' · '} {project.role}
-                      </p>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
-      </div>
+      {/* Meta panel */}
+      <div
+        className="lm-panel flex h-full w-full flex-1 flex-col overflow-y-auto p-6 sm:p-10 lg:w-[38%]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {project.category ? <p className="lm-kicker mb-4">{project.category}</p> : null}
+        <h3 className="lm-display lm-text text-[clamp(1.75rem,3.4vw,2.75rem)]">{project.title}</h3>
 
-      <AnimatePresence>
-        {lightboxIndex !== -1 && (
-          <Lightbox 
-            projects={sorted} 
-            index={lightboxIndex} 
-            onClose={() => setLightboxIndex(-1)} 
-            onNext={() => setLightboxIndex((lightboxIndex + 1) % sorted.length)}
-            onPrev={() => setLightboxIndex((lightboxIndex - 1 + sorted.length) % sorted.length)}
-          />
-        )}
-      </AnimatePresence>
-    </section>
-  );
-}
+        {project.description ? (
+          <p className="lm-muted mt-6 text-[15px] leading-relaxed">{project.description}</p>
+        ) : null}
 
-function Lightbox({ projects, index, onClose, onNext, onPrev }) {
-  const project = projects[index];
-  const displayImg = project.thumbnail || project.images?.[0];
-  
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col md:flex-row">
-      <button onClick={onClose} className="absolute top-6 right-6 z-50 text-white/70 hover:text-white p-2"><X size={32} strokeWidth={1} /></button>
-      
-      <div className="relative w-full md:w-3/4 h-1/2 md:h-full flex items-center justify-center p-8 md:p-16">
-        <button onClick={onPrev} className="absolute left-4 z-50 text-white/50 hover:text-white p-4"><ChevronLeft size={48} strokeWidth={1} /></button>
-        <button onClick={onNext} className="absolute right-4 z-50 text-white/50 hover:text-white p-4"><ChevronRight size={48} strokeWidth={1} /></button>
-        
-        {displayImg && (
-          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} transition={{ type: "spring", damping: 25 }} className="relative w-full h-full">
-            <SafeImage src={displayImg} alt={project.title} fill className="object-contain" unoptimized />
-          </motion.div>
+        {meta.length > 0 && (
+          <dl className="lm-hair-t mt-8 grid grid-cols-2 gap-x-6 gap-y-5 pt-8">
+            {meta.map((m) => (
+              <div key={m.label}>
+                <dt className="lm-kicker mb-1.5">{m.label}</dt>
+                <dd className="lm-text text-sm">{m.value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
-      </div>
-      
-      <div className="w-full md:w-1/4 h-1/2 md:h-full border-t md:border-t-0 md:border-l border-white/10 bg-black p-8 overflow-y-auto flex flex-col">
-        <div className="flex-grow">
-          {project.category && <span className="text-xs uppercase tracking-widest dynamic-primary-text mb-2 block">{project.category}</span>}
-          <h3 className="text-3xl text-white font-medium mb-6">{project.title}</h3>
-          
-          {project.description && <p className="text-white/70 font-light text-base leading-relaxed mb-8">{project.description}</p>}
-          
-          <div className="space-y-4 mb-8 border-t border-white/10 pt-8">
-            {project.client && (
-              <div className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-widest text-white/40">Client</span>
-                <span className="text-white text-sm">{project.client}</span>
-              </div>
-            )}
-            {project.role && (
-              <div className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-widest text-white/40">Role</span>
-                <span className="text-white text-sm">{project.role}</span>
-              </div>
-            )}
-            {(project.startDate || project.endDate) && (
-              <div className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-widest text-white/40">Date</span>
-                <span className="text-white text-sm">
-                  {project.startDate?.split('-')[0]} {project.endDate ? `— ${project.endDate.split('-')[0]}` : ''}
-                </span>
-              </div>
-            )}
-            {project.caseStudy && (
-              <div className="flex flex-col gap-1 mt-4">
-                <span className="text-xs uppercase tracking-widest text-white/40">Case Study</span>
-                <span className="text-white text-sm">{project.caseStudy}</span>
-              </div>
-            )}
+
+        {project.caseStudy ? (
+          <div className="lm-hair-t mt-8 pt-8">
+            <p className="lm-kicker mb-3">Case study</p>
+            <p className="lm-muted text-sm leading-relaxed">{project.caseStudy}</p>
           </div>
-          
-          {project.tags && project.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-8">
-              {project.tags.map(tag => (
-                <span key={tag} className="px-3 py-1 bg-white/5 border border-white/10 text-white/60 text-xs tracking-widest uppercase">{tag}</span>
-              ))}
-            </div>
-          )}
-          
-          {project.technologies && project.technologies.length > 0 && (
-            <div className="flex flex-wrap gap-3 mb-8">
+        ) : null}
+
+        {Array.isArray(project.technologies) && project.technologies.length > 0 && (
+          <div className="lm-hair-t mt-8 pt-8">
+            <p className="lm-kicker mb-4">Built with</p>
+            <div className="flex flex-wrap gap-2.5">
               {project.technologies.map((tech, i) => (
-                <div key={i} className="flex items-center gap-2 text-white/80 text-sm">
-                  {tech.icon && <SavedMedia value={tech.icon} label={tech.name} size={16} className="dynamic-accent-text" />}
-                  {tech.name}
-                </div>
+                <span key={(tech?.name || "tech") + i} className="lm-chip">
+                  <SavedMedia value={tech?.icon} label={tech?.name} size={14} />
+                  {tech?.name}
+                </span>
               ))}
             </div>
-          )}
-        </div>
-        
-        <div className="flex flex-wrap gap-4 mt-8 pt-8 border-t border-white/10">
-          {project.liveUrl && (
-            <a href={project.liveUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs uppercase tracking-widest text-white hover:dynamic-primary-text transition-colors">
-              Visit Live <ArrowUpRight size={14} />
-            </a>
-          )}
-          {project.githubUrl && (
-            <a href={project.githubUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs uppercase tracking-widest text-white hover:dynamic-primary-text transition-colors">
-              Source Code <Code size={14} />
-            </a>
-          )}
-          {project.videoUrl && (
-            <a href={project.videoUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs uppercase tracking-widest text-white hover:dynamic-primary-text transition-colors">
-              Watch Video <Play size={14} />
-            </a>
-          )}
-          {project.externalUrl && !project.liveUrl && (
-            <a href={project.externalUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs uppercase tracking-widest text-white hover:dynamic-primary-text transition-colors">
-              External Link <ExternalLink size={14} />
-            </a>
-          )}
-        </div>
+          </div>
+        )}
+
+        {Array.isArray(project.tags) && project.tags.length > 0 && (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {project.tags.map((tag, i) => (
+              <span key={tag + i} className="lm-tag">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {links.length > 0 && (
+          <div className="lm-hair-t mt-auto flex flex-wrap gap-3 pt-8">
+            {links.map(({ href, label, icon: I }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                data-analytics-event="project_click"
+                data-analytics-label={`${project.title || "Project"} — ${label}`}
+                className="lm-btn-ghost"
+              >
+                {label}
+                <I size={14} />
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </motion.div>
   );
 }
 
-function PublicationsBlock({ publications, merged, heading = "Publications" }) {
-  if (!publications || publications.length === 0) return null;
+/* ══════════════════════════════════════════════════════════════
+   HERO
+   ══════════════════════════════════════════════════════════════ */
+
+function HeroBlock({ profile, projects, about, scrollToSection, merged }) {
+  if (!profile) return null;
+
+  const heroImage = profile.avatar || byOrder(projects)?.[0]?.thumbnail || null;
+  const name = profile.name || "";
+  const words = name ? name.split(" ") : [];
+
+  const stats = [
+    about?.yearsOfExperience
+      ? { count: about.yearsOfExperience, suffix: "+", label: "Years" }
+      : null,
+    Array.isArray(projects) && projects.length
+      ? { count: projects.length, suffix: "", label: "Projects" }
+      : null,
+    profile.location ? { value: profile.location, label: "Based in" } : null,
+  ].filter(Boolean);
+
   return (
-    <section id="publications" data-section="publications" className="py-24 px-6 md:px-12 dynamic-bg dynamic-text" style={{ backgroundColor: merged.backgroundColor }}>
-      <div className="max-w-7xl mx-auto">
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mb-16">
-          <h2 className="text-4xl md:text-5xl font-light mb-4">{heading}</h2>
-          <div className="w-24 h-1 dynamic-primary-bg" style={{ backgroundColor: merged.primaryColor }}></div>
+    <section
+      id="hero"
+      data-section="hero"
+      className="relative flex min-h-[92svh] w-full flex-col justify-end overflow-hidden pt-28"
+    >
+      {heroImage ? (
+        <div className="absolute inset-0 z-0">
+          <motion.div
+            initial={{ scale: 1.12 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: 2.4, ease: EASE }}
+            className="absolute inset-0"
+          >
+            <SafeImage src={heroImage} alt={name || "Portrait"} fill priority className="object-cover" />
+          </motion.div>
+          <div className="lm-hero-scrim absolute inset-0" aria-hidden />
+        </div>
+      ) : (
+        <div className="lm-hero-glow absolute inset-0 z-0" aria-hidden />
+      )}
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 sm:px-8 md:pb-24">
+        {profile.availability ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE }}
+            className="lm-pill mb-8"
+          >
+            <span className="lm-dot" aria-hidden />
+            {profile.availability}
+          </motion.div>
+        ) : null}
+
+        {name ? (
+          <h1 className="lm-display lm-text text-[clamp(2.75rem,10vw,8rem)]">
+            {words.map((word, i) => (
+              <span key={word + i} className="inline-block overflow-hidden align-bottom">
+                <motion.span
+                  className="inline-block"
+                  initial={{ y: "110%" }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.9, delay: 0.1 + i * 0.08, ease: EASE }}
+                >
+                  {word}
+                  {i < words.length - 1 ? " " : ""}
+                </motion.span>
+              </span>
+            ))}
+          </h1>
+        ) : null}
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.45, ease: EASE }}
+        >
+          {profile.headline ? (
+            <p className="lm-kicker mt-7 flex flex-wrap items-center gap-3">
+              <span className="lm-rule h-px w-10" />
+              {profile.headline}
+            </p>
+          ) : null}
+
+          {profile.tagline ? (
+            <p className="lm-muted mt-6 max-w-2xl text-lg leading-relaxed md:text-2xl md:leading-snug">
+              {profile.tagline}
+            </p>
+          ) : null}
+
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => scrollToSection("contact")}
+              data-analytics-event="contact_click"
+              data-analytics-label="Hero — Get in touch"
+              className="lm-btn-primary"
+            >
+              Get in touch
+              <ArrowRight size={16} />
+            </button>
+            {Array.isArray(projects) && projects.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToSection("projects")}
+                className="lm-btn-ghost"
+              >
+                View work
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+            {profile.resumeUrl && profile.resumeUrl !== "#" ? (
+              <a
+                href={profile.resumeUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-analytics-event="resume_download"
+                data-analytics-label="Hero — Download CV"
+                className="lm-btn-ghost"
+              >
+                <Download size={15} />
+                Download CV
+              </a>
+            ) : null}
+          </div>
+
+          {(profile.location || profile.website || Array.isArray(profile.languages)) && (
+            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+              {profile.location ? (
+                <span className="lm-meta">
+                  <MapPin size={14} />
+                  {profile.location}
+                </span>
+              ) : null}
+              {profile.website ? (
+                <a
+                  href={profile.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="lm-meta hover:lm-primary-text"
+                >
+                  <Globe size={14} />
+                  {hostOf(profile.website)}
+                </a>
+              ) : null}
+              {Array.isArray(profile.languages) && profile.languages.length > 0
+                ? profile.languages.map((lang, i) => (
+                    <span key={(lang?.name || "lang") + i} className="lm-meta">
+                      {lang?.name}
+                      {lang?.level ? <span className="opacity-60">· {lang.level}</span> : null}
+                    </span>
+                  ))
+                : null}
+            </div>
+          )}
         </motion.div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {publications.map((pub, idx) => (
-            <motion.a 
-              key={pub.id || idx} 
-              href={pub.url || '#'} 
-              target={pub.url ? "_blank" : undefined}
-              rel={pub.url ? "noopener noreferrer" : undefined}
-              initial={{ opacity: 0, y: 20 }} 
-              whileInView={{ opacity: 1, y: 0 }} 
-              viewport={{ once: true }} 
-              transition={{ delay: idx * 0.1 }}
-              className={`block group ${merged.cardHoverEffect ? 'hover:-translate-y-2' : ''} transition-all duration-300`}
-            >
-              <div className="h-full border border-opacity-20 flex flex-col overflow-hidden glass-card dynamic-card-bg dynamic-card-border" style={{ backgroundColor: merged.cardBackgroundColor, borderColor: merged.cardBorderColor, borderRadius: merged.borderRadius }}>
-                {pub.thumbnail && (
-                  <div className="w-full h-48 relative overflow-hidden">
-                    <SafeImage src={pub.thumbnail} alt={pub.title} fill className="object-cover transition-transform duration-700 group-hover:scale-105" unoptimized />
-                    <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors duration-300" />
-                  </div>
-                )}
-                <div className="p-6 flex flex-col flex-grow">
-                  <div className="text-sm font-mono tracking-widest dynamic-primary-text mb-2 flex justify-between items-center" style={{ color: merged.primaryColor }}>
-                    <span>{pub.publisher}</span>
-                    <span className="dynamic-text-muted text-xs" style={{ color: merged.textSecondaryColor }}>{pub.date}</span>
-                  </div>
-                  <h3 className="text-xl font-medium mb-3 group-hover:dynamic-primary-text transition-colors" style={{ color: merged.textColor }}>{pub.title}</h3>
-                  <p className="dynamic-text-muted text-sm flex-grow mb-4" style={{ color: merged.textSecondaryColor }}>{pub.description}</p>
-                  <div className="flex items-center text-sm font-medium dynamic-primary-text mt-auto" style={{ color: merged.primaryColor }}>
-                    Read Article <ExternalLink className="w-4 h-4 ml-2" />
-                  </div>
-                </div>
-              </div>
-            </motion.a>
-          ))}
-        </div>
       </div>
+
+      {stats.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.9 }}
+          className="lm-hair-t relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8"
+        >
+          <dl className="grid grid-cols-2 gap-6 py-7 sm:grid-cols-3">
+            {stats.map((s) => (
+              <div key={s.label}>
+                <dt className="lm-kicker mb-1.5">{s.label}</dt>
+                <dd className="lm-display lm-text text-lg md:text-2xl">
+                  {s.count != null ? (
+                    <CountUp value={s.count} suffix={s.suffix} />
+                  ) : (
+                    s.value
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </motion.div>
+      )}
     </section>
   );
 }
 
-function ServicesBlock({ services, merged, heading = "Services & Packages" }) {
-  if (!services || services.length === 0) return null;
-  const sorted = [...services].sort((a,b) => (a.order??0)-(b.order??0));
+/* ══════════════════════════════════════════════════════════════
+   ABOUT
+   ══════════════════════════════════════════════════════════════ */
 
-  return (
-    <section id="services" data-section="services" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-7xl mx-auto px-6">
-        <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-16 text-center">{heading}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {sorted.map((service, idx) => (
-            <motion.div 
-              key={idx}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.1 }}
-              className={`p-10 dynamic-card-bg border dynamic-card-border dynamic-radius flex flex-col ${merged.cardHoverEffect ? 'hover:-translate-y-2 transition-transform duration-300' : ''}`}
-            >
-              {service.icon && (
-                <div className="w-12 h-12 mb-6 rounded-full bg-white/5 flex items-center justify-center dynamic-accent-text text-2xl">
-                  <SavedMedia value={service.icon} label={service.title} size={24} />
-                </div>
-              )}
-              <h3 className="text-2xl font-medium dynamic-text mb-4">{service.title}</h3>
-              <p className="dynamic-text-muted font-light mb-8 flex-grow leading-relaxed">{service.description}</p>
-              
-              <div className="flex flex-col gap-6 mt-auto">
-                <div className="flex items-baseline gap-2 border-t dynamic-card-border pt-6">
-                  {service.price && <span className="text-3xl font-medium dynamic-text">{service.price}</span>}
-                  {service.priceUnit && !String(service.price ?? '').includes('/') && <span className="text-xs dynamic-text-muted uppercase tracking-widest">/ {service.priceUnit}</span>}
-                </div>
-                
-                {service.ctaUrl && (
-                  <a href={service.ctaUrl} className="w-full py-3 text-center border border-white/20 text-xs uppercase tracking-widest dynamic-text hover:dynamic-primary-bg hover:border-transparent transition-all">
-                    Select Package
-                  </a>
-                )}
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function AboutBlock({ about, merged, heading = "About Me" }) {
+function AboutBlock({ about, profile, merged, heading, index }) {
   if (!about) return null;
-  // yearsOfExperience only renders as a badge nested inside the aboutImage
-  // branch below — alone it produces no visible body, so it can't gate this.
+  const image = about.aboutImage || profile?.avatar || null;
+  const paragraphs = String(about.description || "")
+    .split("\n\n")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const highlights = Array.isArray(about.highlights) ? about.highlights : [];
+
   const hasContent =
-    about.summary || about.description || about.aboutImage ||
-    (about.highlights && about.highlights.length > 0);
+    about.summary || paragraphs.length > 0 || image || highlights.length > 0 || about.yearsOfExperience;
   if (!hasContent) return null;
 
   return (
-    <section id="about" data-section="about" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-7xl mx-auto px-6 flex flex-col md:flex-row gap-16 items-center">
-        {about.aboutImage && (
-          <div className="w-full md:w-1/2 relative aspect-[3/4] md:aspect-square overflow-hidden dynamic-radius group">
-            <SafeImage src={about.aboutImage} alt="About" fill className="object-cover grayscale group-hover:grayscale-0 transition-all duration-700" unoptimized />
-            {about.yearsOfExperience && (
-              <div className="absolute bottom-6 right-6 bg-black/80 backdrop-blur-md p-6 border border-white/10 flex flex-col items-center">
-                <span className="text-4xl font-medium dynamic-primary-text mb-1">{about.yearsOfExperience}+</span>
-                <span className="text-xs uppercase tracking-widest text-white/60">Years Experience</span>
+    <section id="about" data-section="about" className="lm-section">
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+          {image ? (
+            <Reveal className="lg:col-span-5">
+              <div className="lm-frame relative aspect-[4/5] w-full overflow-hidden">
+                <SafeImage
+                  src={image}
+                  alt={profile?.name ? `${profile.name} portrait` : "About"}
+                  fill
+                  className="object-cover transition-transform duration-[1200ms] hover:scale-[1.04]"
+                />
               </div>
-            )}
-          </div>
-        )}
-        <div className={`w-full ${about.aboutImage ? 'md:w-1/2' : 'max-w-3xl mx-auto'}`}>
-          <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-4">{heading}</h2>
-          {about.summary && (
-            <div className="text-xl md:text-2xl font-light dynamic-primary-text mb-8 leading-relaxed">
-              "{about.summary}"
-            </div>
-          )}
-          <div className="text-lg dynamic-text-muted font-light space-y-6 mb-12">
-            {about.description?.split('\n\n').map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
-          </div>
-          
-          {about.highlights && about.highlights.length > 0 && (
-            <div className="space-y-4 border-t dynamic-card-border pt-8 mt-8">
-              {about.highlights.map((highlight, idx) => (
-                <div key={idx} className="flex items-center gap-4 text-sm uppercase tracking-widest dynamic-text-muted">
-                  {highlight.icon && <SavedMedia value={highlight.icon} label={highlight.text} size={20} className="dynamic-accent-text" />}
-                  <span>{highlight.text}</span>
+              {about.yearsOfExperience ? (
+                <div className="lm-stat-card mt-[-3.25rem] ml-6 w-fit">
+                  <span className="lm-display lm-primary-text text-4xl">
+                    {about.yearsOfExperience}+
+                  </span>
+                  <span className="lm-kicker mt-1 block">Years of experience</span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
+              ) : null}
+            </Reveal>
+          ) : null}
 
-function TestimonialsBlock({ testimonials, merged, heading = "Testimonials" }) {
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
+          <div className={image ? "lg:col-span-7" : "lg:col-span-12 max-w-3xl"}>
+            {about.summary ? (
+              <Reveal>
+                <blockquote className="lm-display lm-text relative pl-8 text-[clamp(1.35rem,2.6vw,2rem)] leading-snug">
+                  <Quote
+                    size={22}
+                    className="lm-primary-text absolute left-0 top-1.5"
+                    aria-hidden
+                  />
+                  <ScrollHighlight text={about.summary} />
+                </blockquote>
+              </Reveal>
+            ) : null}
 
-  if (!testimonials || testimonials.length === 0) return null;
-  const sorted = [...testimonials].sort((a,b) => (a.order??0)-(b.order??0));
-  const count = sorted.length;
-
-  const go = (dir) => {
-    setDirection(dir);
-    setIndex((i) => (i + dir + count) % count);
-  };
-
-  const t = sorted[index % count];
-
-  return (
-    <section id="testimonials" data-section="testimonials" className="w-full py-32 dynamic-bg border-b dynamic-card-border bg-black relative overflow-hidden">
-      <div className="w-full max-w-4xl mx-auto px-6 text-center relative z-10">
-        <h2 className="text-sm font-medium uppercase tracking-[0.3em] dynamic-text-muted mb-8">{heading}</h2>
-        <Icon icon="mdi:format-quote-open" className="text-6xl dynamic-accent-text mx-auto mb-12 opacity-50" />
-
-        <div className="relative min-h-[320px] flex items-center">
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={index}
-              custom={direction}
-              initial={{ opacity: 0, x: direction >= 0 ? 60 : -60 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: direction >= 0 ? -60 : 60 }}
-              transition={{ duration: 0.4, ease: "easeInOut" }}
-              className="w-full"
-            >
-              {t.rating && (
-                <div className="flex justify-center gap-1 mb-8">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} size={16} className={i < t.rating ? "dynamic-accent-text fill-current" : "text-white/20"} />
+            {paragraphs.length > 0 && (
+              <Reveal delay={0.08}>
+                <div
+                  className={`lm-muted space-y-5 text-[15px] leading-[1.85] md:text-base ${
+                    about.summary ? "lm-hair-t mt-9 pt-9" : ""
+                  }`}
+                >
+                  {paragraphs.map((p, i) => (
+                    <p key={i}>{p}</p>
                   ))}
                 </div>
-              )}
-              <p className="text-2xl md:text-4xl font-light dynamic-text leading-relaxed mb-12 italic">"{t.message}"</p>
+              </Reveal>
+            )}
 
-              <div className="flex flex-col items-center justify-center gap-4">
-                {t.avatar && (
-                  <div className="w-16 h-16 rounded-full overflow-hidden relative">
-                    <SafeImage src={t.avatar} alt={t.name} fill className="object-cover" unoptimized />
-                  </div>
-                )}
-                <div className="text-sm uppercase tracking-widest dynamic-text-muted">
-                  <span className="text-white font-medium block mb-1">{t.name}</span>
-                  {t.role && <span className="opacity-70">{t.role}</span>}
-                  {t.role && t.company && <span className="opacity-50 mx-2">/</span>}
-                  {t.company && <span className="opacity-70">{t.company}</span>}
+            {!image && about.yearsOfExperience ? (
+              <Reveal delay={0.1}>
+                <div className="lm-stat-card mt-9 w-fit">
+                  <span className="lm-display lm-primary-text text-4xl">
+                    {about.yearsOfExperience}+
+                  </span>
+                  <span className="lm-kicker mt-1 block">Years of experience</span>
                 </div>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+              </Reveal>
+            ) : null}
 
-        {count > 1 && (
-          <div className="flex items-center justify-center gap-6 mt-12">
-            <button onClick={() => go(-1)} aria-label="Previous testimonial" className="w-12 h-12 rounded-full border border-white/10 flex items-center justify-center dynamic-text hover:dynamic-primary-bg hover:border-transparent hover:text-white transition-all">
-              <ChevronLeft size={20} />
-            </button>
-            <div className="flex items-center gap-2">
-              {sorted.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => { setDirection(i > index ? 1 : -1); setIndex(i); }}
-                  aria-label={`Go to testimonial ${i + 1}`}
-                  className={`h-2 rounded-full transition-all ${i === index ? 'w-6 dynamic-primary-bg' : 'w-2 bg-white/20 hover:bg-white/40'}`}
-                />
-              ))}
-            </div>
-            <button onClick={() => go(1)} aria-label="Next testimonial" className="w-12 h-12 rounded-full border border-white/10 flex items-center justify-center dynamic-text hover:dynamic-primary-bg hover:border-transparent hover:text-white transition-all">
-              <ChevronRight size={20} />
-            </button>
+            {highlights.length > 0 && (
+              <Reveal delay={0.12}>
+                <ul className="lm-hair-t mt-10 grid grid-cols-1 gap-px pt-10 sm:grid-cols-2">
+                  {highlights.map((h, i) => (
+                    <li key={(h?.text || "highlight") + i} className="flex items-center gap-3.5 py-3">
+                      <span className="lm-icon-badge">
+                        <SavedMedia
+                          value={h?.icon}
+                          label={h?.text}
+                          size={16}
+                          fallback={<Sparkles size={14} />}
+                        />
+                      </span>
+                      <span className="lm-text text-sm leading-snug">{h?.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Reveal>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
 }
 
-function ContactBlock({ profile, socialLinks, contactForm, portfolioId, merged, heading = "Let's Work Together" }) {
-  if (!profile) return null;
-  
-  const socialIcons = [
-    { key: 'instagram', icon: <Instagram size={20} /> },
-    { key: 'twitter', icon: <Twitter size={20} /> },
-    { key: 'linkedin', icon: <Linkedin size={20} /> },
-    { key: 'github', icon: <Github size={20} /> },
-    { key: 'youtube', icon: <Youtube size={20} /> },
-    { key: 'dribbble', icon: <Dribbble size={20} /> },
-    { key: 'behance', icon: <Icon icon="mdi:behance" className="text-xl" /> },
-    { key: 'medium', icon: <Icon icon="mdi:medium" className="text-xl" /> }
-  ];
-  
+/* ══════════════════════════════════════════════════════════════
+   SKILLS
+   ══════════════════════════════════════════════════════════════ */
+
+function SkillsBlock({ skills, merged, heading, index }) {
+  if (!Array.isArray(skills) || skills.length === 0) return null;
+  const sorted = byOrder(skills);
+
+  const grouped = sorted.reduce((acc, skill) => {
+    const cat = skill?.category?.trim() || "General";
+    (acc[cat] = acc[cat] || []).push(skill);
+    return acc;
+  }, {});
+  const groups = Object.entries(grouped);
+
   return (
-    <section id="contact" data-section="contact" className="w-full py-32 dynamic-bg">
-      <div className="w-full max-w-4xl mx-auto px-6">
-        <div className="text-center mb-16">
-          <h2 className="text-5xl md:text-7xl font-medium dynamic-text mb-8">{heading}</h2>
-          <p className="text-xl dynamic-text-muted font-light">Available for new projects and collaborations.</p>
-        </div>
-        
-        <div className="flex flex-col md:flex-row justify-center gap-8 md:gap-16 mb-16">
-          {profile.email && (
-            <a href={`mailto:${profile.email}`} className="group flex flex-col items-center gap-4 dynamic-text hover:dynamic-primary-text transition-colors">
-              <div className="w-16 h-16 rounded-full border border-white/10 flex items-center justify-center group-hover:border-primary transition-colors">
-                <Mail size={24} />
+    <section id="skills" data-section="skills" className="lm-section">
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-x-12 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
+          {groups.map(([category, items], gi) => (
+            <Reveal key={category} delay={gi * 0.05}>
+              <div className="lm-hair-t pt-6">
+                <div className="mb-7 flex items-baseline justify-between gap-4">
+                  <h3 className="lm-kicker lm-primary-text">{category}</h3>
+                  <span className="lm-kicker opacity-50">
+                    {String(items.length).padStart(2, "0")}
+                  </span>
+                </div>
+
+                <ul className="space-y-5">
+                  {items.map((skill, i) => {
+                    const numeric =
+                      typeof skill?.level === "number" && Number.isFinite(skill.level);
+                    const pct = numeric ? Math.min(100, Math.max(0, skill.level)) : 0;
+                    return (
+                      <li key={(skill?.name || "skill") + i}>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="lm-text flex min-w-0 items-center gap-3 text-sm">
+                            <span className="lm-icon-badge">
+                              <SavedMedia
+                                value={skill?.icon}
+                                label={skill?.name}
+                                size={15}
+                                fallback={
+                                  <span className="text-[10px] tracking-wider">
+                                    {initialsOf(skill?.name)}
+                                  </span>
+                                }
+                              />
+                            </span>
+                            <span className="truncate">{skill?.name}</span>
+                          </span>
+                          {numeric ? (
+                            <span className="lm-kicker shrink-0">{pct}%</span>
+                          ) : skill?.level ? (
+                            <span className="lm-kicker shrink-0">{skill.level}</span>
+                          ) : null}
+                        </div>
+                        {numeric ? (
+                          <div className="lm-track mt-2.5">
+                            <motion.span
+                              className="lm-track-fill"
+                              initial={{ width: 0 }}
+                              whileInView={{ width: `${pct}%` }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 1, ease: EASE, delay: 0.1 }}
+                            />
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <span className="text-sm tracking-widest">{profile.email}</span>
-            </a>
-          )}
-          {profile.phone && (
-            <a href={`tel:${profile.phone}`} className="group flex flex-col items-center gap-4 dynamic-text hover:dynamic-primary-text transition-colors">
-              <div className="w-16 h-16 rounded-full border border-white/10 flex items-center justify-center group-hover:border-primary transition-colors">
-                <Phone size={24} />
-              </div>
-              <span className="text-sm tracking-widest">{profile.phone}</span>
-            </a>
-          )}
-          {profile.location && (
-            <div className="group flex flex-col items-center gap-4 dynamic-text">
-              <div className="w-16 h-16 rounded-full border border-white/10 flex items-center justify-center">
-                <MapPin size={24} />
-              </div>
-              <span className="text-sm tracking-widest">{profile.location}</span>
-            </div>
-          )}
-        </div>
-        
-        <div className="flex flex-wrap justify-center gap-4 mb-16">
-          {socialIcons.map(({ key, icon }) => {
-            if (socialLinks?.[key]) {
-              return (
-                <a key={key} href={socialLinks[key]} target="_blank" rel="noreferrer" className="w-12 h-12 rounded-full border border-white/10 flex items-center justify-center dynamic-text hover:dynamic-primary-bg hover:border-transparent hover:text-white transition-all">
-                  {icon}
-                </a>
-              );
-            }
-            return null;
-          })}
-          {socialLinks?.customLinks?.map((link, idx) => (
-            <a key={idx} href={link.url} target="_blank" rel="noreferrer" className="px-6 h-12 rounded-full border border-white/10 flex items-center justify-center gap-2 dynamic-text hover:dynamic-primary-bg hover:border-transparent hover:text-white transition-all text-xs uppercase tracking-widest">
-              {link.icon && <SavedMedia value={link.icon} label={link.label} size={18} />}
-              {link.label}
-            </a>
+            </Reveal>
           ))}
         </div>
-        
-        {contactForm?.isEnabled && contactForm?.fields?.length > 0 && (
-          <ContactFormRenderer portfolioId={portfolioId} contactForm={contactForm} />
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PROJECTS
+   ══════════════════════════════════════════════════════════════ */
+
+function ProjectCard({ project, featured, onOpen }) {
+  const images = galleryOf(project);
+  const cover = images[0];
+  const extras = images.slice(1);
+  const shown = extras.slice(0, 4);
+  const rest = extras.length - shown.length;
+  const year = rangeOf(project.startDate, project.endDate);
+
+  return (
+    <Spotlight
+      as={motion.article}
+      layout
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-60px" }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{ duration: 0.55, ease: EASE }}
+      className={`lm-card lm-tilt group flex flex-col ${featured ? "lg:col-span-2" : ""}`}
+    >
+      <button
+        type="button"
+        onClick={() => onOpen(0)}
+        aria-label={`Open ${project.title || "project"}`}
+        data-analytics-event="project_click"
+        data-analytics-label={`Project — ${project.title || "Untitled"}`}
+        className={`lm-cover relative w-full overflow-hidden ${
+          featured ? "aspect-[16/10]" : "aspect-[4/3]"
+        }`}
+      >
+        <SafeImage
+          src={cover}
+          alt={project.title || "Project cover"}
+          fill
+          className="object-cover transition-transform duration-[1100ms] ease-out group-hover:scale-[1.05]"
+        />
+        <span className="lm-cover-veil pointer-events-none absolute inset-0" aria-hidden />
+
+        <span className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2">
+          {project.featured ? (
+            <span className="lm-badge">
+              <Star size={11} className="lm-accent-text fill-current" />
+              Featured
+            </span>
+          ) : null}
+          {project.category ? <span className="lm-badge">{project.category}</span> : null}
+        </span>
+
+        {images.length > 1 ? (
+          <span className="lm-badge pointer-events-none absolute right-4 top-4">
+            <Images size={11} />
+            {images.length}
+          </span>
+        ) : null}
+
+        {project.mediaType === "video" ? (
+          <span className="lm-play pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <Play size={18} className="ml-0.5 fill-current" />
+          </span>
+        ) : null}
+
+        <span className="lm-open pointer-events-none absolute bottom-4 right-4">
+          <ArrowUpRight size={16} />
+        </span>
+      </button>
+
+      <div className="flex flex-1 flex-col p-6 md:p-7">
+        <div className="mb-3 flex items-start justify-between gap-4">
+          <h3 className="lm-display lm-text text-xl leading-tight md:text-2xl">{project.title}</h3>
+          {year ? <span className="lm-kicker shrink-0 pt-1.5">{year}</span> : null}
+        </div>
+
+        {(project.client || project.role) && (
+          <p className="lm-kicker mb-4">
+            {[project.client, project.role].filter(Boolean).join(" · ")}
+          </p>
         )}
-        
-        <div className="text-center text-xs uppercase tracking-widest dynamic-text-muted opacity-50 mt-24">
-          © {new Date().getFullYear()} {profile.name}. All rights reserved.
+
+        {project.description ? (
+          <p className="lm-muted line-clamp-3 text-sm leading-relaxed">{project.description}</p>
+        ) : null}
+
+        {shown.length > 0 && (
+          <div className="mt-5 flex items-center gap-2">
+            {shown.map((img, i) => (
+              <button
+                key={img + i}
+                type="button"
+                onClick={() => onOpen(i + 1)}
+                aria-label={`${project.title || "Project"} image ${i + 2}`}
+                data-analytics-event="project_click"
+                data-analytics-label={`Gallery — ${project.title || "Untitled"}`}
+                className="lm-thumb relative h-14 w-20 overflow-hidden"
+              >
+                <SafeImage src={img} alt="" fill className="object-cover" />
+              </button>
+            ))}
+            {rest > 0 ? (
+              <button
+                type="button"
+                onClick={() => onOpen(shown.length + 1)}
+                aria-label={`View ${rest} more images`}
+                className="lm-thumb lm-more flex h-14 w-14 items-center justify-center"
+              >
+                +{rest}
+              </button>
+            ) : null}
+          </div>
+        )}
+
+        {Array.isArray(project.technologies) && project.technologies.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {project.technologies.map((tech, i) => (
+              <span key={(tech?.name || "t") + i} className="lm-chip">
+                <SavedMedia value={tech?.icon} label={tech?.name} size={13} />
+                {tech?.name}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {Array.isArray(project.tags) && project.tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {project.tags.map((tag, i) => (
+              <span key={tag + i} className="lm-tag">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="lm-hair-t mt-auto flex flex-wrap items-center gap-4 pt-5">
+          <button type="button" onClick={() => onOpen(0)} className="lm-link">
+            View project
+            <ArrowRight size={14} />
+          </button>
+          {project.liveUrl ? (
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-analytics-event="project_click"
+              data-analytics-label={`Live — ${project.title || "Untitled"}`}
+              className="lm-link"
+            >
+              Live
+              <ArrowUpRight size={13} />
+            </a>
+          ) : null}
+          {project.githubUrl ? (
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-analytics-event="project_click"
+              data-analytics-label={`Code — ${project.title || "Untitled"}`}
+              className="lm-link"
+            >
+              Code
+              <Code2 size={13} />
+            </a>
+          ) : null}
+        </div>
+      </div>
+    </Spotlight>
+  );
+}
+
+/**
+ * Sticky-stack card. Each card pins a little lower than the previous one and
+ * scales down as the next one rides over it.
+ */
+function StackCard({ project, order, onOpen }) {
+  const ref = useRef(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.25", "end 0.15"] });
+  const scale = useTransform(scrollYProgress, [0, 1], [1, 0.9]);
+  const opacity = useTransform(scrollYProgress, [0, 0.7, 1], [1, 1, 0.4]);
+
+  const images = galleryOf(project);
+  const cover = images[0];
+  const year = rangeOf(project.startDate, project.endDate);
+
+  return (
+    <div
+      ref={ref}
+      className="lm-stack-item"
+      style={{ top: `calc(6.5rem + ${order * 1.15}rem)`, zIndex: order + 1 }}
+    >
+      <motion.article
+        style={reduced ? undefined : { scale, opacity }}
+        className="lm-card lm-stack-card group grid grid-cols-1 lg:grid-cols-2"
+      >
+        <button
+          type="button"
+          onClick={() => onOpen(0)}
+          aria-label={`Open ${project.title || "project"}`}
+          data-analytics-event="project_click"
+          data-analytics-label={`Project — ${project.title || "Untitled"}`}
+          className="lm-cover relative aspect-[16/11] w-full overflow-hidden lg:aspect-auto lg:h-full lg:min-h-[24rem]"
+        >
+          <SafeImage
+            src={cover}
+            alt={project.title || "Project cover"}
+            fill
+            className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.04]"
+          />
+          <span className="lm-cover-veil pointer-events-none absolute inset-0" aria-hidden />
+          <span className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2">
+            {project.featured ? (
+              <span className="lm-badge">
+                <Star size={11} className="lm-accent-text fill-current" />
+                Featured
+              </span>
+            ) : null}
+            {images.length > 1 ? (
+              <span className="lm-badge">
+                <Images size={11} />
+                {images.length}
+              </span>
+            ) : null}
+          </span>
+          {project.mediaType === "video" ? (
+            <span className="lm-play pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+              <Play size={18} className="ml-0.5 fill-current" />
+            </span>
+          ) : null}
+        </button>
+
+        <div className="flex flex-col p-7 md:p-10">
+          <div className="lm-kicker mb-5 flex items-center justify-between gap-4">
+            <span className="lm-primary-text">
+              {String(order + 1).padStart(2, "0")}
+              {project.category ? ` — ${project.category}` : ""}
+            </span>
+            {year ? <span>{year}</span> : null}
+          </div>
+
+          <h3 className="lm-display lm-text text-[clamp(1.6rem,3vw,2.6rem)] leading-tight">
+            {project.title}
+          </h3>
+
+          {(project.client || project.role) && (
+            <p className="lm-kicker mt-3">
+              {[project.client, project.role].filter(Boolean).join(" · ")}
+            </p>
+          )}
+
+          {project.description ? (
+            <p className="lm-muted mt-5 text-sm leading-relaxed md:text-base">
+              {project.description}
+            </p>
+          ) : null}
+
+          {images.length > 1 && (
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              {images.slice(1, 5).map((img, i) => (
+                <button
+                  key={img + i}
+                  type="button"
+                  onClick={() => onOpen(i + 1)}
+                  aria-label={`${project.title || "Project"} image ${i + 2}`}
+                  data-analytics-event="project_click"
+                  data-analytics-label={`Gallery — ${project.title || "Untitled"}`}
+                  className="lm-thumb relative h-16 w-24 overflow-hidden"
+                >
+                  <SafeImage src={img} alt="" fill className="object-cover" />
+                </button>
+              ))}
+              {images.length > 5 ? (
+                <button
+                  type="button"
+                  onClick={() => onOpen(5)}
+                  aria-label={`View ${images.length - 5} more images`}
+                  className="lm-thumb lm-more flex h-16 w-16 items-center justify-center"
+                >
+                  +{images.length - 5}
+                </button>
+              ) : null}
+            </div>
+          )}
+
+          {Array.isArray(project.technologies) && project.technologies.length > 0 && (
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              {project.technologies.map((tech, i) => (
+                <span key={(tech?.name || "t") + i} className="lm-chip">
+                  <SavedMedia value={tech?.icon} label={tech?.name} size={13} />
+                  {tech?.name}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {Array.isArray(project.tags) && project.tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {project.tags.map((tag, i) => (
+                <span key={tag + i} className="lm-tag">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="lm-hair-t mt-auto flex flex-wrap items-center gap-5 pt-6">
+            <button type="button" onClick={() => onOpen(0)} className="lm-link">
+              View project
+              <ArrowRight size={14} />
+            </button>
+            {project.liveUrl ? (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-analytics-event="project_click"
+                data-analytics-label={`Live — ${project.title || "Untitled"}`}
+                className="lm-link"
+              >
+                Live
+                <ArrowUpRight size={13} />
+              </a>
+            ) : null}
+            {project.githubUrl ? (
+              <a
+                href={project.githubUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-analytics-event="project_click"
+                data-analytics-label={`Code — ${project.title || "Untitled"}`}
+                className="lm-link"
+              >
+                Code
+                <Code2 size={13} />
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </motion.article>
+    </div>
+  );
+}
+
+function ProjectsBlock({ projects, merged, heading, index }) {
+  const [filter, setFilter] = useState("All");
+  const [open, setOpen] = useState(null); // { project, imageIndex }
+
+  const sorted = useMemo(() => byOrder(projects), [projects]);
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(sorted.map((p) => p?.category).filter(Boolean)))],
+    [sorted]
+  );
+
+  if (!Array.isArray(projects) || projects.length === 0) return null;
+
+  const stacked = merged.projectsLayout === "Stacked";
+  const filtered = filter === "All" ? sorted : sorted.filter((p) => p?.category === filter);
+  const countOf = (cat) =>
+    cat === "All" ? sorted.length : sorted.filter((p) => p?.category === cat).length;
+
+  return (
+    <section id="projects" data-section="projects" className="lm-section">
+      <div className="mx-auto w-full max-w-[92rem] px-5 sm:px-8">
+        <SectionHead
+          index={index}
+          heading={heading}
+          aside={
+            categories.length > 2 ? (
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter projects">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === cat}
+                    onClick={() => setFilter(cat)}
+                    className={filter === cat ? "lm-filter lm-filter-on" : "lm-filter"}
+                  >
+                    {cat}
+                    <span className="opacity-50">{countOf(cat)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
+        />
+
+        {stacked ? (
+          <div className="lm-stack">
+            {filtered.map((project, i) => (
+              <StackCard
+                key={project?.slug || project?.id || `${project?.title || "project"}-${i}`}
+                project={project}
+                order={i}
+                onOpen={(imageIndex) => setOpen({ project, imageIndex })}
+              />
+            ))}
+          </div>
+        ) : (
+          <motion.div layout className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+            <AnimatePresence mode="popLayout">
+              {filtered.map((project, i) => (
+                <ProjectCard
+                  key={project?.slug || project?.id || `${project?.title || "project"}-${i}`}
+                  project={project}
+                  featured={Boolean(project?.featured)}
+                  onOpen={(imageIndex) => setOpen({ project, imageIndex })}
+                />
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {open ? (
+          <ProjectLightbox
+            project={open.project}
+            images={galleryOf(open.project)}
+            index={Math.min(open.imageIndex, Math.max(galleryOf(open.project).length - 1, 0))}
+            onIndex={(i) => setOpen((s) => ({ ...s, imageIndex: i }))}
+            onClose={() => setOpen(null)}
+          />
+        ) : null}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PUBLICATIONS
+   ══════════════════════════════════════════════════════════════ */
+
+function PublicationsBlock({ publications, merged, heading, index }) {
+  if (!Array.isArray(publications) || publications.length === 0) return null;
+  const sorted = byOrder(publications);
+
+  return (
+    <section id="publications" data-section="publications" className="lm-section">
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+          {sorted.map((pub, i) => {
+            const Wrapper = pub?.url ? "a" : "div";
+            return (
+              <Reveal key={(pub?.title || "pub") + i} delay={i * 0.05}>
+                <Wrapper
+                  {...(pub?.url
+                    ? { href: pub.url, target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                  className="lm-card group flex h-full flex-col overflow-hidden"
+                >
+                  {pub?.thumbnail ? (
+                    <div className="relative aspect-[16/9] w-full overflow-hidden">
+                      <SafeImage
+                        src={pub.thumbnail}
+                        alt={pub.title || "Publication"}
+                        fill
+                        className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="flex flex-1 flex-col p-6">
+                    <div className="lm-kicker mb-4 flex items-center justify-between gap-3">
+                      <span className="lm-primary-text truncate">{pub?.publisher}</span>
+                      {pub?.date ? <span className="shrink-0">{yearOf(pub.date)}</span> : null}
+                    </div>
+                    <h3 className="lm-display lm-text mb-2 text-xl leading-snug">{pub?.title}</h3>
+                    {pub?.author ? (
+                      <p className="lm-muted mb-3 text-xs uppercase tracking-[0.18em]">
+                        {pub.author}
+                      </p>
+                    ) : null}
+                    {pub?.description ? (
+                      <p className="lm-muted line-clamp-3 text-sm leading-relaxed">
+                        {pub.description}
+                      </p>
+                    ) : null}
+                    {pub?.url ? (
+                      <span className="lm-link lm-hair-t mt-auto pt-5">
+                        Read article
+                        <ArrowUpRight size={14} />
+                      </span>
+                    ) : null}
+                  </div>
+                </Wrapper>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
 
-// Stubs for remaining unused sections to fulfill contract
-function ExperienceBlock({ experience, merged, heading = "Experience" }) {
-  if (!experience || experience.length === 0) return null;
-  const sorted = [...experience].sort((a,b) => (a.order??0)-(b.order??0));
+/* ══════════════════════════════════════════════════════════════
+   SERVICES
+   ══════════════════════════════════════════════════════════════ */
+
+function ServicesBlock({ services, merged, heading, index }) {
+  if (!Array.isArray(services) || services.length === 0) return null;
+  const sorted = byOrder(services).filter((s) => !s?.hidden);
+  if (sorted.length === 0) return null;
 
   return (
-    <section id="experience" data-section="experience" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-5xl mx-auto px-6">
-        <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-16">{heading}</h2>
-        <div className="space-y-16">
-          {sorted.map((exp, idx) => (
-            <motion.div 
-              key={idx}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="grid grid-cols-1 md:grid-cols-4 gap-8"
-            >
-              <div className="md:col-span-1">
-                <div className="text-sm uppercase tracking-widest dynamic-text-muted mb-2">
-                  {exp.startDate?.split('-')[0]} — {exp.currentlyWorking ? 'Present' : exp.endDate?.split('-')[0]}
+    <section id="services" data-section="services" className="lm-section">
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+          {sorted.map((service, i) => (
+            <Reveal key={(service?.title || "service") + i} delay={i * 0.06}>
+              <Spotlight className="lm-card lm-tilt flex h-full flex-col p-8" tilt={4}>
+                <span className="lm-icon-badge lm-icon-badge-lg mb-6">
+                  <SavedMedia
+                    value={service?.icon}
+                    label={service?.title}
+                    size={22}
+                    fallback={<Sparkles size={20} />}
+                  />
+                </span>
+
+                <h3 className="lm-display lm-text mb-3 text-2xl leading-tight">{service?.title}</h3>
+                {service?.description ? (
+                  <p className="lm-muted text-sm leading-relaxed">{service.description}</p>
+                ) : null}
+
+                {service?.timeline ? (
+                  <p className="lm-meta mt-5">
+                    <Clock size={13} />
+                    {service.timeline}
+                  </p>
+                ) : null}
+
+                <div className="lm-hair-t mt-auto pt-6">
+                  {service?.price ? (
+                    <p className="mb-5 flex items-baseline gap-2">
+                      <span className="lm-display lm-text text-3xl">{service.price}</span>
+                      {service?.priceUnit && !String(service.price).includes("/") ? (
+                        <span className="lm-kicker">/ {service.priceUnit}</span>
+                      ) : null}
+                    </p>
+                  ) : null}
+
+                  {service?.ctaUrl ? (
+                    <a
+                      href={service.ctaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-analytics-event="service_click"
+                      data-analytics-label={`Service — ${service?.title || "Package"}`}
+                      className="lm-btn-primary w-full justify-center"
+                    >
+                      Get started
+                      <ArrowRight size={15} />
+                    </a>
+                  ) : null}
                 </div>
-                {exp.type && (
-                  <span className="inline-block px-2 py-1 mt-2 text-[10px] uppercase tracking-widest border border-white/10 text-white/50">
-                    {exp.type}
+              </Spotlight>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EXPERIENCE
+   ══════════════════════════════════════════════════════════════ */
+
+function ExperienceBlock({ experience, merged, heading, index }) {
+  if (!Array.isArray(experience) || experience.length === 0) return null;
+  const sorted = byOrder(experience);
+
+  return (
+    <section id="experience" data-section="experience" className="lm-section">
+      <div className="mx-auto w-full max-w-5xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <ol className="lm-timeline">
+          {sorted.map((exp, i) => (
+            <li key={(exp?.company || "exp") + i} className="lm-timeline-item">
+              <Reveal delay={i * 0.04}>
+                <span className="lm-timeline-dot" aria-hidden />
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="lm-kicker lm-primary-text">
+                    {rangeOf(exp?.startDate, exp?.endDate, exp?.currentlyWorking)}
                   </span>
-                )}
-              </div>
-              <div className="md:col-span-3">
-                <div className="flex items-center gap-4 mb-2">
-                  {exp.logo && (
-                    <div className="w-10 h-10 relative overflow-hidden rounded-full bg-white/5">
-                      <SafeImage src={exp.logo} alt={exp.company} fill className="object-cover" unoptimized />
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="text-2xl font-medium dynamic-text leading-none mb-1">{exp.role}</h3>
-                    <div className="flex items-center gap-2 text-lg dynamic-primary-text font-light">
-                      {exp.company} 
-                      {exp.location && <span className="text-sm dynamic-text-muted">· {exp.location}</span>}
-                    </div>
+                  {exp?.type ? <span className="lm-tag">{exp.type}</span> : null}
+                </div>
+
+                <div className="mt-4 flex items-start gap-4">
+                  <div className="lm-logo relative h-11 w-11 shrink-0 overflow-hidden">
+                    <SafeImage
+                      src={exp?.logo}
+                      alt=""
+                      fill
+                      className="object-contain p-1.5"
+                      fallback={<Lettermark name={exp?.company} />}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="lm-display lm-text text-xl leading-tight md:text-2xl">
+                      {exp?.role}
+                    </h3>
+                    <p className="lm-muted mt-1 text-sm">
+                      {exp?.company}
+                      {exp?.location ? <span className="opacity-60"> · {exp.location}</span> : null}
+                    </p>
                   </div>
                 </div>
-                <p className="dynamic-text-muted font-light leading-relaxed mb-6 mt-4">{exp.description}</p>
-                {exp.achievements && exp.achievements.length > 0 && (
-                  <ul className="space-y-2">
-                    {exp.achievements.map((ach, i) => (
-                      <li key={i} className="flex gap-3 text-sm dynamic-text-muted font-light">
-                        <span className="dynamic-primary-text opacity-50 mt-1">✦</span>
+
+                {exp?.description ? (
+                  <p className="lm-muted mt-5 text-sm leading-relaxed">{exp.description}</p>
+                ) : null}
+
+                {Array.isArray(exp?.achievements) && exp.achievements.length > 0 && (
+                  <ul className="mt-5 space-y-2.5">
+                    {exp.achievements.map((ach, k) => (
+                      <li key={k} className="lm-muted flex gap-3 text-sm leading-relaxed">
+                        <span className="lm-primary-text mt-1.5 shrink-0 text-[8px]">◆</span>
                         <span>{ach}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
-            </motion.div>
+              </Reveal>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );
 }
 
-function EducationBlock({ education, merged, heading = "Education" }) {
-  if (!education || education.length === 0) return null;
-  const sorted = [...education].sort((a,b) => (a.order??0)-(b.order??0));
+/* ══════════════════════════════════════════════════════════════
+   EDUCATION
+   ══════════════════════════════════════════════════════════════ */
+
+function EducationBlock({ education, merged, heading, index }) {
+  if (!Array.isArray(education) || education.length === 0) return null;
+  const sorted = byOrder(education);
 
   return (
-    <section id="education" data-section="education" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-5xl mx-auto px-6">
-        <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-16">{heading}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-          {sorted.map((edu, idx) => (
-            <motion.div 
-              key={idx}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.1 }}
-              className="p-8 dynamic-card-bg border dynamic-card-border dynamic-radius"
-            >
-              <div className="flex items-start justify-between mb-6">
-                <div className="text-xs uppercase tracking-widest dynamic-primary-text">
-                  {edu.startDate?.split('-')[0]} — {edu.endDate?.split('-')[0] || 'Present'}
-                </div>
-                {edu.logo && (
-                  <div className="w-12 h-12 relative rounded bg-white/5 p-1 overflow-hidden">
-                    <SafeImage src={edu.logo} alt={edu.institution} fill className="object-contain" unoptimized />
+    <section id="education" data-section="education" className="lm-section">
+      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:gap-7">
+          {sorted.map((edu, i) => (
+            <Reveal key={(edu?.institution || "edu") + i} delay={i * 0.05}>
+              <div className="lm-card flex h-full flex-col p-7">
+                <div className="mb-5 flex items-start justify-between gap-4">
+                  <span className="lm-kicker lm-primary-text">
+                    {rangeOf(edu?.startDate, edu?.endDate)}
+                  </span>
+                  <div className="lm-logo relative h-11 w-11 shrink-0 overflow-hidden">
+                    <SafeImage
+                      src={edu?.logo}
+                      alt=""
+                      fill
+                      className="object-contain p-1.5"
+                      fallback={<Lettermark name={edu?.institution} />}
+                    />
                   </div>
-                )}
-              </div>
-              <h3 className="text-2xl font-medium dynamic-text mb-2">
-                {edu.degree} {edu.field && `in ${edu.field}`}
-              </h3>
-              <div className="flex items-center gap-2 text-lg dynamic-text-muted font-light mb-4">
-                {edu.institution}
-                {edu.location && <span className="text-sm opacity-60">· {edu.location}</span>}
-              </div>
-              {edu.grade && (
-                <div className="inline-block px-3 py-1 bg-white/5 text-white/80 text-xs mb-4">
-                  {edu.grade}
                 </div>
-              )}
-              {edu.description && (
-                <p className="dynamic-text-muted font-light text-sm mb-4">{edu.description}</p>
-              )}
-              {edu.details && (
-                <p className="dynamic-text-muted/60 font-light text-xs italic border-t border-white/5 pt-4 mt-auto">{edu.details}</p>
-              )}
-            </motion.div>
+
+                <h3 className="lm-display lm-text text-xl leading-snug md:text-2xl">
+                  {edu?.degree}
+                  {edu?.field ? <span className="lm-muted"> — {edu.field}</span> : null}
+                </h3>
+
+                <p className="lm-muted mt-2 text-sm">
+                  {edu?.institution}
+                  {edu?.location ? <span className="opacity-60"> · {edu.location}</span> : null}
+                </p>
+
+                {edu?.grade ? <span className="lm-tag mt-4 w-fit">{edu.grade}</span> : null}
+
+                {edu?.description ? (
+                  <p className="lm-muted lm-hair-t mt-5 pt-5 text-sm leading-relaxed">
+                    {edu.description}
+                  </p>
+                ) : null}
+              </div>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -887,126 +1613,1138 @@ function EducationBlock({ education, merged, heading = "Education" }) {
   );
 }
 
-function SkillsBlock({ skills, merged, heading = "Skills & Expertise" }) {
-  if (!skills || skills.length === 0) return null;
-  const sorted = [...skills].sort((a,b) => (a.order??0)-(b.order??0));
-  
-  // Group by category
-  const grouped = sorted.reduce((acc, skill) => {
-    const cat = skill.category || "General";
-    if (!acc[cat]) acc[cat] = [];
-    acc[cat].push(skill);
-    return acc;
-  }, {});
+/* ══════════════════════════════════════════════════════════════
+   CREDENTIALS  (certifications + achievements)
+   ══════════════════════════════════════════════════════════════ */
+
+function CredentialsBlock({ certifications, achievements, merged, heading, index }) {
+  const certs = byOrder(certifications);
+  const awards = byOrder(achievements);
+  if (certs.length === 0 && awards.length === 0) return null;
 
   return (
-    <section id="skills" data-section="skills" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-7xl mx-auto px-6">
-        <h2 className="text-4xl md:text-5xl font-medium dynamic-text mb-16">{heading}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
-          {Object.entries(grouped).map(([category, items]) => (
-            <div key={category} className="space-y-6">
-              <h3 className="text-xs uppercase tracking-widest dynamic-primary-text border-b border-white/10 pb-4 mb-8">{category}</h3>
-              <div className="space-y-6">
-                {items.map((skill, idx) => (
-                  <div key={idx} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3 dynamic-text">
-                        {skill.icon ? (
-                          <SavedMedia value={skill.icon} label={skill.name} size={20} className="opacity-70" />
-                        ) : (
-                          <span className="w-6 h-6 flex items-center justify-center bg-white/5 text-xs font-mono dynamic-radius">
-                            {skill.name.substring(0,2).toUpperCase()}
-                          </span>
-                        )}
-                        <span className="text-sm tracking-widest">{skill.name}</span>
-                      </div>
-                      {typeof skill.level === 'string' && (
-                        <span className="text-xs dynamic-text-muted uppercase tracking-widest">{skill.level}</span>
-                      )}
-                    </div>
-                    {typeof skill.level === 'number' && (
-                      <div className="w-full h-1 bg-white/5 dynamic-radius overflow-hidden">
-                        <motion.div 
-                          initial={{ width: 0 }} 
-                          whileInView={{ width: `${Math.min(100, Math.max(0, skill.level))}%` }} 
-                          viewport={{ once: true }} 
-                          className="h-full dynamic-primary-bg" 
+    <section id="credentials" data-section="credentials" className="lm-section">
+      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <SectionHead index={index} heading={heading} />
+
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+          {certs.length > 0 && (
+            <div>
+              <h3 className="lm-kicker lm-hair-b mb-7 flex items-center gap-2.5 pb-4">
+                <BadgeCheck size={14} className="lm-primary-text" />
+                Certifications
+              </h3>
+              <div className="space-y-4">
+                {certs.map((cert, i) => (
+                  <Reveal key={(cert?.title || "cert") + i} delay={i * 0.04}>
+                    <div className="lm-card flex items-start gap-4 p-5">
+                      <div className="lm-logo relative h-12 w-12 shrink-0 overflow-hidden">
+                        <SafeImage
+                          src={cert?.logo}
+                          alt=""
+                          fill
+                          className="object-contain p-2"
+                          fallback={<Lettermark name={cert?.issuer || cert?.title} />}
                         />
                       </div>
-                    )}
-                  </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="lm-text text-base font-medium leading-snug">{cert?.title}</h4>
+                        {cert?.issuer ? (
+                          <p className="lm-muted mt-1 text-sm">{cert.issuer}</p>
+                        ) : null}
+                        <p className="lm-kicker mt-2.5">
+                          {yearOf(cert?.issueDate)}
+                          {cert?.expiryDate ? ` — ${yearOf(cert.expiryDate)}` : ""}
+                        </p>
+                      </div>
+                      {cert?.credentialUrl ? (
+                        <a
+                          href={cert.credentialUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Verify ${cert?.title || "credential"}`}
+                          className="lm-link shrink-0"
+                        >
+                          Verify
+                          <ArrowUpRight size={13} />
+                        </a>
+                      ) : null}
+                    </div>
+                  </Reveal>
                 ))}
               </div>
             </div>
-          ))}
+          )}
+
+          {awards.length > 0 && (
+            <div>
+              <h3 className="lm-kicker lm-hair-b mb-7 flex items-center gap-2.5 pb-4">
+                <Sparkles size={14} className="lm-primary-text" />
+                Achievements
+              </h3>
+              <div className="space-y-4">
+                {awards.map((ach, i) => (
+                  <Reveal key={(ach?.title || "ach") + i} delay={i * 0.04}>
+                    <div className="lm-card p-5">
+                      {ach?.date ? <p className="lm-kicker mb-3">{yearOf(ach.date)}</p> : null}
+                      <h4 className="lm-text text-base font-medium leading-snug">{ach?.title}</h4>
+                      {ach?.organization ? (
+                        <p className="lm-muted mt-1 text-sm">{ach.organization}</p>
+                      ) : null}
+                      {ach?.description ? (
+                        <p className="lm-muted mt-3 text-sm leading-relaxed">{ach.description}</p>
+                      ) : null}
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>
   );
 }
-function CredentialsBlock({ certifications, achievements, merged, heading = "Certifications" }) {
-  if ((!certifications || certifications.length === 0) && (!achievements || achievements.length === 0)) return null;
-  
-  const sortedCerts = certifications ? [...certifications].sort((a,b) => (a.order??0)-(b.order??0)) : [];
-  const sortedAchieves = achievements ? [...achievements].sort((a,b) => (a.order??0)-(b.order??0)) : [];
+
+/* ══════════════════════════════════════════════════════════════
+   TESTIMONIALS
+   ══════════════════════════════════════════════════════════════ */
+
+function TestimonialsBlock({ testimonials, merged, heading, index }) {
+  const [active, setActive] = useState(0);
+  const [direction, setDirection] = useState(1);
+
+  const sorted = useMemo(() => byOrder(testimonials), [testimonials]);
+  const count = sorted.length;
+
+  const go = useCallback(
+    (dir) => {
+      setDirection(dir);
+      setActive((i) => (i + dir + count) % count);
+    },
+    [count]
+  );
+
+  if (count === 0) return null;
+  const t = sorted[Math.min(active, count - 1)];
 
   return (
-    <section id="credentials" data-section="credentials" className="w-full py-24 md:py-32 dynamic-bg border-b dynamic-card-border">
-      <div className="w-full max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16">
-        
-        {sortedCerts.length > 0 && (
-          <div>
-            <h2 className="text-3xl font-medium dynamic-text mb-12 flex items-center gap-3">
-              <Star size={24} className="dynamic-primary-text" /> {heading}
-            </h2>
-            <div className="space-y-6">
-              {sortedCerts.map((cert, idx) => (
-                <motion.div key={idx} initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="p-6 dynamic-card-bg border dynamic-card-border dynamic-radius flex items-start gap-4">
-                  {cert.logo && (
-                    <div className="w-12 h-12 relative flex-shrink-0 bg-white/5 rounded p-2">
-                      <SafeImage src={cert.logo} alt={cert.issuer} fill className="object-contain" unoptimized />
-                    </div>
-                  )}
-                  <div className="flex-grow">
-                    <h3 className="text-xl font-medium dynamic-text mb-1">{cert.title}</h3>
-                    <div className="text-sm dynamic-text-muted mb-2">{cert.issuer}</div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-widest text-white/50">
-                      <span>{cert.issueDate?.split('-')[0]}</span>
-                      {cert.expiryDate ? <span>— {cert.expiryDate.split('-')[0]}</span> : <span>— No Expiry</span>}
-                    </div>
-                  </div>
-                  {cert.credentialUrl && (
-                    <a href={cert.credentialUrl} target="_blank" rel="noreferrer" className="text-xs uppercase tracking-widest dynamic-primary-text hover:text-white transition-colors">
-                      Verify
-                    </a>
-                  )}
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        )}
+    <section id="testimonials" data-section="testimonials" className="lm-section">
+      <div className="mx-auto w-full max-w-4xl px-5 text-center sm:px-8">
+        <SectionHead index={index} heading={heading} align="center" />
 
-        {sortedAchieves.length > 0 && (
-          <div>
-            <h2 className="text-3xl font-medium dynamic-text mb-12 flex items-center gap-3">
-              <Sparkles size={24} className="dynamic-primary-text" /> Achievements
-            </h2>
-            <div className="space-y-6">
-              {sortedAchieves.map((ach, idx) => (
-                <motion.div key={idx} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="p-6 dynamic-card-bg border dynamic-card-border dynamic-radius">
-                  <div className="text-xs uppercase tracking-widest dynamic-primary-text mb-3">{ach.date?.split('-')[0]}</div>
-                  <h3 className="text-xl font-medium dynamic-text mb-1">{ach.title}</h3>
-                  <div className="text-sm dynamic-text-muted mb-4">{ach.organization}</div>
-                  {ach.description && <p className="text-sm dynamic-text-muted font-light leading-relaxed">{ach.description}</p>}
-                </motion.div>
+        <div
+          className="relative min-h-[19rem]"
+          role="group"
+          aria-roledescription="carousel"
+          aria-label={heading}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") go(1);
+            if (e.key === "ArrowLeft") go(-1);
+          }}
+          tabIndex={0}
+        >
+          <AnimatePresence mode="wait" custom={direction}>
+            <motion.figure
+              key={active}
+              custom={direction}
+              initial={{ opacity: 0, x: direction >= 0 ? 48 : -48 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: direction >= 0 ? -48 : 48 }}
+              transition={{ duration: 0.45, ease: EASE }}
+              className="flex flex-col items-center"
+            >
+              {t?.rating ? (
+                <div
+                  className="mb-7 flex gap-1.5"
+                  aria-label={`Rated ${t.rating} out of 5`}
+                >
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star
+                      key={i}
+                      size={15}
+                      className={i < t.rating ? "lm-accent-text fill-current" : "lm-muted opacity-25"}
+                      aria-hidden
+                    />
+                  ))}
+                </div>
+              ) : null}
+
+              <blockquote className="lm-display lm-text text-[clamp(1.35rem,3.4vw,2.35rem)] leading-snug">
+                “{t?.message}”
+              </blockquote>
+
+              <figcaption className="mt-9 flex flex-col items-center gap-4">
+                <div className="lm-avatar relative h-14 w-14 overflow-hidden">
+                  <SafeImage
+                    src={t?.avatar}
+                    alt=""
+                    fill
+                    className="object-cover"
+                    fallback={<Lettermark name={t?.name} />}
+                  />
+                </div>
+                <div>
+                  <p className="lm-text text-sm font-medium tracking-wide">{t?.name}</p>
+                  {(t?.role || t?.company) && (
+                    <p className="lm-kicker mt-1.5">
+                      {[t?.role, t?.company].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </figcaption>
+            </motion.figure>
+          </AnimatePresence>
+        </div>
+
+        {count > 1 && (
+          <div className="mt-10 flex items-center justify-center gap-6">
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              aria-label="Previous testimonial"
+              className="lm-icon-btn"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div className="flex items-center gap-2">
+              {sorted.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setDirection(i > active ? 1 : -1);
+                    setActive(i);
+                  }}
+                  aria-label={`Testimonial ${i + 1}`}
+                  aria-current={i === active}
+                  className={i === active ? "lm-dot-nav lm-dot-nav-on" : "lm-dot-nav"}
+                />
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label="Next testimonial"
+              className="lm-icon-btn"
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
         )}
-        
       </div>
     </section>
   );
 }
+
+/* ══════════════════════════════════════════════════════════════
+   CONTACT
+   ══════════════════════════════════════════════════════════════ */
+
+function ContactBlock({ profile, socialLinks, contactForm, portfolioId, merged, heading, index }) {
+  const year = new Date().getFullYear();
+  const hasForm = contactForm?.isEnabled && contactForm?.fields?.length > 0;
+  if (!profile && !hasForm) return null;
+
+  const channels = [
+    profile?.email && {
+      href: `mailto:${profile.email}`,
+      icon: Mail,
+      label: "Email",
+      value: profile.email,
+    },
+    profile?.phone && {
+      href: `tel:${String(profile.phone).replace(/\s+/g, "")}`,
+      icon: Phone,
+      label: "Phone",
+      value: profile.phone,
+    },
+    profile?.website && {
+      href: profile.website,
+      icon: Globe,
+      label: "Website",
+      value: hostOf(profile.website),
+      external: true,
+    },
+    profile?.location && { icon: MapPin, label: "Location", value: profile.location },
+  ].filter(Boolean);
+
+  const socialKeys = Object.keys(SOCIAL_META).filter((k) => socialLinks?.[k]);
+  const customLinks = Array.isArray(socialLinks?.customLinks) ? socialLinks.customLinks : [];
+
+  return (
+    <section id="contact" data-section="contact" className="lm-section lm-section-last">
+      <div className="mx-auto w-full max-w-5xl px-5 sm:px-8">
+        <div className="text-center">
+          <p className="lm-kicker mb-6 flex items-center justify-center gap-3">
+            <span className="lm-primary-text">{index}</span>
+            <span className="lm-rule h-px w-10" />
+            <span>{heading}</span>
+          </p>
+          <h2 className="lm-display lm-text text-[clamp(2.5rem,8vw,6rem)]">{heading}</h2>
+          {profile?.availability ? (
+            <div className="mt-8 flex justify-center">
+              <span className="lm-pill">
+                <span className="lm-dot" aria-hidden />
+                {profile.availability}
+              </span>
+            </div>
+          ) : null}
+        </div>
+
+        {channels.length > 0 && (
+          <div className="mt-14 grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-4">
+            {channels.map(({ href, icon: I, label, value, external }) => {
+              const inner = (
+                <>
+                  <span className="lm-icon-badge mb-4">
+                    <I size={16} />
+                  </span>
+                  <span className="lm-kicker">{label}</span>
+                  <span className="lm-text mt-1.5 break-words text-sm">{value}</span>
+                </>
+              );
+              return href ? (
+                <a
+                  key={label}
+                  href={href}
+                  {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+                  className="lm-contact-tile"
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div key={label} className="lm-contact-tile">
+                  {inner}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(socialKeys.length > 0 || customLinks.length > 0) && (
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-2.5">
+            {socialKeys.map((key) => (
+              <a
+                key={key}
+                href={socialLinks[key]}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={SOCIAL_META[key].label}
+                title={SOCIAL_META[key].label}
+                className="lm-social"
+              >
+                <SavedMedia value={SOCIAL_META[key].icon} label={SOCIAL_META[key].label} size={15} />
+              </a>
+            ))}
+            {customLinks.map((link, i) => (
+              <a
+                key={(link?.label || "link") + i}
+                href={link?.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={link?.label || "Link"}
+                title={link?.label || "Link"}
+                className="lm-social lm-social-wide"
+              >
+                <SavedMedia
+                  value={link?.icon}
+                  label={link?.label}
+                  size={15}
+                  fallback={<ExternalLink size={14} />}
+                />
+                {link?.label}
+              </a>
+            ))}
+          </div>
+        )}
+
+        {hasForm ? (
+          <div className="lm-form-shell mx-auto mt-16 max-w-2xl text-left">
+            <ContactFormRenderer portfolioId={portfolioId} contactForm={contactForm} />
+          </div>
+        ) : null}
+
+        <p className="lm-kicker lm-hair-t mt-20 pt-8 text-center opacity-70">
+          © {year} {profile?.name || "Portfolio"}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ROOT VIEW
+   ══════════════════════════════════════════════════════════════ */
+
+export function LumenTemplateView({
+  portfolio,
+  customization = {},
+  isDarkMode = true,
+  previewViewport = null,
+}) {
+  const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
+
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeId, setActiveId] = useState("hero");
+  const [logoFailed, setLogoFailed] = useState(false);
+  const rootRef = useRef(null);
+  const lenisRef = useRef(null);
+  const reduced = useReducedMotion();
+
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.3 });
+
+  const logoUrl = resolvePortfolioLogo(portfolio);
+
+  useEffect(() => {
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        setScrolled(window.scrollY > 64);
+        const sections = document.querySelectorAll("[data-section]");
+        let current = "";
+        sections.forEach((el) => {
+          if (el.getBoundingClientRect().top <= 140) current = el.getAttribute("data-section");
+        });
+        if (current) setActiveId(current);
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [menuOpen]);
+
+  // Lenis inertial scrolling. Skipped inside the editor iframe (it drives its own
+  // scroll) and for reduced-motion users. Loaded lazily so it never blocks paint.
+  useEffect(() => {
+    if (previewViewport || reduced) return;
+    let lenis = null;
+    let frame = 0;
+    let cancelled = false;
+
+    import("lenis").then(({ default: Lenis }) => {
+      if (cancelled) return;
+      lenis = new Lenis({ duration: 1.05, smoothWheel: true, touchMultiplier: 1.6 });
+      lenisRef.current = lenis;
+      const loop = (time) => {
+        lenis.raf(time);
+        frame = window.requestAnimationFrame(loop);
+      };
+      frame = window.requestAnimationFrame(loop);
+    });
+
+    return () => {
+      cancelled = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      lenis?.destroy();
+      lenisRef.current = null;
+    };
+  }, [previewViewport, reduced]);
+
+  const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      if (lenisRef.current) lenisRef.current.scrollTo(el, { offset: -88 });
+      else el.scrollIntoView({ behavior: "smooth" });
+    }
+    setMenuOpen(false);
+  };
+
+  const nav = resolveNavbar(portfolio?.navbar || {}, portfolio, buildAutoNavLinks(portfolio));
+
+  const handleNav = (item) => {
+    const href = String(item?.href || "").trim();
+    if (href.startsWith("#")) return scrollToSection(href.slice(1));
+    if (item?.openInNewTab || /^https?:\/\//i.test(href))
+      window.open(href, "_blank", "noopener,noreferrer");
+    else if (href) window.location.href = href;
+    setMenuOpen(false);
+  };
+
+  const sectionsToRender = getOrderedLiveSections(
+    portfolio?.sectionVisibility,
+    portfolio?.sectionOrder
+  );
+  const visibleIds = sectionsToRender.filter((id) =>
+    isSectionVisible(portfolio?.sectionVisibility, id)
+  );
+  const numbered = visibleIds.filter((id) => id !== "hero");
+  const num = (id) => {
+    const i = numbered.indexOf(id);
+    return i < 0 ? "" : String(i + 1).padStart(2, "0");
+  };
+
+  const titles = portfolio?.sectionTitles || {};
+  const heading = (id, fallback) => getSectionTitle(titles, id, fallback);
+
+  const familyOf = (name, fallback) =>
+    name === "Playfair Display"
+      ? "'Playfair Display',Georgia,serif"
+      : name === "Instrument Serif"
+        ? "'Instrument Serif',Georgia,serif"
+        : name === "Space Grotesk"
+          ? "'Space Grotesk',sans-serif"
+          : name === "Outfit"
+            ? "'Outfit',sans-serif"
+            : name === "DM Sans"
+              ? "'DM Sans',sans-serif"
+              : name === "JetBrains Mono"
+                ? "'JetBrains Mono',ui-monospace,monospace"
+                : fallback;
+
+  const bodyFont = familyOf(merged.fontFamily, "'Inter',system-ui,sans-serif");
+  const displayFont = familyOf(merged.displayFontFamily, bodyFont);
+
+  const scrim = Math.min(1, Math.max(0, Number(merged.heroOverlayStrength) || 0));
+  const scene = String(merged.sceneMode || "Off");
+  const showGrain = scene !== "Off";
+  const show3D = !reduced && ["Particles", "Aurora", "Ribbons"].includes(scene);
+
+  // Ticker copy is drawn from what the portfolio already says it does.
+  const tickerItems = useMemo(() => {
+    const categories = (portfolio?.projects || []).map((p) => p?.category);
+    const serviceTitles = (portfolio?.services || [])
+      .filter((s) => !s?.hidden)
+      .map((s) => s?.title);
+    const skillNames = (portfolio?.skills || []).map((s) => s?.name);
+    return Array.from(
+      new Set([...categories, ...serviceTitles, ...skillNames].filter(Boolean))
+    ).slice(0, 14);
+  }, [portfolio?.projects, portfolio?.services, portfolio?.skills]);
+
+  const sectionMap = {
+    hero: (
+      <HeroBlock
+        key="hero"
+        profile={portfolio?.profile}
+        projects={portfolio?.projects}
+        about={portfolio?.about}
+        scrollToSection={scrollToSection}
+        merged={merged}
+      />
+    ),
+    about: (
+      <AboutBlock
+        key="about"
+        about={portfolio?.about}
+        profile={portfolio?.profile}
+        merged={merged}
+        index={num("about")}
+        heading={heading("about", "About")}
+      />
+    ),
+    skills: (
+      <SkillsBlock
+        key="skills"
+        skills={portfolio?.skills}
+        merged={merged}
+        index={num("skills")}
+        heading={heading("skills", "Capabilities")}
+      />
+    ),
+    projects: (
+      <ProjectsBlock
+        key="projects"
+        projects={portfolio?.projects}
+        merged={merged}
+        index={num("projects")}
+        heading={heading("projects", "Selected Work")}
+      />
+    ),
+    publications: (
+      <PublicationsBlock
+        key="publications"
+        publications={portfolio?.publications}
+        merged={merged}
+        index={num("publications")}
+        heading={heading("publications", "Writing")}
+      />
+    ),
+    services: (
+      <ServicesBlock
+        key="services"
+        services={portfolio?.services}
+        merged={merged}
+        index={num("services")}
+        heading={heading("services", "Services")}
+      />
+    ),
+    experience: (
+      <ExperienceBlock
+        key="experience"
+        experience={portfolio?.experience}
+        merged={merged}
+        index={num("experience")}
+        heading={heading("experience", "Experience")}
+      />
+    ),
+    education: (
+      <EducationBlock
+        key="education"
+        education={portfolio?.education}
+        merged={merged}
+        index={num("education")}
+        heading={heading("education", "Education")}
+      />
+    ),
+    credentials: (
+      <CredentialsBlock
+        key="credentials"
+        certifications={portfolio?.certifications}
+        achievements={portfolio?.achievements}
+        merged={merged}
+        index={num("credentials")}
+        heading={heading("credentials", "Credentials")}
+      />
+    ),
+    testimonials: (
+      <TestimonialsBlock
+        key="testimonials"
+        testimonials={portfolio?.testimonials}
+        merged={merged}
+        index={num("testimonials")}
+        heading={heading("testimonials", "Kind Words")}
+      />
+    ),
+    contact: (
+      <ContactBlock
+        key="contact"
+        profile={portfolio?.profile}
+        socialLinks={portfolio?.socialLinks}
+        contactForm={portfolio?.contactForm}
+        portfolioId={portfolio?.id}
+        merged={merged}
+        index={num("contact")}
+        heading={heading("contact", "Let's work together")}
+      />
+    ),
+  };
+
+  // `overflow-x: clip` rather than `hidden` — hidden makes this element a scroll
+  // container, which silently kills every `position: sticky` inside it.
+  const clamp = previewViewport === "mobile" ? "max-w-[400px] mx-auto" : "";
+
+  return (
+    <div
+      ref={rootRef}
+      data-dark={isDarkMode ? "true" : "false"}
+      className={`lumen-root relative min-h-screen w-full antialiased ${clamp}`}
+      style={{ fontFamily: bodyFont, backgroundColor: merged.backgroundColor, color: merged.textColor }}
+    >
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=Inter:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@200;300;400;500&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@300;400;500&display=swap');
+
+        .lumen-root{
+          --primary:${merged.primaryColor};
+          --secondary:${merged.secondaryColor};
+          --accent:${merged.accentColor};
+          --bg:${merged.backgroundColor};
+          --text:${merged.textColor};
+          --text-muted:${merged.textSecondaryColor};
+          --card-bg:${merged.cardBackgroundColor};
+          --card-border:${merged.cardBorderColor};
+          --soft-surface:${merged.softSurfaceColor};
+          --on-primary:${merged.onPrimaryColor};
+          --radius:${merged.borderRadius};
+          --display:${displayFont};
+          --scrim:${scrim};
+        }
+
+        /* clip, not hidden — overflow:hidden makes this a scroll container and breaks sticky. */
+        .lumen-root{overflow-x:clip}
+        .lumen-root ::selection{background:var(--primary);color:var(--on-primary)}
+        .lumen-root :focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:2px}
+        .lumen-root h1,.lumen-root h2,.lumen-root h3,.lumen-root h4{font-family:var(--display)}
+
+        /* ── type ─────────────────────────────────────────── */
+        .lm-display{font-family:var(--display);font-weight:500;letter-spacing:-0.025em;line-height:1.02}
+        .lm-kicker{font-size:.6875rem;letter-spacing:.26em;text-transform:uppercase;color:var(--text-muted);font-family:${bodyFont};font-weight:500}
+        .lm-text{color:var(--text)!important}
+        .lm-muted{color:var(--text-muted)!important}
+        .lm-primary-text{color:var(--primary)!important}
+        .lm-secondary-text{color:var(--secondary)!important}
+        .lm-accent-text{color:var(--accent)!important}
+        .lm-soft{background-color:var(--soft-surface)!important}
+        .lm-radius{border-radius:var(--radius)}
+
+        /* ── structure ────────────────────────────────────── */
+        .lm-section{position:relative;z-index:1;padding:clamp(4.5rem,9vw,8rem) 0;border-top:1px solid var(--card-border)}
+        .lm-section-last{border-bottom:0}
+        .lm-rule{background:color-mix(in srgb,var(--text-muted) 55%,transparent);display:inline-block}
+        .lm-hair-t{border-top:1px solid var(--card-border)}
+        .lm-hair-b{border-bottom:1px solid var(--card-border)}
+
+        /* ── surfaces ─────────────────────────────────────── */
+        .lm-card{
+          background:var(--card-bg);
+          border:1px solid var(--card-border);
+          border-radius:var(--radius);
+          overflow:hidden;
+          transition:border-color .4s ease, transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s ease;
+        }
+        .lm-card:hover{
+          border-color:color-mix(in srgb,var(--primary) 45%,var(--card-border));
+          transform:translateY(-4px);
+          box-shadow:0 24px 48px -32px color-mix(in srgb,var(--primary) 60%,transparent);
+        }
+        .lm-frame{border:1px solid var(--card-border);border-radius:var(--radius);background:var(--soft-surface)}
+        .lm-panel{background:var(--bg);border-left:1px solid var(--card-border)}
+        .lm-stat-card{
+          background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--radius);
+          padding:1.25rem 1.5rem;backdrop-filter:blur(10px);
+        }
+
+        /* ── controls ─────────────────────────────────────── */
+        .lm-btn-primary{
+          display:inline-flex;align-items:center;gap:.55rem;padding:.8rem 1.5rem;
+          background:var(--primary);color:var(--on-primary);border-radius:var(--radius);
+          font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;font-weight:600;
+          transition:filter .3s ease, transform .3s ease;
+        }
+        .lm-btn-primary:hover{filter:brightness(1.12);transform:translateY(-2px)}
+        .lm-btn-ghost{
+          display:inline-flex;align-items:center;gap:.55rem;padding:.8rem 1.4rem;
+          border:1px solid var(--card-border);color:var(--text);border-radius:var(--radius);
+          font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;font-weight:500;
+          background:color-mix(in srgb,var(--card-bg) 70%,transparent);
+          backdrop-filter:blur(8px);
+          transition:border-color .3s ease,color .3s ease,transform .3s ease;
+        }
+        .lm-btn-ghost:hover{border-color:var(--primary);color:var(--primary);transform:translateY(-2px)}
+        .lm-icon-btn{
+          display:inline-flex;align-items:center;justify-content:center;height:2.75rem;width:2.75rem;
+          border:1px solid var(--card-border);border-radius:9999px;color:var(--text);
+          background:color-mix(in srgb,var(--card-bg) 80%,transparent);backdrop-filter:blur(8px);
+          transition:background .3s ease,color .3s ease,border-color .3s ease;
+        }
+        .lm-icon-btn:hover{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+        .lm-link{
+          display:inline-flex;align-items:center;gap:.4rem;font-size:.6875rem;letter-spacing:.18em;
+          text-transform:uppercase;color:var(--text);font-weight:500;transition:color .25s ease,gap .25s ease;
+        }
+        .lm-link:hover{color:var(--primary);gap:.6rem}
+        .lm-filter{
+          display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border-radius:9999px;
+          border:1px solid var(--card-border);color:var(--text-muted);
+          font-size:.6875rem;letter-spacing:.16em;text-transform:uppercase;
+          transition:all .3s ease;
+        }
+        .lm-filter:hover{color:var(--text);border-color:color-mix(in srgb,var(--primary) 55%,var(--card-border))}
+        .lm-filter-on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+        .lm-dot-nav{height:.4rem;width:.4rem;border-radius:9999px;background:color-mix(in srgb,var(--text-muted) 45%,transparent);transition:all .3s ease}
+        .lm-dot-nav:hover{background:var(--text-muted)}
+        .lm-dot-nav-on{width:1.6rem;background:var(--primary)}
+
+        /* ── chips, tags, badges ──────────────────────────── */
+        .lm-chip{
+          display:inline-flex;align-items:center;gap:.45rem;padding:.35rem .7rem;border-radius:9999px;
+          background:var(--soft-surface);color:var(--text);font-size:.72rem;letter-spacing:.02em;
+          border:1px solid var(--card-border);
+        }
+        .lm-tag{
+          display:inline-flex;align-items:center;padding:.3rem .65rem;border-radius:2px;
+          border:1px solid var(--card-border);color:var(--text-muted);
+          font-size:.625rem;letter-spacing:.18em;text-transform:uppercase;
+        }
+        .lm-badge{
+          display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .6rem;border-radius:9999px;
+          background:color-mix(in srgb,var(--bg) 72%,transparent);color:var(--text);
+          border:1px solid color-mix(in srgb,var(--text) 18%,transparent);
+          backdrop-filter:blur(10px);
+          font-size:.625rem;letter-spacing:.18em;text-transform:uppercase;
+        }
+        .lm-pill{
+          display:inline-flex;align-items:center;gap:.55rem;padding:.45rem .95rem;border-radius:9999px;
+          background:color-mix(in srgb,var(--bg) 65%,transparent);color:var(--text);
+          border:1px solid color-mix(in srgb,var(--text) 18%,transparent);backdrop-filter:blur(10px);
+          font-size:.6875rem;letter-spacing:.2em;text-transform:uppercase;width:fit-content;
+        }
+        .lm-dot{height:.45rem;width:.45rem;border-radius:9999px;background:var(--primary);box-shadow:0 0 0 0 var(--primary);animation:lm-pulse 2.4s infinite}
+        @keyframes lm-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--primary) 60%,transparent)}70%{box-shadow:0 0 0 .5rem transparent}100%{box-shadow:0 0 0 0 transparent}}
+        .lm-meta{display:inline-flex;align-items:center;gap:.5rem;color:var(--text-muted);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase}
+        .lm-icon-badge{
+          display:inline-flex;align-items:center;justify-content:center;height:2rem;width:2rem;flex:none;
+          border-radius:calc(var(--radius) + 2px);background:var(--soft-surface);
+          border:1px solid var(--card-border);color:var(--primary);
+        }
+        .lm-icon-badge-lg{height:3.25rem;width:3.25rem;border-radius:9999px}
+
+        /* ── media ────────────────────────────────────────── */
+        .lm-cover{background:var(--soft-surface);display:block;border-radius:0}
+        .lm-cover-veil{background:linear-gradient(to top,color-mix(in srgb,var(--bg) 80%,transparent),transparent 55%);opacity:.85;transition:opacity .5s ease}
+        .lm-card:hover .lm-cover-veil{opacity:.35}
+        .lm-open{
+          display:inline-flex;align-items:center;justify-content:center;height:2.25rem;width:2.25rem;border-radius:9999px;
+          background:var(--primary);color:var(--on-primary);opacity:0;transform:translateY(8px);
+          transition:opacity .35s ease,transform .35s ease;
+        }
+        .lm-card:hover .lm-open{opacity:1;transform:translateY(0)}
+        .lm-play{
+          display:inline-flex;align-items:center;justify-content:center;height:3.5rem;width:3.5rem;border-radius:9999px;
+          background:color-mix(in srgb,var(--bg) 55%,transparent);color:var(--text);
+          border:1px solid color-mix(in srgb,var(--text) 25%,transparent);backdrop-filter:blur(8px);
+        }
+        .lm-thumb{
+          border:1px solid var(--card-border);border-radius:calc(var(--radius) / 1.5);background:var(--soft-surface);
+          transition:border-color .3s ease,transform .3s ease;
+        }
+        .lm-thumb:hover{border-color:var(--primary);transform:translateY(-2px)}
+        .lm-more{color:var(--text-muted);font-size:.6875rem;letter-spacing:.1em}
+        .lm-logo{border:1px solid var(--card-border);border-radius:calc(var(--radius) / 1.5);background:var(--soft-surface)}
+        .lm-avatar{border-radius:9999px;border:1px solid var(--card-border);background:var(--soft-surface)}
+        .lm-ring-primary{outline:2px solid var(--primary);outline-offset:1px}
+
+        /* ── progress bars ────────────────────────────────── */
+        .lm-track{height:2px;width:100%;background:var(--soft-surface);border-radius:9999px;overflow:hidden}
+        .lm-track-fill{display:block;height:100%;background:linear-gradient(90deg,var(--primary),var(--accent));border-radius:9999px}
+
+        /* ── timeline ─────────────────────────────────────── */
+        .lm-timeline{position:relative;margin-left:.35rem;padding-left:2rem;border-left:1px solid var(--card-border)}
+        .lm-timeline-item{position:relative;padding-bottom:3.5rem}
+        .lm-timeline-item:last-child{padding-bottom:0}
+        .lm-timeline-dot{
+          position:absolute;left:-2.44rem;top:.4rem;height:.6rem;width:.6rem;border-radius:9999px;
+          background:var(--primary);box-shadow:0 0 0 4px var(--bg);
+        }
+
+        /* ── contact ──────────────────────────────────────── */
+        .lm-contact-tile{
+          display:flex;flex-direction:column;align-items:flex-start;padding:1.75rem;
+          background:var(--card-bg);outline:1px solid var(--card-border);
+          transition:background .3s ease,transform .3s ease;
+        }
+        .lm-contact-tile:hover{background:var(--soft-surface);transform:translateY(-2px)}
+        .lm-social{
+          display:inline-flex;align-items:center;justify-content:center;height:2.5rem;width:2.5rem;
+          border:1px solid var(--card-border);border-radius:9999px;color:var(--text-muted);
+          transition:all .3s ease;
+        }
+        .lm-social:hover{background:var(--primary);color:var(--on-primary);border-color:var(--primary);transform:translateY(-2px)}
+        .lm-social-wide{width:auto;gap:.5rem;padding:0 1rem;font-size:.6875rem;letter-spacing:.16em;text-transform:uppercase}
+
+        /* ── overlays ─────────────────────────────────────── */
+        .lm-overlay{background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(20px)}
+        .lm-hero-scrim{
+          background:
+            linear-gradient(to top,var(--bg) 2%,color-mix(in srgb,var(--bg) calc(var(--scrim) * 100%),transparent) 46%,color-mix(in srgb,var(--bg) calc(var(--scrim) * 55%),transparent) 100%),
+            linear-gradient(to right,color-mix(in srgb,var(--bg) calc(var(--scrim) * 70%),transparent),transparent 65%);
+        }
+        .lm-hero-glow{
+          background:
+            radial-gradient(60% 55% at 12% 8%,color-mix(in srgb,var(--primary) 26%,transparent),transparent 70%),
+            radial-gradient(45% 45% at 88% 30%,color-mix(in srgb,var(--secondary) 24%,transparent),transparent 70%),
+            radial-gradient(60% 50% at 50% 100%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%);
+        }
+
+        /* ── texture layers ───────────────────────────────── */
+        .lm-grain::before{
+          content:"";position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.22;mix-blend-mode:overlay;
+          background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.5'/></svg>");
+        }
+        /* ── marquee ──────────────────────────────────────── */
+        .lm-marquee{
+          position:relative;z-index:1;display:flex;width:100%;overflow:hidden;
+          border-top:1px solid var(--card-border);border-bottom:1px solid var(--card-border);
+          padding:1.15rem 0;background:color-mix(in srgb,var(--card-bg) 55%,transparent);
+          -webkit-mask-image:linear-gradient(90deg,transparent,black 8%,black 92%,transparent);
+          mask-image:linear-gradient(90deg,transparent,black 8%,black 92%,transparent);
+        }
+        .lm-marquee-run{
+          display:flex;flex:none;align-items:center;gap:2.5rem;padding-right:2.5rem;
+          animation:lm-scroll var(--lm-marquee-speed,38s) linear infinite;will-change:transform;
+        }
+        .lm-marquee:hover .lm-marquee-run{animation-play-state:paused}
+        .lm-marquee-item{
+          display:inline-flex;align-items:center;gap:2.5rem;white-space:nowrap;color:var(--text);
+          font-family:var(--display);font-size:clamp(1rem,2vw,1.5rem);letter-spacing:-.01em;
+        }
+        .lm-marquee-star{color:var(--primary);font-size:.7em}
+        @keyframes lm-scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+
+        /* ── spotlight + tilt ─────────────────────────────── */
+        .lm-spotlight{position:relative;transform-style:preserve-3d}
+        .lm-spotlight::after{
+          content:"";position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;
+          border-radius:inherit;transition:opacity .4s ease;
+          background:radial-gradient(30rem 30rem at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--primary) 16%,transparent),transparent 62%);
+        }
+        .lm-spotlight:hover::after{opacity:1}
+        .lm-tilt{
+          transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+          transition:transform .35s cubic-bezier(.22,1,.36,1);
+        }
+
+        /* ── sticky stack ─────────────────────────────────── */
+        .lm-stack{display:flex;flex-direction:column;gap:clamp(1.5rem,4vw,3rem)}
+        .lm-stack-item{position:sticky}
+        .lm-stack-card{transform-origin:center top;overflow:hidden}
+        .lm-stack-card .lm-cover{border-radius:0}
+
+        /* ── navigation ───────────────────────────────────── */
+        .lm-nav-shell{
+          display:flex;align-items:center;justify-content:space-between;gap:1.5rem;
+          border:1px solid transparent;border-radius:9999px;padding:.55rem .55rem .55rem 1rem;
+          transition:all .5s cubic-bezier(.22,1,.36,1);
+        }
+        .lm-nav-shell[data-scrolled="true"]{
+          background:color-mix(in srgb,var(--card-bg) 88%,transparent);
+          border-color:var(--card-border);
+          backdrop-filter:blur(18px);
+          box-shadow:0 18px 40px -30px color-mix(in srgb,var(--text) 60%,transparent);
+        }
+        .lm-nav-link{
+          position:relative;padding:.4rem .1rem;color:var(--text-muted);
+          font-size:.6875rem;letter-spacing:.18em;text-transform:uppercase;transition:color .3s ease;
+        }
+        .lm-nav-link::after{
+          content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--primary);
+          transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.22,1,.36,1);
+        }
+        .lm-nav-link:hover{color:var(--text)}
+        .lm-nav-link[data-active="true"]{color:var(--text)}
+        .lm-nav-link[data-active="true"]::after{transform:scaleX(1)}
+        .lm-progress{position:fixed;top:0;left:0;right:0;height:2px;transform-origin:0%;background:var(--primary);z-index:60}
+        /* This block ships after Tailwind, so .lm-* display rules outrank its hidden/lg:hidden utilities. */
+        @media (max-width:639px){.lm-hide-mobile{display:none!important}}
+        @media (min-width:1024px){.lm-hide-desktop{display:none!important}}
+        .lm-menu{background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(24px)}
+        .lm-menu-link{
+          font-family:var(--display);font-size:clamp(1.9rem,9vw,3.25rem);line-height:1.05;
+          color:var(--text-muted);transition:color .3s ease;
+        }
+        .lm-menu-link:hover,.lm-menu-link[data-active="true"]{color:var(--primary)}
+
+        /* ── contact form re-skin (ContactFormRenderer ships slate/violet) ── */
+        #contact form input,
+        #contact form textarea,
+        #contact form select{
+          background-color:var(--soft-surface)!important;
+          border-color:var(--card-border)!important;
+          color:var(--text)!important;
+          border-radius:calc(var(--radius) + 4px)!important;
+        }
+        #contact form input::placeholder,
+        #contact form textarea::placeholder{color:var(--text-muted)!important;opacity:.75}
+        #contact form input:focus,
+        #contact form textarea:focus,
+        #contact form select:focus{
+          border-color:var(--primary)!important;
+          box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 20%,transparent)!important;
+        }
+        #contact form label{color:var(--text)!important}
+        #contact form label span,
+        #contact form p{color:var(--text-muted)!important}
+        #contact form button[type="submit"]{
+          background-color:var(--primary)!important;color:var(--on-primary)!important;
+          border-radius:9999px!important;letter-spacing:.12em;text-transform:uppercase;
+        }
+        #contact form button[type="submit"]:hover{filter:brightness(1.1)}
+        #contact form label[class*="border-dashed"]{
+          border-color:var(--card-border)!important;
+          background-color:var(--soft-surface)!important;
+          color:var(--text-muted)!important;
+        }
+        #contact form label[class*="border-dashed"]:hover{border-color:var(--primary)!important}
+        #contact form label[class*="border-dashed"] svg{color:var(--primary)!important}
+        #contact form div[class*="rounded-lg"]{
+          background-color:var(--soft-surface)!important;color:var(--text)!important;
+        }
+        #contact form input[type="radio"],
+        #contact form input[type="checkbox"]{accent-color:var(--primary)}
+
+        @media (prefers-reduced-motion: reduce){
+          .lumen-root *,.lumen-root *::before,.lumen-root *::after{
+            animation:none!important;transition:none!important;scroll-behavior:auto!important;
+          }
+          .lm-marquee{-webkit-mask-image:none;mask-image:none}
+          .lm-marquee-run:nth-child(2){display:none}
+          .lm-marquee{overflow-x:auto}
+          .lm-tilt{transform:none!important}
+          .lm-stack-item{position:static}
+        }
+        /* Tilt is a mouse affordance; on touch it only causes layout jitter. */
+        @media (hover:none){
+          .lm-tilt{transform:none}
+          .lm-spotlight::after{display:none}
+        }
+      `}</style>
+
+      {show3D ? (
+        <LumenScene
+          mode={scene}
+          colorA={merged.primaryColor}
+          colorB={merged.secondaryColor}
+          colorC={merged.accentColor}
+        />
+      ) : null}
+      {showGrain ? <div className="lm-grain" aria-hidden /> : null}
+
+      <motion.div className="lm-progress" style={{ scaleX: progress }} aria-hidden />
+
+      {/* ── Navigation ─────────────────────────────────────── */}
+      <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <nav className="lm-nav-shell" data-scrolled={scrolled ? "true" : "false"}>
+            <button
+              type="button"
+              onClick={() => scrollToSection("hero")}
+              aria-label={nav.logoText || "Back to top"}
+              className="flex min-w-0 items-center gap-3"
+            >
+              {!logoFailed ? (
+                <span className="lm-logo relative h-9 w-9 shrink-0 overflow-hidden rounded-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={logoUrl}
+                    alt=""
+                    className="h-full w-full object-contain p-1.5"
+                    onError={() => setLogoFailed(true)}
+                  />
+                </span>
+              ) : (
+                <span className="lm-icon-badge rounded-full text-[11px] tracking-widest">
+                  {initialsOf(nav.logoText || portfolio?.profile?.name)}
+                </span>
+              )}
+              <span className="lm-display lm-text truncate text-base tracking-tight sm:text-lg">
+                {nav.logoText}
+              </span>
+            </button>
+
+            <div className="hidden items-center gap-7 lg:flex">
+              {nav.navLinks.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleNav(link)}
+                  data-active={
+                    String(link.href || "").slice(1) === activeId ? "true" : "false"
+                  }
+                  className="lm-nav-link"
+                >
+                  {link.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {nav.showCta && nav.ctaLabel ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleNav({ href: nav.ctaHref, openInNewTab: nav.ctaOpenInNewTab })
+                  }
+                  data-analytics-event="contact_click"
+                  data-analytics-label="Nav — CTA"
+                  className="lm-btn-primary lm-hide-mobile !px-5 !py-2.5"
+                >
+                  {nav.ctaLabel}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open menu"
+                aria-expanded={menuOpen}
+                className="lm-icon-btn lm-hide-desktop"
+              >
+                <Menu size={18} />
+              </button>
+            </div>
+          </nav>
+        </div>
+      </header>
+
+      {/* ── Mobile menu ────────────────────────────────────── */}
+      <AnimatePresence>
+        {menuOpen ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="lm-menu fixed inset-0 z-[70] flex flex-col p-6 sm:p-10"
+          >
+            <div className="flex items-center justify-between">
+              <span className="lm-kicker">{nav.logoText}</span>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close menu"
+                className="lm-icon-btn"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex flex-1 flex-col justify-center gap-3">
+              {nav.navLinks.map((link, i) => (
+                <motion.button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleNav(link)}
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: EASE }}
+                  data-active={String(link.href || "").slice(1) === activeId ? "true" : "false"}
+                  className="lm-menu-link text-left"
+                >
+                  <span className="lm-kicker mr-4 align-middle opacity-50">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  {link.label}
+                </motion.button>
+              ))}
+            </div>
+
+            {nav.showCta && nav.ctaLabel ? (
+              <button
+                type="button"
+                onClick={() => handleNav({ href: nav.ctaHref, openInNewTab: nav.ctaOpenInNewTab })}
+                data-analytics-event="contact_click"
+                data-analytics-label="Mobile Nav — CTA"
+                className="lm-btn-primary w-full justify-center"
+              >
+                {nav.ctaLabel}
+                <ArrowRight size={15} />
+              </button>
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <main className="relative z-10 flex w-full flex-col">
+        {visibleIds.map((id) => (
+          <React.Fragment key={id}>
+            {sectionMap[id] ?? null}
+            {id === "hero" && tickerItems.length > 2 ? <Marquee items={tickerItems} /> : null}
+          </React.Fragment>
+        ))}
+      </main>
+    </div>
+  );
+}
+
 export default LumenTemplateView;

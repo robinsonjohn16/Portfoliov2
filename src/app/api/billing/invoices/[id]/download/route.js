@@ -12,9 +12,11 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { id } = await params;
+
     await connectDB();
     const invoice = await Invoice.findOne({
-      _id:    params.id,
+      _id:    id,
       userId: session.user.id,
     }).lean();
 

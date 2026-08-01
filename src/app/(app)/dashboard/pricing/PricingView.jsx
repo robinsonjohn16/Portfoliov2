@@ -25,7 +25,7 @@ function useRazorpay() {
     });
   }, []);
 
-  const openCheckout = useCallback(async ({ planId, billing, userName, userEmail, onSuccess, onError }) => {
+  const openCheckout = useCallback(async ({ planId, billing, userName, userEmail, onSuccess, onError, onDismiss }) => {
     const loaded = await loadScript();
     if (!loaded) { onError?.("Could not load Razorpay. Check your connection."); return; }
 
@@ -44,6 +44,7 @@ function useRazorpay() {
         description: `${planId} plan — ${billing}`,
         prefill: { name: userName, email: userEmail },
         theme: { color: "#4f5fe0" },
+        modal: { ondismiss: () => onDismiss?.() },
         handler: async (response) => {
           const verify = await fetch("/api/payments/razorpay/verify", {
             method: "POST",
@@ -84,6 +85,7 @@ function useRazorpay() {
       order_id: order.orderId,
       prefill: { name: userName, email: userEmail },
       theme: { color: "#4f5fe0" },
+      modal: { ondismiss: () => onDismiss?.() },
       handler: async (response) => {
         const verify = await fetch("/api/payments/razorpay/verify", {
           method: "POST",
@@ -313,6 +315,8 @@ export default function PricingView() {
           setUpgrading(null);
           showToast(msg || "Payment failed.", "error");
         },
+        // User closed the checkout modal — clear the spinner, stay quiet
+        onDismiss: () => setUpgrading(null),
       });
     } catch {
       setUpgrading(null);

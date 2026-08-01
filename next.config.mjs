@@ -2,6 +2,16 @@
 const nextConfig = {
   devIndicators: false,
 
+  // Serve the static bundles in public/<name> at /<name>
+  // (Next does not resolve directory index.html on its own).
+  async rewrites() {
+    return [
+      { source: "/dungyov", destination: "/dungyov/index.html" },
+      { source: "/test2", destination: "/test2/index.html" },
+      { source: "/test", destination: "/test/index.html" },
+    ];
+  },
+
   turbopack: {
     root: process.cwd(),
   },

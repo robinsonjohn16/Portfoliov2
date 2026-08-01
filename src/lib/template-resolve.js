@@ -50,7 +50,10 @@ export async function resolveTemplateId(value, Template) {
     return doc._id;
   }
 
-  return getDefaultTemplateId(Template);
+  // Explicit id/name was given but missing — don't silently pin callers to elegance.
+  const err = new Error(`Template not found: ${str}`);
+  err.code = "TEMPLATE_NOT_FOUND";
+  throw err;
 }
 
 /**

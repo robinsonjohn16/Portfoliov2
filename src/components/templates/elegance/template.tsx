@@ -3,11 +3,16 @@ import EleganceNavigation from "./Navigation.client";
 import IconifyIcon from "./IconifyIcon.client";
 import OrgLogo from "./OrgLogo.client";
 import CustomLinkIcon from "./CustomLinkIcon.client";
+import ContactFormRenderer from "@/components/ui/ContactFormRenderer";
 import { getTemplateIcon, SOCIAL_ORDER } from "@/lib/template-icons";
 import { resolveIconFromLabelSync } from "@/lib/icon-suggest";
-import { isSectionVisible, getSectionTitle } from "@/lib/portfolio-sections";
+import {
+  isSectionVisible,
+  getSectionTitle,
+  getOrderedLiveSections,
+} from "@/lib/portfolio-sections";
 import { buildAutoNavLinks, resolveNavbar } from "@/lib/navbar";
-import { getPortfolioBrandAssets, resolvePortfolioLogo } from "@/lib/portfolio-brand-assets";
+import { resolvePortfolioLogo, getPortfolioBrandAssets } from "@/lib/portfolio-brand-assets";
 import { ELEGANCE_DEFAULT_CUSTOMIZATION } from "@/lib/template-customization";
 
 function initials(name = "") {
@@ -35,11 +40,65 @@ function buildRange(start?: string, end?: string, current = false) {
   const from = formatDate(start);
   const to = current ? "Present" : formatDate(end);
 
-  if (from && to) return `${from} - ${to}`;
+  if (from && to) return `${from} — ${to}`;
   return from || to || "";
 }
 
-function SectionTitle({
+/** Editor arrays carry an `order` field the old template ignored. */
+function byOrder<T extends { order?: number }>(list: unknown): T[] {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0));
+}
+
+function isUrl(value?: string) {
+  return typeof value === "string" && /^https?:\/\//i.test(value.trim());
+}
+
+/** YouTube / Vimeo share links -> embeddable src. Anything else stays a link. */
+function toEmbedUrl(url?: string) {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+
+  const youtube = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/i
+  );
+  if (youtube) return `https://www.youtube.com/embed/${youtube[1]}`;
+
+  const vimeo = trimmed.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`;
+
+  return "";
+}
+
+function normalizeTextItem(item: unknown) {
+  if (typeof item === "string") return item;
+  if (item && typeof item === "object") {
+    const record = item as Record<string, unknown>;
+    return String(record.text ?? record.name ?? record.description ?? "");
+  }
+  return "";
+}
+
+/** PLATFORM_REGISTRY in template-icons has no phone entry. */
+function PhoneIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .3 1.9.6 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.1a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.8.6a2 2 0 0 1 1.7 2z" />
+    </svg>
+  );
+}
+
+function SectionHead({
   eyebrow,
   title,
   description,
@@ -49,23 +108,35 @@ function SectionTitle({
   description?: string;
 }) {
   return (
-    <div className="eg-section-head">
-      {eyebrow ? <p className="eg-eyebrow">{eyebrow}</p> : null}
+    <header className="eg-section-head">
+      <div className="eg-section-marker">
+        {/* Numbered by a CSS counter so a custom sectionOrder stays in sequence. */}
+        <span className="eg-section-index" aria-hidden="true" />
+        {eyebrow ? <span className="eg-eyebrow">{eyebrow}</span> : null}
+      </div>
       <h2 className="eg-title">{title}</h2>
       {description ? <p className="eg-section-desc">{description}</p> : null}
-    </div>
+    </header>
   );
 }
 
-function SkillIcon({ icon, name }: { icon?: string; name?: string }) {
+function Rating({ value }: { value?: number | null }) {
+  const score = Math.round(Number(value) || 0);
+  if (!score || score < 1) return null;
+  const capped = Math.min(score, 5);
+
   return (
-    <IconifyIcon
-      icon={icon}
-      label={name}
-      size={18}
-      className="eg-skill-icon"
-      fallback={<span aria-hidden="true" className="eg-skill-dot" />}
-    />
+    <div className="eg-rating" aria-label={`${capped} out of 5`}>
+      {Array.from({ length: 5 }).map((_, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          className={index < capped ? "eg-star eg-star-on" : "eg-star"}
+        >
+          ★
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -87,24 +158,17 @@ export function EleganceTemplateView({
   const {
     profile = {},
     about = {},
-    skills = [],
-    experience = [],
-    education = [],
-    projects = [],
     socialLinks = {},
-    testimonials = [],
-    certifications = [],
-    achievements = [],
-    publications = [],
-    services = [],
     sectionVisibility = {},
     sectionTitles = {},
+    sectionOrder = [],
     navbar: navbarConfig = {},
+    contactForm = {},
     title = "",
   } = portfolio || {};
 
+  const portfolioId = String(portfolio?.id || portfolio?._id || "");
   const portfolioLogo = resolvePortfolioLogo(portfolio);
-  const showSection = (id: string) => isSectionVisible(sectionVisibility, id);
   const heading = (id: string, fallback: string) =>
     getSectionTitle(sectionTitles, id, fallback);
 
@@ -113,52 +177,42 @@ export function EleganceTemplateView({
     ...(customization && typeof customization === "object" ? customization : {}),
   };
 
-  const experienceItems = Array.isArray(experience)
-    ? experience.filter((item) => item?.role || item?.title || item?.company || item?.description)
-    : [];
-  const educationItems = Array.isArray(education)
-    ? education.filter((item) => item?.degree || item?.institution || item?.school || item?.description || item?.details)
-    : [];
-  const projectItems = Array.isArray(projects)
-    ? projects.filter((item) => item?.title || item?.description || item?.liveUrl || item?.link || item?.url || item?.githubUrl)
-    : [];
-  const testimonialItems = Array.isArray(testimonials)
-    ? testimonials.filter((item) => item?.message || item?.name)
-    : [];
-  const certificationItems = Array.isArray(certifications)
-    ? certifications.filter((item) => item?.title)
-    : [];
-  const achievementItems = Array.isArray(achievements)
-    ? achievements.filter((item) => item?.title)
-    : [];
-  const publicationItems = Array.isArray(publications)
-    ? publications.filter((item) => item?.title)
-    : [];
-  const serviceItems = Array.isArray(services)
-    ? services.filter((item) => item?.title)
-    : [];
+  type SkillItem = { name?: string; level?: string; category?: string; icon?: string; order?: number };
+
+  const experienceItems = byOrder<any>(portfolio?.experience).filter(
+    (item) => item?.role || item?.title || item?.company || item?.description
+  );
+  const educationItems = byOrder<any>(portfolio?.education).filter(
+    (item) => item?.degree || item?.institution || item?.school || item?.description || item?.details
+  );
+  const projectItems = byOrder<any>(portfolio?.projects).filter(
+    (item) => item?.title || item?.description || item?.liveUrl || item?.link || item?.url || item?.githubUrl
+  );
+  const testimonialItems = byOrder<any>(portfolio?.testimonials).filter(
+    (item) => item?.message || item?.name
+  );
+  const certificationItems = byOrder<any>(portfolio?.certifications).filter((item) => item?.title);
+  const achievementItems = byOrder<any>(portfolio?.achievements).filter((item) => item?.title);
+  const publicationItems = byOrder<any>(portfolio?.publications).filter((item) => item?.title);
+  // `hidden` is an editor toggle the old template never honoured.
+  const serviceItems = byOrder<any>(portfolio?.services).filter(
+    (item) => item?.title && !item?.hidden
+  );
+  const skillItems = byOrder<SkillItem>(portfolio?.skills).filter((skill) => skill?.name);
+
   const languageItems = Array.isArray(profile?.languages)
-    ? profile.languages.filter((item) => item?.name)
+    ? profile.languages.filter((item: any) => item?.name)
     : [];
   const customLinks = Array.isArray(socialLinks?.customLinks)
-    ? socialLinks.customLinks.filter((link) => link?.url)
+    ? socialLinks.customLinks.filter((link: any) => link?.url)
     : [];
 
-  const skillItems = Array.isArray(skills)
-    ? skills.filter((skill) => skill?.name)
-    : [];
-
-  type SkillItem = { name?: string; level?: string; category?: string; icon?: string };
-
-  const skillsByCategory = skillItems.reduce<Record<string, SkillItem[]>>(
-    (groups, skill) => {
-      const category = (skill?.category || "General").trim() || "General";
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(skill);
-      return groups;
-    },
-    {}
-  );
+  const skillsByCategory = skillItems.reduce<Record<string, SkillItem[]>>((groups, skill) => {
+    const category = (skill?.category || "General").trim() || "General";
+    if (!groups[category]) groups[category] = [];
+    groups[category].push(skill);
+    return groups;
+  }, {});
 
   const aboutHighlights = Array.isArray(about?.highlights)
     ? about.highlights.filter(Boolean)
@@ -166,8 +220,17 @@ export function EleganceTemplateView({
   const hasSocial = Object.entries(socialLinks).some(
     ([key, value]) => key !== "customLinks" && Boolean(value)
   );
+  const contactFormEnabled = Boolean(
+    contactForm?.isEnabled && Array.isArray(contactForm?.fields) && contactForm.fields.length
+  );
   const hasContact = Boolean(
-    hasSocial || customLinks.length || profile?.email || profile?.phone || profile?.website
+    hasSocial ||
+      customLinks.length ||
+      profile?.email ||
+      profile?.phone ||
+      profile?.website ||
+      profile?.location ||
+      contactFormEnabled
   );
 
   const autoNavLinks = buildAutoNavLinks(portfolio);
@@ -187,98 +250,95 @@ export function EleganceTemplateView({
   const bodyFontStack = mergedCustomization.bodyFont
     ? `'${mergedCustomization.bodyFont}', `
     : "";
+  const baseFontSize = String(mergedCustomization.fontSize || "16").replace(/[^0-9.]/g, "") || "16";
 
+  /**
+   * Light tokens come from customization; dark tokens are derived from the same
+   * accent so every surface below can be expressed as a mix of --eg-bg/--eg-ink
+   * and both themes resolve automatically.
+   */
   const customVars = `
     .eg-root {
       --eg-accent: ${mergedCustomization.primaryColor};
-      --eg-accent-strong: ${mergedCustomization.secondaryColor};
-      --eg-bg: ${mergedCustomization.backgroundColor};
-      --eg-ink: ${mergedCustomization.textColor};
-      --eg-ink-soft: ${mergedCustomization.textMutedColor};
-      --eg-border: color-mix(in oklab, var(--eg-ink) 8%, transparent);
-      --eg-radius: ${mergedCustomization.borderRadius || "24px"};
-      --eg-font-heading: ${headingFontStack}"Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      --eg-accent-2: ${mergedCustomization.secondaryColor};
+      --eg-bg-light: ${mergedCustomization.backgroundColor};
+      --eg-ink-light: ${mergedCustomization.textColor};
+      --eg-ink-soft-light: ${mergedCustomization.textMutedColor};
+      --eg-bg-dark: color-mix(in oklab, #100E0B 93%, var(--eg-accent));
+      --eg-ink-dark: color-mix(in oklab, #F6F2EB 95%, var(--eg-accent));
+      --eg-ink-soft-dark: color-mix(in oklab, #A0968A 86%, var(--eg-accent));
+      --eg-radius: ${mergedCustomization.borderRadius || "2px"};
+      --eg-font-heading: ${headingFontStack}"Cormorant Garamond", "Iowan Old Style", Georgia, serif;
       --eg-font-body: ${bodyFontStack}"Inter", ui-sans-serif, system-ui, sans-serif;
+      --eg-base-size: ${baseFontSize}px;
+      --eg-leading: ${mergedCustomization.lineHeight || "1.6"};
+      --eg-tracking: ${mergedCustomization.letterSpacing || "0"}em;
     }
   `;
 
-  const heroSummaryParts = [];
-  if (profile?.name && profile?.headline) {
-    heroSummaryParts.push(`I'm ${profile.name}, a ${profile.headline}.`);
-  } else if (profile?.name) {
-    heroSummaryParts.push(`I'm ${profile.name}.`);
-  } else if (profile?.headline) {
-    heroSummaryParts.push(profile.headline);
-  }
-  if (profile?.tagline) {
-    heroSummaryParts.push(profile.tagline);
-  } else if (about?.summary) {
-    heroSummaryParts.push(about.summary);
-  } else if (about?.description) {
-    heroSummaryParts.push(about.description);
-  }
-  const heroSummary = heroSummaryParts.join(" ");
+  /** Runs before paint so a stored dark preference never flashes light. */
+  const noFlashScript = `(function(){try{var r=document.currentScript&&document.currentScript.parentElement;if(!r)return;var s=localStorage.getItem("eg-theme");if(s==="dark"||s==="light"){r.setAttribute("data-theme",s);return;}${
+    isDarkMode
+      ? 'r.setAttribute("data-theme","dark");'
+      : 'if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){r.setAttribute("data-theme","dark");}'
+  }}catch(e){}})();`;
+
+  const displayName = profile?.name || title || "";
+  const heroIntro = profile?.tagline || about?.summary || about?.description || "";
+  const logoName = profile?.name?.split(" ")?.[0] || title || "Portfolio";
+  const year = new Date().getFullYear();
 
   const aboutStats = [
     about?.yearsOfExperience
-      ? {
-          value: `${about.yearsOfExperience}+`,
-          label: "Years Exp.",
-        }
+      ? { value: `${about.yearsOfExperience}+`, label: "Years of practice" }
       : null,
-    projectItems.length
-      ? {
-          value: `${projectItems.length}+`,
-          label: "Projects",
-        }
-      : null,
+    projectItems.length ? { value: `${projectItems.length}`, label: "Selected works" } : null,
+    experienceItems.length ? { value: `${experienceItems.length}`, label: "Engagements" } : null,
+    testimonialItems.length ? { value: `${testimonialItems.length}`, label: "Testimonials" } : null,
   ].filter(Boolean) as Array<{ value: string; label: string }>;
 
-  const logoName = profile?.name?.split(" ")?.[0] || title || "Portfolio";
+  const hasAbout = Boolean(
+    about?.summary ||
+      about?.description ||
+      about?.aboutImage ||
+      aboutHighlights.length ||
+      aboutStats.length ||
+      languageItems.length
+  );
 
-  return (
-    <div className={`eg-root${isDarkMode ? " eg-dark" : ""}${previewClass}`}>
-      <style>{ELEGANCE_CSS}</style>
-      <style dangerouslySetInnerHTML={{ __html: customVars }} />
+  /* ── Sections ─────────────────────────────────────────────────── */
 
-      <EleganceNavigation
-        navLinks={navLinks}
-        logoName={logoName}
-        logoUrl={portfolioLogo}
-        navbar={resolvedNavbar}
-      />
+  const heroSection = (
+    <section className="eg-hero" id="hero" data-section="hero" key="hero">
+      <div className="eg-shell eg-hero-inner">
+        <div className="eg-hero-copy">
+          {profile?.availability ? (
+            <p className="eg-availability">
+              <span className="eg-pulse" aria-hidden="true" />
+              {profile.availability}
+            </p>
+          ) : null}
 
-      <div className="eg-ambient-blobs" aria-hidden="true">
-        <div className="eg-blob eg-blob-1" />
-        <div className="eg-blob eg-blob-2" />
-      </div>
+          {displayName ? <h1 className="eg-hero-name">{displayName}</h1> : null}
 
-      {showSection("hero") ? (
-      <section className="eg-hero" id="hero" data-section="hero">
-        <div className="eg-shell">
-          <div className="eg-hero-copy">
-            {profile?.availability ? (
-              <div className="eg-badge-wrap">
-                <span className="eg-badge">{profile.availability}</span>
-              </div>
-            ) : null}
+          {profile?.headline ? (
+            <p className="eg-hero-headline">{profile.headline}</p>
+          ) : null}
 
-            <h1>
-              I design and build{" "}
-              <span className="eg-text-gradient">digital products</span> that scale.
-            </h1>
+          <span className="eg-rule" aria-hidden="true" />
 
-            {heroSummary ? <p className="eg-summary">{heroSummary}</p> : null}
+          {heroIntro ? <p className="eg-hero-intro">{heroIntro}</p> : null}
 
+          {(profile?.email || projectItems.length || profile?.resumeUrl) ? (
             <div className="eg-cta-row">
               {profile?.email ? (
                 <a href={`mailto:${profile.email}`} className="eg-btn eg-btn-solid">
-                  Let&apos;s Talk <span className="eg-btn-icon">-&gt;</span>
+                  Get in touch
                 </a>
               ) : null}
               {projectItems.length ? (
                 <a href="#projects" className="eg-btn eg-btn-ghost">
-                  View Work
+                  Selected work
                 </a>
               ) : null}
               {profile?.resumeUrl ? (
@@ -288,596 +348,43 @@ export function EleganceTemplateView({
                   rel="noopener noreferrer"
                   className="eg-btn eg-btn-ghost"
                 >
-                  Resume
+                  Résumé
                 </a>
               ) : null}
-            </div>
-
-            {(profile?.location || profile?.phone || profile?.website) ? (
-              <div className="eg-contact-chips">
-                {profile.location ? <span className="eg-chip">{profile.location}</span> : null}
-                {profile.phone ? <span className="eg-chip">{profile.phone}</span> : null}
-                {profile.website ? (
-                  <a
-                    className="eg-chip eg-chip-link"
-                    href={profile.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Website
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-
-            {hasSocial ? (
-              <div className="eg-socials">
-                {SOCIAL_ORDER.map((key) =>
-                  socialLinks[key] ? (
-                    <a
-                      key={key}
-                      href={socialLinks[key]}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="eg-social-link"
-                      aria-label={key}
-                    >
-                      {getTemplateIcon(key, { size: 20 })}
-                    </a>
-                  ) : null
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          {(profile?.avatar || profile?.name) ? (
-            <div className="eg-hero-photo-wrap">
-              <div className="eg-hero-photo">
-                {profile?.avatar ? (
-                  <Image
-                    src={profile.avatar}
-                    alt={profile?.name || "Profile photo"}
-                    fill
-                    className="eg-avatar"
-                    unoptimized
-                  />
-                ) : (
-                  <div className="eg-avatar-fallback">{initials(profile?.name || title || "P")}</div>
-                )}
-              </div>
-              <div className="eg-photo-decoration" />
             </div>
           ) : null}
-        </div>
-      </section>
-      ) : null}
 
-      <main className="eg-main">
-        {showSection("about") && (about?.summary || about?.description || about?.aboutImage || aboutHighlights.length || aboutStats.length || languageItems.length) ? (
-          <section className="eg-section" id="about" data-section="about">
-            <SectionTitle eyebrow="About" title={heading("about", "The Story So Far")} />
-            <div className="eg-about-grid">
-              <div className="eg-about-content">
-                {about?.summary ? <p className="eg-text-large">{about.summary}</p> : null}
-                {about?.description ? <p className="eg-soft">{about.description}</p> : null}
-              </div>
-              {about?.aboutImage ? (
-                <div className="eg-about-photo">
-                  <Image
-                    src={about.aboutImage}
-                    alt={profile?.name ? `${profile.name} portrait` : "About"}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-              ) : aboutStats.length ? (
-                <div className="eg-about-stats">
-                  {aboutStats.map((item) => (
-                    <div key={item.label} className="eg-stat-card">
-                      <span className="eg-stat-num">{item.value}</span>
-                      <span className="eg-stat-label">{item.label}</span>
-                    </div>
-                  ))}
+          {(profile?.location || profile?.phone || profile?.website) ? (
+            <dl className="eg-hero-meta">
+              {profile.location ? (
+                <div>
+                  <dt>Based in</dt>
+                  <dd>{profile.location}</dd>
                 </div>
               ) : null}
-            </div>
-            {aboutHighlights.length ? (
-              <div className="eg-highlight-list">
-                {aboutHighlights.map((highlight, index) => {
-                  const text =
-                    (typeof highlight === "string" ? highlight : highlight?.text) || "";
-                  const icon =
-                    typeof highlight === "object" && highlight?.icon
-                      ? highlight.icon
-                      : resolveIconFromLabelSync(text);
-                  if (!text.trim()) return null;
-                  return (
-                    <span key={`${text}-${index}`} className="eg-highlight-pill">
-                      {icon ? <IconifyIcon icon={icon} size={14} className="eg-highlight-icon" /> : null}
-                      {text}
-                    </span>
-                  );
-                })}
-              </div>
-            ) : null}
-            {languageItems.length ? (
-              <div className="eg-language-list">
-                {languageItems.map((lang, index) => (
-                  <span key={`${lang.name}-${index}`} className="eg-language-pill">
-                    {lang.name}
-                    {lang.level ? <span className="eg-language-level">{lang.level}</span> : null}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-
-        {showSection("skills") && skillItems.length ? (
-          <section className="eg-section" id="skills" data-section="skills">
-            <SectionTitle eyebrow="Expertise" title={heading("skills", "Skills and Tools")} />
-            <div className="eg-skills-groups">
-              {Object.entries(skillsByCategory).map(([category, categorySkills]) => (
-                <div key={category} className="eg-skill-group">
-                  <h3 className="eg-skill-group-title">{category}</h3>
-                  <div className="eg-skills-bento">
-                    {categorySkills.map((skill, index) => (
-                      <div key={`${category}-${skill.name}-${index}`} className="eg-skill-pill">
-                        <SkillIcon icon={skill.icon} name={skill.name} />
-                        <span className="eg-skill-name">{skill.name}</span>
-                        {skill.level ? (
-                          <span className="eg-skill-level">{skill.level}</span>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
+              {profile.phone ? (
+                <div>
+                  <dt>Phone</dt>
+                  <dd>
+                    <a href={`tel:${String(profile.phone).replace(/\s+/g, "")}`}>{profile.phone}</a>
+                  </dd>
                 </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {showSection("projects") && projectItems.length ? (
-          <section className="eg-section" id="projects" data-section="projects">
-            <SectionTitle
-              eyebrow="Work"
-              title={heading("projects", "Featured Projects")}
-              description="A collection of products built from the ground up."
-            />
-            <div className="eg-projects-list">
-              {projectItems.map((project, index) => {
-                const projectTitle = project?.title || "";
-                const gallery = Array.isArray(project?.images)
-                  ? project.images.filter(Boolean)
-                  : [];
-                const projectImage =
-                  project?.image || project?.thumbnail || gallery[0] || "";
-                const projectLiveUrl =
-                  project?.liveUrl || project?.externalUrl || project?.link || project?.url || "";
-                const projectTechnologies = Array.isArray(project?.technologies)
-                  ? project.technologies.filter(Boolean)
-                  : [];
-                const fallbackIcon = resolveIconFromLabelSync(projectTitle);
-
-                return (
-                <article key={`${projectTitle || "project"}-${index}`} className="eg-project-item">
-                  <div className="eg-project-image-area">
-                    {projectImage ? (
-                      <Image src={projectImage} alt={projectTitle || "Project"} fill unoptimized />
-                    ) : fallbackIcon ? (
-                      <div className="eg-project-icon-fallback">
-                        <IconifyIcon icon={fallbackIcon} size={56} />
-                      </div>
-                    ) : (
-                      <div className="eg-project-placeholder" />
-                    )}
-                  </div>
-                  <div className="eg-project-info">
-                    <div className="eg-project-header">
-                      {projectTitle ? <h3>{projectTitle}</h3> : <span />}
-                      {projectLiveUrl ? (
-                        <a
-                          href={projectLiveUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="eg-external-link"
-                          aria-label={`Open ${projectTitle || "project"}`}
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="w-5 h-5"
-                          >
-                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                            <polyline points="15 3 21 3 21 9" />
-                            <line x1="10" y1="14" x2="21" y2="3" />
-                          </svg>
-                        </a>
-                      ) : null}
-                    </div>
-
-                    {(project?.featured || project?.startDate || project?.endDate || project?.category || project?.client || project?.role) ? (
-                      <div className="eg-project-meta">
-                        {project?.featured ? (
-                          <span className="eg-project-badge">Featured</span>
-                        ) : null}
-                        {project?.category ? (
-                          <span className="eg-project-badge eg-project-badge-muted">{project.category}</span>
-                        ) : null}
-                        {buildRange(project?.startDate, project?.endDate) ? (
-                          <span className="eg-project-date">
-                            {buildRange(project?.startDate, project?.endDate)}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-
-                    {(project?.client || project?.role) ? (
-                      <p className="eg-project-role">
-                        {[project.role, project.client ? `for ${project.client}` : ""].filter(Boolean).join(" ")}
-                      </p>
-                    ) : null}
-
-                    {project?.mediaType === "video" && project?.videoUrl ? (
-                      <div className="eg-project-video">
-                        <a href={project.videoUrl} target="_blank" rel="noopener noreferrer" className="eg-project-video-link">
-                          Watch video
-                        </a>
-                      </div>
-                    ) : null}
-
-                    {project?.description ? <p>{project.description}</p> : null}
-
-                    {gallery.length > 1 ? (
-                      <div className="eg-project-gallery">
-                        {gallery.slice(1, 5).map((img, galleryIndex) => (
-                          <div key={`${img}-${galleryIndex}`} className="eg-project-gallery-thumb">
-                            <Image src={img} alt="" fill unoptimized className="object-cover" />
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-
-                    {projectTechnologies.length ? (
-                      <div className="eg-project-tags">
-                        {projectTechnologies.map((technology, techIndex) => {
-                          const technologyName =
-                            (typeof technology === "string" ? technology : technology?.name) || "";
-                          const technologyIcon =
-                            typeof technology === "object" && technology?.icon
-                              ? technology.icon
-                              : resolveIconFromLabelSync(technologyName);
-                          if (!technologyName) return null;
-                          return (
-                            <span
-                              key={`${technologyName}-${techIndex}`}
-                              className="eg-project-tag"
-                            >
-                              {technologyIcon ? (
-                                <IconifyIcon icon={technologyIcon} size={14} className="eg-project-tag-icon" />
-                              ) : null}
-                              {technologyName}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-
-                    {(projectLiveUrl || project?.githubUrl) ? (
-                      <div className="eg-project-links">
-                        {projectLiveUrl ? (
-                          <a
-                            href={projectLiveUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Live
-                          </a>
-                        ) : null}
-                        {project?.githubUrl ? (
-                          <a
-                            href={project.githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            GitHub
-                          </a>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </article>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {showSection("publications") && publicationItems.length ? (
-          <section className="eg-section" id="publications" data-section="publications">
-            <SectionTitle eyebrow="Writing" title={heading("publications", "Publications")} description="Articles, papers, and published work." />
-            <div className="eg-publications-grid">
-              {publicationItems.map((pub, index) => (
-                <article key={`${pub?.title}-${index}`} className="eg-publication-card">
-                  {pub?.thumbnail ? (
-                    <div className="eg-publication-thumb">
-                      <Image src={pub.thumbnail} alt="" fill unoptimized className="object-cover" />
-                    </div>
-                  ) : null}
-                  <div className="eg-publication-body">
-                    {pub?.title ? <h3>{pub.title}</h3> : null}
-                    {(pub?.publisher || pub?.author) ? (
-                      <p className="eg-soft">
-                        {[pub.publisher, pub.author ? `by ${pub.author}` : ""].filter(Boolean).join(" · ")}
-                      </p>
-                    ) : null}
-                    {pub?.date ? <span className="eg-credential-date">{formatDate(pub.date)}</span> : null}
-                    {pub?.description ? <p className="eg-soft">{pub.description}</p> : null}
-                    {pub?.url ? (
-                      <a href={pub.url} target="_blank" rel="noopener noreferrer" className="eg-credential-link">
-                        Read article
-                      </a>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {showSection("services") && serviceItems.length ? (
-          <section className="eg-section" id="services" data-section="services">
-            <SectionTitle eyebrow="Offerings" title={heading("services", "Services")} description="How I can help you." />
-            <div className="eg-services-grid">
-              {serviceItems.map((service, index) => {
-                const serviceIcon = service?.icon || resolveIconFromLabelSync(service?.title || "");
-                return (
-                  <article key={`${service?.title}-${index}`} className="eg-service-card">
-                    {serviceIcon ? (
-                      <div className="eg-service-icon">
-                        <IconifyIcon icon={serviceIcon} size={24} />
-                      </div>
-                    ) : null}
-                    <div>
-                      {service?.title ? <h3>{service.title}</h3> : null}
-                      {service?.description ? <p className="eg-soft">{service.description}</p> : null}
-                      {(service?.price || service?.priceUnit) ? (
-                        <p className="eg-service-price">
-                          {service.price}
-                          {service.priceUnit ? ` / ${service.priceUnit}` : ""}
-                        </p>
-                      ) : null}
-                      {service?.ctaUrl ? (
-                        <a href={service.ctaUrl} target="_blank" rel="noopener noreferrer" className="eg-credential-link">
-                          Learn more
-                        </a>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {((showSection("experience") && experienceItems.length) || (showSection("education") && educationItems.length)) ? (
-          <div className="eg-resume-grid">
-            {showSection("experience") && experienceItems.length ? (
-              <section className="eg-section" id="experience" data-section="experience">
-                <SectionTitle eyebrow="Career" title={heading("experience", "Experience")} />
-                <div className="eg-timeline-modern">
-                  {experienceItems.map((job, index) => {
-                    const jobRole = job?.role || job?.title || "";
-                    const jobAchievements = Array.isArray(job?.achievements)
-                      ? job.achievements.filter(Boolean)
-                      : [];
-
-                    return (
-                    <div key={`${jobRole || job?.company}-${index}`} className="eg-timeline-node">
-                      <div className="eg-node-dot" />
-                      <div className="eg-node-content">
-                        <div className="eg-node-header">
-                          <OrgLogo logo={job?.logo} label={job?.company} size={48} className="eg-node-logo" fallbackClassName="eg-node-logo eg-node-logo-fallback" />
-                          <div className="eg-node-heading">
-                        {job?.period || buildRange(job?.startDate, job?.endDate, Boolean(job?.currentlyWorking)) ? (
-                          <span className="eg-node-date">
-                            {job.period || buildRange(job?.startDate, job?.endDate, Boolean(job?.currentlyWorking))}
-                          </span>
-                        ) : null}
-                        {jobRole ? <h3>{jobRole}</h3> : null}
-                        {(job?.company || job?.location || job?.type) ? (
-                          <p className="eg-node-company">
-                            {[job.company, job.location, job.type].filter(Boolean).join(" • ")}
-                          </p>
-                        ) : null}
-                          </div>
-                        </div>
-                        {job?.description ? <p className="eg-node-desc">{job.description}</p> : null}
-                        {jobAchievements.length ? (
-                          <ul className="eg-node-achievements">
-                            {jobAchievements.map((item, achievementIndex) => {
-                              const text =
-                                (typeof item === "string" ? item : item?.text || item?.description) || "";
-                              if (!text) return null;
-                              return <li key={`${text}-${achievementIndex}`}>{text}</li>;
-                            })}
-                          </ul>
-                        ) : null}
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null}
-
-            {showSection("education") && educationItems.length ? (
-              <section className="eg-section" id="education" data-section="education">
-                <SectionTitle eyebrow="Learning" title={heading("education", "Education")} />
-                <div className="eg-edu-list">
-                  {educationItems.map((entry, index) => {
-                    const institution = entry?.institution || entry?.school || "";
-                    const description = entry?.description || entry?.details || "";
-
-                    return (
-                    <div key={`${institution || entry?.degree}-${index}`} className="eg-edu-item">
-                      <OrgLogo
-                        logo={entry?.logo}
-                        label={institution}
-                        size={44}
-                        className="eg-edu-logo"
-                        fallbackClassName="eg-edu-logo eg-edu-logo-fallback"
-                      />
-                      <div className="eg-edu-body">
-                      {(entry?.degree || entry?.field) ? (
-                        <h3>
-                          {entry.degree}
-                          {entry.field ? ` in ${entry.field}` : ""}
-                        </h3>
-                      ) : null}
-                      {institution ? (
-                        <p className="eg-edu-school">{institution}</p>
-                      ) : null}
-                      {entry?.period || buildRange(entry?.startDate, entry?.endDate) ? (
-                        <span className="eg-edu-date">
-                          {entry.period || buildRange(entry?.startDate, entry?.endDate)}
-                        </span>
-                      ) : null}
-                      {entry?.location ? <p className="eg-edu-meta">{entry.location}</p> : null}
-                      {entry?.grade ? <p className="eg-edu-meta">Grade: {entry.grade}</p> : null}
-                      {description ? (
-                        <p className="eg-edu-desc">{description}</p>
-                      ) : null}
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null}
-          </div>
-        ) : null}
-
-        {showSection("credentials") && (certificationItems.length || achievementItems.length) ? (
-          <section className="eg-section" id="credentials" data-section="credentials">
-            <SectionTitle eyebrow="Recognition" title={heading("credentials", "Certifications & Achievements")} />
-            <div className="eg-credentials-grid">
-              {certificationItems.map((cert, index) => (
-                <article key={`${cert?.title}-${index}`} className="eg-credential-card">
-                  <OrgLogo
-                    logo={cert?.logo}
-                    label={cert?.issuer || cert?.title}
-                    size={48}
-                    className="eg-credential-logo"
-                    fallbackClassName="eg-credential-logo eg-credential-logo-fallback"
-                  />
-                  <div>
-                    {cert?.title ? <h3>{cert.title}</h3> : null}
-                    {cert?.issuer ? <p className="eg-credential-meta">{cert.issuer}</p> : null}
-                    {cert?.issueDate ? (
-                      <span className="eg-credential-date">Issued {formatDate(cert.issueDate)}</span>
-                    ) : null}
-                    {cert?.credentialUrl ? (
-                      <a
-                        href={cert.credentialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="eg-credential-link"
-                      >
-                        Verify
-                      </a>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-              {achievementItems.map((item, index) => (
-                <article key={`${item?.title}-${index}`} className="eg-credential-card eg-achievement-card">
-                  <div className="eg-achievement-icon" aria-hidden>
-                    {getTemplateIcon("award", { size: 22 })}
-                  </div>
-                  <div>
-                    {item?.title ? <h3>{item.title}</h3> : null}
-                    {item?.organization ? (
-                      <p className="eg-credential-meta">{item.organization}</p>
-                    ) : null}
-                    {item?.date ? (
-                      <span className="eg-credential-date">{formatDate(item.date)}</span>
-                    ) : null}
-                    {item?.description ? <p className="eg-soft">{item.description}</p> : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {showSection("testimonials") && testimonialItems.length ? (
-          <section className="eg-section" id="testimonials" data-section="testimonials">
-            <SectionTitle eyebrow="Voices" title={heading("testimonials", "Testimonials")} />
-            <div className="eg-testimonials-grid">
-              {testimonialItems.map((item, index) => (
-                <article key={`${item?.name || "testimonial"}-${index}`} className="eg-testimonial-card">
-                  {item?.message ? (
-                    <p className="eg-testimonial-message">
-                      &ldquo;{item.message}&rdquo;
-                    </p>
-                  ) : null}
-                  <div className="eg-testimonial-author">
-                    {item?.avatar ? (
-                      <Image
-                        src={item.avatar}
-                        alt={item?.name || "Reviewer"}
-                        width={44}
-                        height={44}
-                        className="eg-testimonial-avatar"
-                        unoptimized
-                      />
-                    ) : (
-                      <div className="eg-testimonial-avatar-fallback">
-                        {initials(item?.name || "T")}
-                      </div>
-                    )}
-                    <div>
-                      {item?.name ? <p className="eg-testimonial-name">{item.name}</p> : null}
-                      {(item?.role || item?.company) ? (
-                        <p className="eg-testimonial-role">
-                          {[item?.role, item?.company].filter(Boolean).join(", ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {showSection("contact") && hasContact ? (
-          <section className="eg-section" id="contact" data-section="contact">
-            <SectionTitle eyebrow="Connect" title={heading("contact", "Find Me Online")} />
-            <div className="eg-connect-links">
-              {profile?.email ? (
-                <a href={`mailto:${profile.email}`} className="eg-connect-item">
-                  {getTemplateIcon("email", { size: 20 })}
-                  <span>Email</span>
-                </a>
               ) : null}
-              {profile?.website ? (
-                <a
-                  href={profile.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="eg-connect-item"
-                >
-                  {getTemplateIcon("website", { size: 20 })}
-                  <span>Website</span>
-                </a>
+              {profile.website ? (
+                <div>
+                  <dt>Website</dt>
+                  <dd>
+                    <a href={profile.website} target="_blank" rel="noopener noreferrer">
+                      {String(profile.website).replace(/^https?:\/\//, "")}
+                    </a>
+                  </dd>
+                </div>
               ) : null}
+            </dl>
+          ) : null}
+
+          {hasSocial ? (
+            <div className="eg-socials">
               {SOCIAL_ORDER.map((key) =>
                 socialLinks[key] ? (
                   <a
@@ -885,53 +392,742 @@ export function EleganceTemplateView({
                     href={socialLinks[key]}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="eg-connect-item"
+                    className="eg-social-link"
+                    aria-label={key}
                   >
-                    {getTemplateIcon(key, { size: 20 })}
-                    <span>{key}</span>
+                    {getTemplateIcon(key, { size: 18 })}
                   </a>
                 ) : null
               )}
-              {customLinks.map((link, index) => (
+            </div>
+          ) : null}
+        </div>
+
+        {(profile?.avatar || displayName) ? (
+          <figure className="eg-hero-figure">
+            <div className="eg-hero-photo">
+              {profile?.avatar ? (
+                <Image
+                  src={profile.avatar}
+                  alt={displayName || "Profile photo"}
+                  fill
+                  className="eg-avatar"
+                  unoptimized
+                />
+              ) : (
+                <div className="eg-avatar-fallback">{initials(displayName || "P")}</div>
+              )}
+            </div>
+            <span className="eg-photo-frame" aria-hidden="true" />
+          </figure>
+        ) : null}
+      </div>
+    </section>
+  );
+
+  const aboutSection = hasAbout ? (
+    <section className="eg-section" id="about" data-section="about" key="about">
+      <SectionHead eyebrow="About" title={heading("about", "The story so far")} />
+      <div className="eg-about-grid">
+        <div className="eg-about-content">
+          {about?.summary ? <p className="eg-lede">{about.summary}</p> : null}
+          {about?.description ? <p className="eg-soft">{about.description}</p> : null}
+
+          {aboutHighlights.length ? (
+            <ul className="eg-highlight-list">
+              {aboutHighlights.map((highlight: any, index: number) => {
+                const text = normalizeTextItem(highlight);
+                if (!text.trim()) return null;
+                const icon =
+                  typeof highlight === "object" && highlight?.icon
+                    ? highlight.icon
+                    : resolveIconFromLabelSync(text);
+                return (
+                  <li key={`${text}-${index}`} className="eg-highlight">
+                    {icon ? (
+                      <IconifyIcon icon={icon} size={15} className="eg-highlight-icon" />
+                    ) : (
+                      <span className="eg-highlight-dot" aria-hidden="true" />
+                    )}
+                    <span>{text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {languageItems.length ? (
+            <div className="eg-languages">
+              <h3 className="eg-minor-head">Languages</h3>
+              <ul>
+                {languageItems.map((lang: any, index: number) => (
+                  <li key={`${lang.name}-${index}`}>
+                    <span className="eg-language-name">{lang.name}</span>
+                    {lang.level ? <span className="eg-language-level">{lang.level}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+
+        <aside className="eg-about-aside">
+          {about?.aboutImage ? (
+            <div className="eg-about-photo">
+              <Image
+                src={about.aboutImage}
+                alt={displayName ? `${displayName} portrait` : "About"}
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            </div>
+          ) : null}
+          {aboutStats.length ? (
+            <dl className="eg-stats">
+              {aboutStats.map((item) => (
+                <div key={item.label} className="eg-stat">
+                  <dt className="eg-stat-num">{item.value}</dt>
+                  <dd className="eg-stat-label">{item.label}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </aside>
+      </div>
+    </section>
+  ) : null;
+
+  const skillsSection = skillItems.length ? (
+    <section className="eg-section" id="skills" data-section="skills" key="skills">
+      <SectionHead eyebrow="Craft" title={heading("skills", "Skills & tools")} />
+      <div className="eg-skill-groups">
+        {Object.entries(skillsByCategory).map(([category, categorySkills]) => (
+          <div key={category} className="eg-skill-group">
+            <h3 className="eg-minor-head">{category}</h3>
+            <ul className="eg-skill-list">
+              {categorySkills.map((skill, index) => (
+                <li key={`${category}-${skill.name}-${index}`} className="eg-skill">
+                  <IconifyIcon
+                    icon={skill.icon}
+                    label={skill.name}
+                    size={16}
+                    className="eg-skill-icon"
+                    fallback={<span aria-hidden="true" className="eg-skill-dot" />}
+                  />
+                  <span className="eg-skill-name">{skill.name}</span>
+                  {skill.level ? <span className="eg-skill-level">{skill.level}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  ) : null;
+
+  const projectsSection = projectItems.length ? (
+    <section className="eg-section" id="projects" data-section="projects" key="projects">
+      <SectionHead
+        eyebrow="Work"
+        title={heading("projects", "Selected work")}
+        description="A considered selection of projects, shipped end to end."
+      />
+      <div className="eg-projects">
+        {projectItems.map((project, index) => {
+          const projectTitle = project?.title || "";
+          const gallery = Array.isArray(project?.images) ? project.images.filter(Boolean) : [];
+          const projectImage = project?.thumbnail || project?.image || gallery[0] || "";
+          const liveUrl =
+            project?.liveUrl || project?.externalUrl || project?.link || project?.url || "";
+          const technologies = Array.isArray(project?.technologies)
+            ? project.technologies.filter(Boolean)
+            : [];
+          const tags = Array.isArray(project?.tags) ? project.tags.filter(Boolean) : [];
+          const fallbackIcon = resolveIconFromLabelSync(projectTitle);
+          const embedUrl =
+            project?.mediaType === "video" ? toEmbedUrl(project?.videoUrl) : "";
+          const range = buildRange(project?.startDate, project?.endDate);
+          const caseStudy = String(project?.caseStudy || "").trim();
+
+          return (
+            <article key={`${projectTitle || "project"}-${index}`} className="eg-project">
+              <span className="eg-project-num" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+
+              <div className="eg-project-media">
+                {embedUrl ? (
+                  <div className="eg-project-video">
+                    <iframe
+                      src={embedUrl}
+                      title={projectTitle || "Project video"}
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : projectImage ? (
+                  <div className="eg-project-frame">
+                    <Image src={projectImage} alt={projectTitle || "Project"} fill unoptimized />
+                  </div>
+                ) : fallbackIcon ? (
+                  <div className="eg-project-frame eg-project-icon">
+                    <IconifyIcon icon={fallbackIcon} size={48} />
+                  </div>
+                ) : (
+                  <div className="eg-project-frame eg-project-placeholder" />
+                )}
+
+                {gallery.length > 1 ? (
+                  <div className="eg-gallery">
+                    {gallery.slice(1, 5).map((img: string, galleryIndex: number) => (
+                      <div key={`${img}-${galleryIndex}`} className="eg-gallery-thumb">
+                        <Image src={img} alt="" fill unoptimized className="object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="eg-project-body">
+                {(project?.featured || project?.category || range) ? (
+                  <p className="eg-project-meta">
+                    {project?.featured ? <span className="eg-featured">Featured</span> : null}
+                    {project?.category ? <span>{project.category}</span> : null}
+                    {range ? <span>{range}</span> : null}
+                  </p>
+                ) : null}
+
+                {projectTitle ? <h3 className="eg-project-title">{projectTitle}</h3> : null}
+
+                {(project?.role || project?.client) ? (
+                  <p className="eg-project-role">
+                    {[project.role, project.client ? `for ${project.client}` : ""]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
+                ) : null}
+
+                {project?.description ? <p className="eg-soft">{project.description}</p> : null}
+
+                {caseStudy ? (
+                  isUrl(caseStudy) ? (
+                    <a
+                      href={caseStudy}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="eg-link"
+                    >
+                      Read the case study
+                    </a>
+                  ) : (
+                    <blockquote className="eg-case-study">{caseStudy}</blockquote>
+                  )
+                ) : null}
+
+                {project?.mediaType === "video" && project?.videoUrl && !embedUrl ? (
+                  <a
+                    href={project.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="eg-link"
+                  >
+                    Watch the video
+                  </a>
+                ) : null}
+
+                {(technologies.length || tags.length) ? (
+                  <ul className="eg-tags">
+                    {technologies.map((technology: any, techIndex: number) => {
+                      const technologyName = normalizeTextItem(technology);
+                      if (!technologyName) return null;
+                      const technologyIcon =
+                        typeof technology === "object" && technology?.icon
+                          ? technology.icon
+                          : resolveIconFromLabelSync(technologyName);
+                      return (
+                        <li key={`${technologyName}-${techIndex}`} className="eg-tag">
+                          {technologyIcon ? (
+                            <IconifyIcon icon={technologyIcon} size={13} className="eg-tag-icon" />
+                          ) : null}
+                          {technologyName}
+                        </li>
+                      );
+                    })}
+                    {tags.map((tag: string, tagIndex: number) => (
+                      <li key={`tag-${tag}-${tagIndex}`} className="eg-tag eg-tag-plain">
+                        {tag}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {(liveUrl || project?.githubUrl) ? (
+                  <div className="eg-project-links">
+                    {liveUrl ? (
+                      <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="eg-link">
+                        Visit live
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    ) : null}
+                    {project?.githubUrl ? (
+                      <a
+                        href={project.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="eg-link"
+                      >
+                        Source
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  ) : null;
+
+  const publicationsSection = publicationItems.length ? (
+    <section className="eg-section" id="publications" data-section="publications" key="publications">
+      <SectionHead
+        eyebrow="Writing"
+        title={heading("publications", "Publications")}
+        description="Articles, papers, and published work."
+      />
+      <div className="eg-card-grid">
+        {publicationItems.map((pub, index) => (
+          <article key={`${pub?.title}-${index}`} className="eg-card">
+            {pub?.thumbnail ? (
+              <div className="eg-card-thumb">
+                <Image src={pub.thumbnail} alt="" fill unoptimized className="object-cover" />
+              </div>
+            ) : null}
+            <div className="eg-card-body">
+              {pub?.date ? <span className="eg-meta-line">{formatDate(pub.date)}</span> : null}
+              {pub?.title ? <h3>{pub.title}</h3> : null}
+              {(pub?.publisher || pub?.author) ? (
+                <p className="eg-meta-line">
+                  {[pub.publisher, pub.author ? `by ${pub.author}` : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {pub?.description ? <p className="eg-soft eg-soft-sm">{pub.description}</p> : null}
+              {pub?.url ? (
+                <a href={pub.url} target="_blank" rel="noopener noreferrer" className="eg-link">
+                  Read <span aria-hidden="true">↗</span>
+                </a>
+              ) : null}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  ) : null;
+
+  const servicesSection = serviceItems.length ? (
+    <section className="eg-section" id="services" data-section="services" key="services">
+      <SectionHead
+        eyebrow="Offerings"
+        title={heading("services", "Services")}
+        description="How we can work together."
+      />
+      <div className="eg-card-grid">
+        {serviceItems.map((service, index) => {
+          const serviceIcon = service?.icon || resolveIconFromLabelSync(service?.title || "");
+          return (
+            <article key={`${service?.title}-${index}`} className="eg-card eg-service">
+              <div className="eg-card-body">
+                {serviceIcon ? (
+                  <span className="eg-service-icon">
+                    <IconifyIcon icon={serviceIcon} size={20} />
+                  </span>
+                ) : null}
+                {service?.title ? <h3>{service.title}</h3> : null}
+                {service?.description ? (
+                  <p className="eg-soft eg-soft-sm">{service.description}</p>
+                ) : null}
+                {(service?.price || service?.priceUnit || service?.timeline) ? (
+                  <dl className="eg-service-terms">
+                    {(service?.price || service?.priceUnit) ? (
+                      <div>
+                        <dt>Investment</dt>
+                        <dd>
+                          {service.price}
+                          {service.priceUnit ? ` / ${service.priceUnit}` : ""}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {service?.timeline ? (
+                      <div>
+                        <dt>Timeline</dt>
+                        <dd>{service.timeline}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : null}
+                {service?.ctaUrl ? (
+                  <a
+                    href={service.ctaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="eg-link"
+                  >
+                    Enquire <span aria-hidden="true">↗</span>
+                  </a>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  ) : null;
+
+  const experienceSection = experienceItems.length ? (
+    <section className="eg-section" id="experience" data-section="experience" key="experience">
+      <SectionHead eyebrow="Career" title={heading("experience", "Experience")} />
+      <ol className="eg-timeline">
+        {experienceItems.map((job, index) => {
+          const jobRole = job?.role || job?.title || "";
+          const achievements = Array.isArray(job?.achievements)
+            ? job.achievements.filter(Boolean)
+            : [];
+          const range =
+            job?.period ||
+            buildRange(job?.startDate, job?.endDate, Boolean(job?.currentlyWorking));
+
+          return (
+            <li key={`${jobRole || job?.company}-${index}`} className="eg-timeline-item">
+              <span className="eg-timeline-dot" aria-hidden="true" />
+              <div className="eg-timeline-body">
+                <div className="eg-timeline-head">
+                  <OrgLogo
+                    logo={job?.logo}
+                    label={job?.company}
+                    size={44}
+                    className="eg-org-logo"
+                    fallbackClassName="eg-org-logo eg-org-logo-fallback"
+                  />
+                  <div>
+                    {range ? <span className="eg-meta-line">{range}</span> : null}
+                    {jobRole ? <h3>{jobRole}</h3> : null}
+                    {(job?.company || job?.location || job?.type) ? (
+                      <p className="eg-org-line">
+                        {[job.company, job.location, job.type].filter(Boolean).join(" · ")}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                {job?.description ? (
+                  <p className="eg-soft eg-soft-sm">{job.description}</p>
+                ) : null}
+                {achievements.length ? (
+                  <ul className="eg-achievements">
+                    {achievements.map((item: any, achievementIndex: number) => {
+                      const text = normalizeTextItem(item);
+                      if (!text) return null;
+                      return <li key={`${text}-${achievementIndex}`}>{text}</li>;
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  ) : null;
+
+  const educationSection = educationItems.length ? (
+    <section className="eg-section" id="education" data-section="education" key="education">
+      <SectionHead eyebrow="Learning" title={heading("education", "Education")} />
+      <div className="eg-edu-list">
+        {educationItems.map((entry, index) => {
+          const institution = entry?.institution || entry?.school || "";
+          const description = entry?.description || entry?.details || "";
+          const range = entry?.period || buildRange(entry?.startDate, entry?.endDate);
+
+          return (
+            <article key={`${institution || entry?.degree}-${index}`} className="eg-edu-item">
+              <OrgLogo
+                logo={entry?.logo}
+                label={institution}
+                size={44}
+                className="eg-org-logo"
+                fallbackClassName="eg-org-logo eg-org-logo-fallback"
+              />
+              <div className="eg-edu-body">
+                {range ? <span className="eg-meta-line">{range}</span> : null}
+                {(entry?.degree || entry?.field) ? (
+                  <h3>
+                    {entry.degree}
+                    {entry.field ? ` in ${entry.field}` : ""}
+                  </h3>
+                ) : null}
+                {institution ? <p className="eg-org-line">{institution}</p> : null}
+                {(entry?.location || entry?.grade) ? (
+                  <p className="eg-meta-line">
+                    {[entry.location, entry.grade ? `Grade ${entry.grade}` : ""]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+                {description ? <p className="eg-soft eg-soft-sm">{description}</p> : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  ) : null;
+
+  const credentialsSection = certificationItems.length || achievementItems.length ? (
+    <section className="eg-section" id="credentials" data-section="credentials" key="credentials">
+      <SectionHead
+        eyebrow="Recognition"
+        title={heading("credentials", "Certifications & achievements")}
+      />
+      <div className="eg-card-grid">
+        {certificationItems.map((cert, index) => (
+          <article key={`${cert?.title}-${index}`} className="eg-card eg-credential">
+            <div className="eg-card-body">
+              <OrgLogo
+                logo={cert?.logo}
+                label={cert?.issuer || cert?.title}
+                size={40}
+                className="eg-org-logo"
+                fallbackClassName="eg-org-logo eg-org-logo-fallback"
+              />
+              {cert?.title ? <h3>{cert.title}</h3> : null}
+              {cert?.issuer ? <p className="eg-org-line">{cert.issuer}</p> : null}
+              {(cert?.issueDate || cert?.expiryDate) ? (
+                <p className="eg-meta-line">
+                  {[
+                    cert?.issueDate ? `Issued ${formatDate(cert.issueDate)}` : "",
+                    cert?.expiryDate ? `Expires ${formatDate(cert.expiryDate)}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {cert?.credentialUrl ? (
                 <a
-                  key={`${link.url}-${index}`}
-                  href={link.url}
+                  href={cert.credentialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="eg-connect-item"
+                  className="eg-link"
                 >
-                  <CustomLinkIcon
-                    label={link?.label}
-                    url={link?.url}
-                    icon={link?.icon}
-                    size={20}
-                  />
-                  <span>{link?.label || link?.url}</span>
+                  Verify <span aria-hidden="true">↗</span>
                 </a>
-              ))}
+              ) : null}
             </div>
-          </section>
+          </article>
+        ))}
+        {achievementItems.map((item, index) => (
+          <article key={`${item?.title}-${index}`} className="eg-card eg-credential">
+            <div className="eg-card-body">
+              <span className="eg-award-icon" aria-hidden="true">
+                {getTemplateIcon("award", { size: 20 })}
+              </span>
+              {item?.title ? <h3>{item.title}</h3> : null}
+              {item?.organization ? <p className="eg-org-line">{item.organization}</p> : null}
+              {item?.date ? <p className="eg-meta-line">{formatDate(item.date)}</p> : null}
+              {item?.description ? (
+                <p className="eg-soft eg-soft-sm">{item.description}</p>
+              ) : null}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  ) : null;
+
+  const testimonialsSection = testimonialItems.length ? (
+    <section className="eg-section" id="testimonials" data-section="testimonials" key="testimonials">
+      <SectionHead eyebrow="Voices" title={heading("testimonials", "Kind words")} />
+      <div className="eg-testimonials">
+        {testimonialItems.map((item, index) => (
+          <figure key={`${item?.name || "testimonial"}-${index}`} className="eg-testimonial">
+            <Rating value={item?.rating} />
+            {item?.message ? (
+              <blockquote className="eg-quote">{item.message}</blockquote>
+            ) : null}
+            <figcaption className="eg-testimonial-author">
+              {item?.avatar ? (
+                <Image
+                  src={item.avatar}
+                  alt={item?.name || "Reviewer"}
+                  width={44}
+                  height={44}
+                  className="eg-testimonial-avatar"
+                  unoptimized
+                />
+              ) : (
+                <span className="eg-testimonial-avatar eg-testimonial-avatar-fallback">
+                  {initials(item?.name || "T")}
+                </span>
+              )}
+              <span>
+                {item?.name ? <span className="eg-testimonial-name">{item.name}</span> : null}
+                {(item?.role || item?.company) ? (
+                  <span className="eg-testimonial-role">
+                    {[item?.role, item?.company].filter(Boolean).join(", ")}
+                  </span>
+                ) : null}
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  ) : null;
+
+  const contactSection = hasContact ? (
+    <section className="eg-section" id="contact" data-section="contact" key="contact">
+      <SectionHead eyebrow="Connect" title={heading("contact", "Say hello")} />
+      <div className="eg-contact-grid">
+        <div className="eg-contact-links">
+          {profile?.email ? (
+            <a href={`mailto:${profile.email}`} className="eg-contact-item">
+              {getTemplateIcon("email", { size: 18 })}
+              <span>{profile.email}</span>
+            </a>
+          ) : null}
+          {profile?.phone ? (
+            <a
+              href={`tel:${String(profile.phone).replace(/\s+/g, "")}`}
+              className="eg-contact-item"
+            >
+              <PhoneIcon size={18} />
+              <span>{profile.phone}</span>
+            </a>
+          ) : null}
+          {profile?.website ? (
+            <a
+              href={profile.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="eg-contact-item"
+            >
+              {getTemplateIcon("website", { size: 18 })}
+              <span>{String(profile.website).replace(/^https?:\/\//, "")}</span>
+            </a>
+          ) : null}
+          {SOCIAL_ORDER.map((key) =>
+            socialLinks[key] ? (
+              <a
+                key={key}
+                href={socialLinks[key]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="eg-contact-item"
+              >
+                {getTemplateIcon(key, { size: 18 })}
+                <span className="eg-capitalize">{key}</span>
+              </a>
+            ) : null
+          )}
+          {customLinks.map((link: any, index: number) => (
+            <a
+              key={`${link.url}-${index}`}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="eg-contact-item"
+            >
+              <CustomLinkIcon label={link?.label} url={link?.url} icon={link?.icon} size={18} />
+              <span>{link?.label || link?.url}</span>
+            </a>
+          ))}
+        </div>
+
+        {contactFormEnabled ? (
+          <div className="eg-contact-form">
+            <ContactFormRenderer portfolioId={portfolioId} contactForm={contactForm} />
+          </div>
         ) : null}
-      </main>
+      </div>
+    </section>
+  ) : null;
+
+  const sectionMap: Record<string, React.ReactNode> = {
+    hero: heroSection,
+    about: aboutSection,
+    skills: skillsSection,
+    projects: projectsSection,
+    publications: publicationsSection,
+    services: servicesSection,
+    experience: experienceSection,
+    education: educationSection,
+    credentials: credentialsSection,
+    testimonials: testimonialsSection,
+    contact: contactSection,
+  };
+
+  // Honours the editor's drag-to-reorder list; falls back to the canonical order.
+  const orderedIds = getOrderedLiveSections(sectionVisibility, sectionOrder);
+  const heroVisible = isSectionVisible(sectionVisibility, "hero");
+  const bodyIds = orderedIds.filter((id) => id !== "hero");
+
+  return (
+    <div className={`eg-root${isDarkMode ? " eg-dark" : ""}${previewClass}`}>
+      <script dangerouslySetInnerHTML={{ __html: noFlashScript }} />
+      <style>{ELEGANCE_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: customVars }} />
+
+      <EleganceNavigation
+        navLinks={navLinks}
+        logoName={logoName}
+        logoUrl={portfolioLogo}
+        navbar={resolvedNavbar}
+        defaultDark={isDarkMode}
+      />
+
+      {heroVisible ? sectionMap.hero : null}
+
+      <main className="eg-main">{bodyIds.map((id) => sectionMap[id] ?? null)}</main>
 
       <footer className="eg-footer">
         <div className="eg-shell">
           <div className="eg-footer-cta">
-            <h2>Ready to start a project?</h2>
-            <p>Let&apos;s build something thoughtful together.</p>
+            <p className="eg-eyebrow">Available for work</p>
+            <h2>Let&rsquo;s make something worth keeping.</h2>
             {profile?.email ? (
-              <a href={`mailto:${profile.email}`} className="eg-footer-btn">
-                Get in touch <span className="eg-btn-icon">-&gt;</span>
+              <a href={`mailto:${profile.email}`} className="eg-footer-mail">
+                {profile.email}
               </a>
             ) : null}
           </div>
           <div className="eg-footer-bottom">
             <p>
-              &copy; {new Date().getFullYear()} {profile?.name || title || "Portfolio"}.
+              © {year} {displayName || "Portfolio"}
             </p>
-            <div className="eg-footer-links">
-              <a href="#hero">Back to top</a>
-            </div>
+            {hasSocial ? (
+              <div className="eg-footer-socials">
+                {SOCIAL_ORDER.map((key) =>
+                  socialLinks[key] ? (
+                    <a
+                      key={key}
+                      href={socialLinks[key]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={key}
+                    >
+                      {getTemplateIcon(key, { size: 16 })}
+                    </a>
+                  ) : null
+                )}
+              </div>
+            ) : null}
+            <a href="#hero" className="eg-footer-top">
+              Back to top <span aria-hidden="true">↑</span>
+            </a>
           </div>
         </div>
       </footer>
@@ -940,128 +1136,228 @@ export function EleganceTemplateView({
 }
 
 const ELEGANCE_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap');
+
+  /* ── Tokens ──────────────────────────────────────────────────────
+     Every surface below is a mix of --eg-bg and --eg-ink, so swapping
+     those two per theme repaints the whole template correctly.        */
+  .eg-root,
+  .eg-root[data-theme="light"] {
+    --eg-bg: var(--eg-bg-light);
+    --eg-ink: var(--eg-ink-light);
+    --eg-ink-soft: var(--eg-ink-soft-light);
+    --eg-shadow: 0 24px 60px -32px color-mix(in oklab, var(--eg-ink) 45%, transparent);
+  }
+  .eg-root.eg-dark:not([data-theme]),
+  .eg-root[data-theme="dark"] {
+    --eg-bg: var(--eg-bg-dark);
+    --eg-ink: var(--eg-ink-dark);
+    --eg-ink-soft: var(--eg-ink-soft-dark);
+    --eg-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.8);
+  }
+  @media (prefers-color-scheme: dark) {
+    .eg-root:not([data-theme]) {
+      --eg-bg: var(--eg-bg-dark);
+      --eg-ink: var(--eg-ink-dark);
+      --eg-ink-soft: var(--eg-ink-soft-dark);
+      --eg-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.8);
+    }
+  }
 
   .eg-root {
+    --eg-surface: color-mix(in oklab, var(--eg-bg) 96%, var(--eg-ink));
+    --eg-surface-2: color-mix(in oklab, var(--eg-bg) 92%, var(--eg-ink));
+    --eg-line: color-mix(in oklab, var(--eg-ink) 14%, transparent);
+    --eg-line-soft: color-mix(in oklab, var(--eg-ink) 8%, transparent);
+    --eg-line-strong: color-mix(in oklab, var(--eg-ink) 28%, transparent);
+    --eg-tint: color-mix(in oklab, var(--eg-accent) 10%, transparent);
+    --eg-on-accent: #fffdf9;
+    --eg-inverse-bg: color-mix(in oklab, var(--eg-ink) 95%, var(--eg-accent));
+    --eg-inverse-ink: color-mix(in oklab, var(--eg-bg) 92%, var(--eg-accent));
+
     background-color: var(--eg-bg);
     color: var(--eg-ink);
     font-family: var(--eg-font-body);
+    font-size: var(--eg-base-size);
+    line-height: var(--eg-leading);
+    letter-spacing: var(--eg-tracking);
     min-height: 100vh;
     overflow-x: hidden;
     position: relative;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
   .eg-root *,
   .eg-root *::before,
   .eg-root *::after { box-sizing: border-box; }
   .eg-root h1,
   .eg-root h2,
-  .eg-root h3 { font-family: var(--eg-font-heading); line-height: 1.1; letter-spacing: -0.02em; }
+  .eg-root h3 {
+    font-family: var(--eg-font-heading);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    margin: 0;
+  }
+  .eg-root p { margin: 0; }
+  .eg-root ul, .eg-root ol, .eg-root dl { margin: 0; padding: 0; list-style: none; }
+  .eg-root a { color: inherit; text-decoration: none; }
+  .eg-root img { max-width: 100%; }
+  .eg-root ::selection { background: var(--eg-accent); color: var(--eg-on-accent); }
+  .eg-root :focus-visible { outline: 2px solid var(--eg-accent); outline-offset: 3px; }
 
-  .eg-shell { width: min(1200px, 90vw); margin: 0 auto; }
-  .eg-main { width: min(1200px, 90vw); margin: 0 auto; }
-  .eg-soft { color: var(--eg-ink-soft); line-height: 1.7; font-size: 1.05rem; }
+  .eg-shell { width: min(1160px, 88vw); margin: 0 auto; }
+  .eg-main { width: min(1160px, 88vw); margin: 0 auto; }
+  .eg-soft { color: var(--eg-ink-soft); line-height: 1.75; font-size: 1.0625rem; }
+  .eg-soft-sm { font-size: 0.97rem; line-height: 1.7; }
+  .eg-capitalize { text-transform: capitalize; }
+  .eg-rule { display: block; width: 64px; height: 1px; background: var(--eg-line-strong); margin: 2rem 0; }
 
-  .eg-ambient-blobs {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    overflow: hidden;
+  .eg-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--eg-accent);
+    border-bottom: 1px solid color-mix(in oklab, var(--eg-accent) 35%, transparent);
+    padding-bottom: 2px;
+    width: fit-content;
+    transition: border-color 0.25s ease, color 0.25s ease;
   }
-  .eg-blob {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(120px);
-    opacity: 0.15;
-    animation: eg-blob-float 20s infinite alternate;
-  }
-  .eg-blob-1 {
-    width: 600px;
-    height: 600px;
-    background: var(--eg-accent);
-    top: -200px;
-    right: -100px;
-  }
-  .eg-blob-2 {
-    width: 400px;
-    height: 400px;
-    background: var(--eg-accent-strong);
-    bottom: 10%;
-    left: -100px;
-    animation-delay: -5s;
-  }
-  @keyframes eg-blob-float {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(40px, 60px) scale(1.1); }
-  }
+  .eg-link:hover { border-color: var(--eg-accent); color: var(--eg-accent-2); }
 
+  .eg-minor-head {
+    font-family: var(--eg-font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+    margin: 0 0 1rem;
+  }
+  .eg-meta-line {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+    margin-bottom: 0.45rem;
+  }
+  .eg-org-line { font-size: 0.95rem; color: var(--eg-ink); font-weight: 500; margin-top: 0.3rem; }
+
+  /* ── Navigation ─────────────────────────────────────────────── */
   .eg-nav {
     position: sticky;
     top: 0;
     z-index: 100;
     background: transparent;
     border-bottom: 1px solid transparent;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background 0.35s ease, border-color 0.35s ease;
   }
   .eg-nav.scrolled {
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(20px);
-    border-bottom: 1px solid var(--eg-border);
-    height: 72px;
+    background: color-mix(in srgb, var(--eg-bg) 85%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--eg-line);
   }
   .eg-nav-container {
-    width: min(1200px, 90vw);
-    height: 80px;
+    width: min(1160px, 88vw);
+    height: 84px;
     margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    transition: height 0.4s ease;
+    gap: 2rem;
+    transition: height 0.35s ease;
   }
-  .eg-nav.scrolled .eg-nav-container { height: 72px; }
+  .eg-nav.scrolled .eg-nav-container { height: 68px; }
   .eg-nav-logo {
     font-family: var(--eg-font-heading);
-    font-weight: 700;
-    font-size: 1.25rem;
+    font-weight: 500;
+    font-size: 1.45rem;
+    letter-spacing: 0.01em;
     color: var(--eg-ink);
-    text-decoration: none;
     display: inline-flex;
     align-items: center;
+    gap: 0.6rem;
   }
-  .eg-nav-logo-image { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; }
-  .eg-nav-links { display: flex; gap: 2.5rem; }
+  .eg-nav-logo-image { width: 34px; height: 34px; object-fit: contain; border-radius: var(--eg-radius); }
+  .eg-nav-links { display: flex; gap: 2.25rem; }
   .eg-nav-link {
-    text-decoration: none;
-    color: var(--eg-ink-soft);
-    font-size: 0.95rem;
+    position: relative;
+    font-size: 0.78rem;
     font-weight: 500;
-    transition: color 0.2s;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+    padding-bottom: 3px;
+    transition: color 0.25s ease;
   }
-  .eg-nav-link:hover,
-  .eg-nav-link.active { color: var(--eg-accent); }
-  .eg-nav-actions { display: flex; align-items: center; gap: 1.5rem; }
-  .eg-nav-cta {
-    background: var(--eg-ink);
-    color: #fff;
-    padding: 0.75rem 1.5rem;
-    border-radius: 99px;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 0.9rem;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .eg-nav-cta:hover {
-    transform: translateY(-2px);
+  .eg-nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 1px;
+    width: 0;
     background: var(--eg-accent);
-    box-shadow: 0 10px 20px -5px color-mix(in oklab, var(--eg-accent) 40%, transparent);
+    transition: width 0.3s ease;
+  }
+  .eg-nav-link:hover { color: var(--eg-ink); }
+  .eg-nav-link:hover::after,
+  .eg-nav-link.active::after { width: 100%; }
+  .eg-nav-link.active { color: var(--eg-accent); }
+  .eg-nav-actions { display: flex; align-items: center; gap: 1rem; }
+  .eg-nav-cta {
+    border: 1px solid var(--eg-line-strong);
+    border-radius: var(--eg-radius);
+    padding: 0.7rem 1.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--eg-ink);
+    transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+  .eg-nav-cta:hover { background: var(--eg-ink); color: var(--eg-bg); border-color: var(--eg-ink); }
+
+  .eg-theme-toggle {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--eg-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--eg-ink-soft);
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+  }
+  .eg-theme-toggle:hover { color: var(--eg-accent); border-color: var(--eg-accent); transform: rotate(-12deg); }
+  .eg-theme-toggle svg { width: 17px; height: 17px; }
+  /* Show the icon for the theme the click switches TO. */
+  .eg-icon-sun { display: none; }
+  .eg-root.eg-dark:not([data-theme]) .eg-icon-moon,
+  .eg-root[data-theme="dark"] .eg-icon-moon { display: none; }
+  .eg-root.eg-dark:not([data-theme]) .eg-icon-sun,
+  .eg-root[data-theme="dark"] .eg-icon-sun { display: block; }
+  @media (prefers-color-scheme: dark) {
+    .eg-root:not([data-theme]) .eg-icon-moon { display: none; }
+    .eg-root:not([data-theme]) .eg-icon-sun { display: block; }
   }
 
   .eg-nav-mobile-toggle {
     display: none;
-    width: 40px;
-    height: 40px;
-    border: none;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--eg-line);
+    border-radius: 999px;
     background: transparent;
     cursor: pointer;
     position: relative;
@@ -1069,557 +1365,679 @@ const ELEGANCE_CSS = `
   }
   .eg-nav-mobile-toggle span {
     position: absolute;
-    left: 8px;
-    width: 24px;
-    height: 2px;
+    left: 11px;
+    width: 14px;
+    height: 1px;
     background: var(--eg-ink);
-    border-radius: 2px;
-    transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .eg-nav-mobile-toggle span:nth-child(1) { top: 14px; }
-  .eg-nav-mobile-toggle span:nth-child(2) { top: 19px; }
-  .eg-nav-mobile-toggle span:nth-child(3) { top: 24px; }
-  .eg-nav-mobile-toggle.open span:nth-child(1) { transform: translateY(5px) rotate(45deg); }
-  .eg-nav-mobile-toggle.open span:nth-child(2) { opacity: 0; transform: translateX(10px); }
-  .eg-nav-mobile-toggle.open span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+  .eg-nav-mobile-toggle span:nth-child(2) { top: 18px; }
+  .eg-nav-mobile-toggle span:nth-child(3) { top: 22px; }
+  .eg-nav-mobile-toggle.open span:nth-child(1) { transform: translateY(4px) rotate(45deg); }
+  .eg-nav-mobile-toggle.open span:nth-child(2) { opacity: 0; }
+  .eg-nav-mobile-toggle.open span:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
 
   .eg-nav-mobile-panel {
     position: fixed;
     inset: 0;
     background: var(--eg-bg);
     z-index: 105;
-    padding: 100px 2rem 2rem;
+    padding: 110px 8vw 3rem;
     display: flex;
     flex-direction: column;
-    animation: eg-mobile-panel-in 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: eg-fade-in 0.35s ease;
   }
-  @keyframes eg-mobile-panel-in {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .eg-nav-mobile-links { display: flex; flex-direction: column; gap: 2rem; }
+  @keyframes eg-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .eg-nav-mobile-links { display: flex; flex-direction: column; gap: 0; }
   .eg-nav-mobile-link {
-    font-size: 1.75rem;
-    font-weight: 600;
-    text-decoration: none;
+    font-family: var(--eg-font-heading);
+    font-size: 2rem;
+    font-weight: 400;
     color: var(--eg-ink);
-    transition: 0.2s;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--eg-line-soft);
+    transition: color 0.25s ease, padding-left 0.25s ease;
   }
   .eg-nav-mobile-link:hover,
-  .eg-nav-mobile-link.active { color: var(--eg-accent); padding-left: 10px; }
+  .eg-nav-mobile-link.active { color: var(--eg-accent); padding-left: 0.6rem; }
   .eg-nav-mobile-cta {
-    background: var(--eg-accent);
-    color: #fff;
-    padding: 1.25rem;
-    border-radius: 16px;
+    margin-top: 2rem;
+    border: 1px solid var(--eg-line-strong);
+    border-radius: var(--eg-radius);
+    padding: 1rem;
     text-align: center;
-    text-decoration: none;
+    font-size: 0.78rem;
     font-weight: 600;
-    font-size: 1.1rem;
-    margin-top: 1rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
 
-  .eg-hero { padding: 120px 0 100px; position: relative; z-index: 1; overflow: hidden; }
-  .eg-hero-cover { position: absolute; inset: 0; z-index: 0; }
-  .eg-hero-cover img { object-fit: cover; }
-  .eg-hero-cover-overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--eg-bg) 88%, transparent), color-mix(in srgb, var(--eg-bg) 72%, transparent));
+  /* ── Hero ───────────────────────────────────────────────────── */
+  .eg-hero { padding: 7rem 0 6rem; }
+  .eg-hero-inner {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 5rem;
+    align-items: center;
   }
-  .eg-hero > .eg-shell { position: relative; z-index: 1; }
-  .eg-hero .eg-shell { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 4rem; align-items: center; }
-  .eg-badge-wrap { margin-bottom: 1.5rem; }
-  .eg-badge {
-    background: color-mix(in oklab, var(--eg-accent) 10%, transparent);
+  .eg-availability {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
     color: var(--eg-accent);
-    padding: 0.5rem 1rem;
-    border-radius: 99px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border: 1px solid color-mix(in oklab, var(--eg-accent) 20%, transparent);
+    margin-bottom: 1.75rem;
   }
-  .eg-hero-copy h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); margin-bottom: 1.5rem; }
-  .eg-text-gradient {
-    background: linear-gradient(135deg, var(--eg-accent), var(--eg-accent-strong));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .eg-summary { font-size: 1.25rem; line-height: 1.6; color: var(--eg-ink-soft); margin-bottom: 2.5rem; }
-  .eg-cta-row { display: flex; gap: 1.5rem; align-items: center; margin-bottom: 3rem; flex-wrap: wrap; }
-  .eg-btn { display: inline-flex; align-items: center; gap: 0.75rem; }
-  .eg-btn-solid {
+  .eg-pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
     background: var(--eg-accent);
-    color: #fff;
-    padding: 1rem 2rem;
-    border-radius: 99px;
-    text-decoration: none;
-    font-weight: 600;
-    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 10px 30px -5px color-mix(in oklab, var(--eg-accent) 40%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--eg-accent) 60%, transparent);
+    animation: eg-pulse 2.4s infinite;
   }
-  .eg-btn-solid:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -10px color-mix(in oklab, var(--eg-accent) 50%, transparent); }
-  .eg-btn-ghost {
-    color: var(--eg-ink);
-    font-weight: 600;
-    text-decoration: none;
-    border-bottom: 2px solid var(--eg-border);
-    padding-bottom: 4px;
-    transition: 0.2s;
+  @keyframes eg-pulse {
+    70% { box-shadow: 0 0 0 9px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
   }
+  .eg-hero-name {
+    font-size: clamp(3.25rem, 8vw, 6.25rem);
+    letter-spacing: -0.03em;
+    margin-bottom: 0.75rem;
+  }
+  .eg-hero-headline {
+    font-family: var(--eg-font-heading);
+    font-style: italic;
+    font-size: clamp(1.3rem, 2.6vw, 1.85rem);
+    color: var(--eg-accent);
+    line-height: 1.35;
+  }
+  .eg-hero-intro {
+    font-size: 1.075rem;
+    line-height: 1.8;
+    color: var(--eg-ink-soft);
+    max-width: 46ch;
+  }
+  .eg-cta-row { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; margin-top: 2.5rem; }
+  .eg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    border-radius: var(--eg-radius);
+    padding: 1rem 1.85rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .eg-btn-solid {
+    background: var(--eg-ink);
+    color: var(--eg-bg);
+    border: 1px solid var(--eg-ink);
+  }
+  .eg-btn-solid:hover {
+    background: var(--eg-accent);
+    border-color: var(--eg-accent);
+    color: var(--eg-on-accent);
+  }
+  .eg-btn-ghost { border: 1px solid var(--eg-line-strong); color: var(--eg-ink); }
   .eg-btn-ghost:hover { border-color: var(--eg-accent); color: var(--eg-accent); }
-  .eg-socials { display: flex; gap: 1rem; flex-wrap: wrap; }
-  .eg-social-link {
-    width: 44px;
-    height: 44px;
+
+  .eg-hero-meta {
     display: flex;
+    flex-wrap: wrap;
+    gap: 2.5rem;
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--eg-line-soft);
+  }
+  .eg-hero-meta dt {
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+    margin-bottom: 0.4rem;
+  }
+  .eg-hero-meta dd { margin: 0; font-size: 0.95rem; color: var(--eg-ink); }
+  .eg-hero-meta dd a { border-bottom: 1px solid var(--eg-line); transition: border-color 0.2s; }
+  .eg-hero-meta dd a:hover { border-color: var(--eg-accent); color: var(--eg-accent); }
+
+  .eg-socials { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 2rem; }
+  .eg-social-link {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
-    background: #fff;
-    border: 1px solid var(--eg-border);
-    color: var(--eg-ink-soft);
-    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .eg-social-link:hover { border-color: var(--eg-accent); color: var(--eg-accent); transform: translateY(-4px); box-shadow: 0 10px 20px -5px rgba(0,0,0,0.05); }
-  .eg-contact-chips { display: flex; gap: 0.75rem; flex-wrap: wrap; }
-  .eg-chip {
-    font-size: 0.85rem;
-    border: 1px solid var(--eg-border);
     border-radius: 999px;
-    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--eg-line);
     color: var(--eg-ink-soft);
-    background: #fff;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .eg-chip-link { text-decoration: none; }
+  .eg-social-link:hover {
+    border-color: var(--eg-accent);
+    color: var(--eg-accent);
+    transform: translateY(-3px);
+  }
 
-  .eg-hero-photo-wrap { position: relative; }
+  .eg-hero-figure { position: relative; margin: 0; }
   .eg-hero-photo {
-    aspect-ratio: 1;
+    position: relative;
+    aspect-ratio: 4 / 5;
     border-radius: var(--eg-radius);
     overflow: hidden;
-    position: relative;
     z-index: 2;
-    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.15);
+    background: var(--eg-surface-2);
+    box-shadow: var(--eg-shadow);
   }
   .eg-avatar { object-fit: cover; }
   .eg-avatar-fallback {
     width: 100%;
     height: 100%;
-    background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 4rem;
-    font-weight: 700;
+    font-family: var(--eg-font-heading);
+    font-size: 4.5rem;
+    color: var(--eg-ink-soft);
+    background: var(--eg-surface-2);
+  }
+  .eg-photo-frame {
+    position: absolute;
+    inset: 1.5rem -1.5rem -1.5rem 1.5rem;
+    border: 1px solid var(--eg-accent);
+    border-radius: var(--eg-radius);
+    opacity: 0.35;
+    z-index: 1;
+  }
+
+  /* ── Section chrome ─────────────────────────────────────────── */
+  .eg-main { counter-reset: eg-sec; }
+  .eg-section { padding: 6.5rem 0; border-top: 1px solid var(--eg-line-soft); }
+  .eg-section-head { margin-bottom: 4rem; max-width: 62ch; }
+  .eg-section-marker { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+  .eg-section-index {
+    font-family: var(--eg-font-heading);
+    font-size: 0.9rem;
+    color: var(--eg-accent);
+    letter-spacing: 0.1em;
+  }
+  /* Counts only the sections that actually render, in their actual order. */
+  .eg-section-index::before {
+    counter-increment: eg-sec;
+    content: counter(eg-sec, decimal-leading-zero);
+  }
+  .eg-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
     color: var(--eg-ink-soft);
   }
-  .eg-photo-decoration {
-    position: absolute;
-    top: -20px;
-    right: -20px;
-    bottom: -20px;
-    left: -20px;
-    border: 2px solid var(--eg-accent);
-    border-radius: var(--eg-radius);
-    z-index: 1;
-    opacity: 0.2;
+  .eg-section-marker .eg-eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 28px;
+    height: 1px;
+    background: var(--eg-line-strong);
+    vertical-align: middle;
+    margin-right: 0.85rem;
   }
+  .eg-title { font-size: clamp(2.25rem, 5vw, 3.5rem); }
+  .eg-section-desc { margin-top: 1.25rem; font-size: 1.05rem; color: var(--eg-ink-soft); line-height: 1.75; }
 
-  .eg-section { padding: 120px 0; border-top: 1px solid var(--eg-border); }
-  .eg-section-head { margin-bottom: 4rem; max-width: 600px; }
-  .eg-eyebrow { color: var(--eg-accent); font-weight: 700; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.1em; margin-bottom: 1rem; }
-  .eg-title { font-size: 3.5rem; margin-bottom: 1.5rem; }
-  .eg-section-desc { font-size: 1.25rem; color: var(--eg-ink-soft); line-height: 1.6; }
-
-  .eg-about-grid { display: grid; grid-template-columns: 1fr 300px; gap: 5rem; align-items: start; }
-  .eg-text-large { font-size: 1.75rem; line-height: 1.4; color: var(--eg-ink); margin-bottom: 2rem; font-weight: 500; }
-  .eg-about-stats { display: grid; gap: 1.5rem; }
-  .eg-stat-card {
-    background: #fff;
-    padding: 2.5rem 2rem;
-    border-radius: 24px;
-    border: 1px solid var(--eg-border);
-    text-align: center;
-    transition: 0.3s ease;
+  /* ── About ──────────────────────────────────────────────────── */
+  .eg-about-grid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 4.5rem; align-items: start; }
+  .eg-about-content { display: grid; gap: 1.75rem; }
+  .eg-lede {
+    font-family: var(--eg-font-heading);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.35;
+    color: var(--eg-ink);
   }
-  .eg-stat-card:hover { border-color: var(--eg-accent); transform: translateY(-5px); }
-  .eg-stat-num { display: block; font-size: 3rem; font-weight: 700; color: var(--eg-accent); margin-bottom: 0.5rem; }
-  .eg-stat-label { font-size: 0.9rem; font-weight: 600; color: var(--eg-ink-soft); text-transform: uppercase; letter-spacing: 0.05em; }
-  .eg-highlight-list { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
-  .eg-language-list { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
-  .eg-language-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.85rem;
-    border-radius: 999px;
-    border: 1px solid var(--eg-border);
-    background: #fff;
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-  .eg-language-level { font-size: 0.75rem; font-weight: 500; color: var(--eg-ink-soft); }
-  .eg-project-role { color: var(--eg-ink-soft); font-size: 0.95rem; margin: 0.35rem 0 0.75rem; }
-  .eg-project-badge-muted { background: color-mix(in oklab, var(--eg-ink) 8%, transparent); color: var(--eg-ink-soft); }
-  .eg-project-video-link { font-weight: 600; color: var(--eg-accent); font-size: 0.92rem; }
-  .eg-publications-grid, .eg-services-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1.25rem;
-  }
-  .eg-publication-card, .eg-service-card {
-    border: 1px solid var(--eg-border);
-    border-radius: 20px;
-    overflow: hidden;
-    background: #fff;
-    transition: 0.3s ease;
-  }
-  .eg-publication-card:hover, .eg-service-card:hover { border-color: var(--eg-accent); transform: translateY(-3px); }
-  .eg-publication-thumb { position: relative; height: 140px; background: #f1f5f9; }
-  .eg-publication-body { padding: 1.25rem; }
-  .eg-service-card { display: flex; gap: 1rem; align-items: flex-start; padding: 1.25rem; }
-  .eg-service-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: var(--eg-accent);
-    background: color-mix(in oklab, var(--eg-accent) 12%, transparent);
-  }
-  .eg-service-price { font-weight: 700; color: var(--eg-accent); margin: 0.5rem 0; }
-  .eg-highlight-pill {
-    border-radius: 999px;
-    padding: 0.5rem 1rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--eg-accent);
-    background: color-mix(in oklab, var(--eg-accent) 12%, transparent);
-    border: 1px solid color-mix(in oklab, var(--eg-accent) 25%, transparent);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .eg-highlight-icon { flex-shrink: 0; }
+  .eg-about-aside { display: grid; gap: 2rem; }
   .eg-about-photo {
     position: relative;
     width: 100%;
     aspect-ratio: 4 / 5;
-    border-radius: 28px;
+    border-radius: var(--eg-radius);
     overflow: hidden;
-    border: 1px solid var(--eg-border);
+    border: 1px solid var(--eg-line);
   }
   .eg-about-photo img { object-fit: cover; }
-
-  .eg-skills-bento { display: flex; flex-wrap: wrap; gap: 1rem; }
-  .eg-skills-groups { display: grid; gap: 1.5rem; }
-  .eg-skill-group { border: 1px solid var(--eg-border); border-radius: 18px; padding: 1rem; background: #fff; }
-  .eg-skill-group-title {
-    margin: 0 0 0.75rem;
-    font-size: 0.95rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+  .eg-stats { display: grid; gap: 0; border-top: 1px solid var(--eg-line); }
+  .eg-stat { padding: 1.25rem 0; border-bottom: 1px solid var(--eg-line-soft); }
+  .eg-stat-num {
+    font-family: var(--eg-font-heading);
+    font-size: 2.5rem;
+    line-height: 1;
     color: var(--eg-accent);
   }
-  .eg-skill-pill {
-    background: #fff;
-    border: 1px solid var(--eg-border);
-    padding: 0.85rem 1.25rem;
-    border-radius: 99px;
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  .eg-stat-label {
+    margin: 0.4rem 0 0;
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
   }
-  .eg-skill-pill:hover { border-color: var(--eg-accent); transform: translateY(-4px); box-shadow: 0 10px 20px -10px rgba(0,0,0,0.1); }
-  .eg-skill-dot {
-    width: 9px;
-    height: 9px;
+  .eg-highlight-list { display: grid; gap: 0.7rem; }
+  .eg-highlight {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-size: 0.97rem;
+    color: var(--eg-ink);
+  }
+  .eg-highlight-icon { flex-shrink: 0; color: var(--eg-accent); margin-top: 0.2rem; }
+  .eg-highlight-dot {
+    flex-shrink: 0;
+    width: 5px;
+    height: 5px;
     border-radius: 999px;
     background: var(--eg-accent);
-    flex-shrink: 0;
+    margin-top: 0.6rem;
   }
-  .eg-skill-icon { flex-shrink: 0; color: var(--eg-accent); }
-  .eg-skill-name { font-weight: 600; color: var(--eg-ink); }
-  .eg-skill-level { font-size: 0.8rem; color: var(--eg-ink-soft); background: #f1f5f9; padding: 0.25rem 0.75rem; border-radius: 99px; }
+  .eg-languages ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .eg-languages li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    padding: 0.45rem 0.85rem;
+  }
+  .eg-language-name { font-size: 0.9rem; font-weight: 500; }
+  .eg-language-level { font-size: 0.72rem; color: var(--eg-ink-soft); letter-spacing: 0.08em; text-transform: uppercase; }
 
-  .eg-projects-list { display: grid; gap: 4rem; }
-  .eg-project-item {
+  /* ── Skills ─────────────────────────────────────────────────── */
+  .eg-skill-groups { display: grid; gap: 3rem; }
+  .eg-skill-group { display: grid; grid-template-columns: 200px 1fr; gap: 2rem; align-items: start; }
+  .eg-skill-group .eg-minor-head { margin: 0.35rem 0 0; }
+  .eg-skill-list { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .eg-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    padding: 0.6rem 1rem;
+    background: var(--eg-surface);
+    transition: border-color 0.25s ease, transform 0.25s ease;
+  }
+  .eg-skill:hover { border-color: var(--eg-accent); transform: translateY(-2px); }
+  .eg-skill-icon { flex-shrink: 0; color: var(--eg-accent); }
+  .eg-skill-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--eg-accent); flex-shrink: 0; }
+  .eg-skill-name { font-size: 0.92rem; font-weight: 500; }
+  .eg-skill-level {
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+    padding-left: 0.55rem;
+    border-left: 1px solid var(--eg-line);
+  }
+
+  /* ── Projects ───────────────────────────────────────────────── */
+  .eg-projects { display: grid; gap: 6rem; }
+  .eg-project {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: #fff;
-    border: 1px solid var(--eg-border);
-    border-radius: 40px;
-    overflow: hidden;
-    transition: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    gap: 4rem;
+    align-items: center;
   }
-  .eg-project-item:hover { transform: translateY(-12px); border-color: var(--eg-accent); box-shadow: 0 40px 80px -20px rgba(0,0,0,0.12); }
-  .eg-project-image-area { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--eg-accent) 14%, #fff), color-mix(in srgb, var(--eg-accent-strong) 10%, #fff)); }
-  .eg-project-image-area img { object-fit: cover; transition: 0.6s ease; }
-  .eg-project-item:hover .eg-project-image-area img { transform: scale(1.05); }
-  .eg-project-placeholder { width: 100%; height: 100%; background: linear-gradient(135deg, color-mix(in srgb, var(--eg-accent) 15%, #fff), rgba(255,255,255,0.9)); }
-  .eg-project-icon-fallback {
-    width: 100%;
-    height: 100%;
+  .eg-project:nth-child(even) .eg-project-media { order: 2; }
+  .eg-project-num {
+    position: absolute;
+    top: -2.75rem;
+    left: 0;
+    font-family: var(--eg-font-heading);
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    color: var(--eg-ink-soft);
+  }
+  .eg-project-media { display: grid; gap: 0.75rem; }
+  .eg-project-frame {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: var(--eg-radius);
+    border: 1px solid var(--eg-line);
+    background: var(--eg-surface-2);
+  }
+  .eg-project-frame img { object-fit: cover; transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+  .eg-project:hover .eg-project-frame img { transform: scale(1.04); }
+  .eg-project-icon { display: flex; align-items: center; justify-content: center; color: var(--eg-accent); }
+  .eg-project-placeholder { background: var(--eg-surface-2); }
+  .eg-project-video {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--eg-radius);
+    overflow: hidden;
+    border: 1px solid var(--eg-line);
+    background: var(--eg-surface-2);
+  }
+  .eg-project-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .eg-gallery { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .eg-gallery-thumb {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    border-radius: var(--eg-radius);
+    overflow: hidden;
+    border: 1px solid var(--eg-line);
+  }
+  .eg-project-body { display: grid; gap: 1.1rem; justify-items: start; }
+  .eg-project-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--eg-ink-soft);
+  }
+  .eg-featured { color: var(--eg-accent); font-weight: 600; }
+  .eg-project-title { font-size: clamp(1.85rem, 3.5vw, 2.6rem); }
+  .eg-project-role { font-size: 0.95rem; color: var(--eg-ink-soft); font-style: italic; }
+  .eg-case-study {
+    margin: 0;
+    padding-left: 1.15rem;
+    border-left: 2px solid var(--eg-accent);
+    font-size: 0.97rem;
+    line-height: 1.75;
+    color: var(--eg-ink-soft);
+    font-style: italic;
+  }
+  .eg-tags { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .eg-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    color: var(--eg-ink-soft);
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    padding: 0.35rem 0.7rem;
+  }
+  .eg-tag-plain { background: var(--eg-tint); border-color: transparent; color: var(--eg-accent); }
+  .eg-tag-icon { flex-shrink: 0; opacity: 0.85; }
+  .eg-project-links { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.35rem; }
+
+  /* ── Cards (publications, services, credentials) ────────────── */
+  .eg-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 1.25rem; }
+  .eg-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    background: var(--eg-surface);
+    overflow: hidden;
+    transition: border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .eg-card:hover { border-color: var(--eg-accent); transform: translateY(-3px); box-shadow: var(--eg-shadow); }
+  .eg-card-thumb { position: relative; height: 150px; background: var(--eg-surface-2); }
+  .eg-card-body { display: grid; gap: 0.6rem; justify-items: start; padding: 1.6rem; }
+  .eg-card-body h3 { font-size: 1.35rem; line-height: 1.25; }
+  .eg-card-body .eg-meta-line { margin-bottom: 0; }
+  .eg-service-icon,
+  .eg-award-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    color: var(--eg-accent);
+    background: var(--eg-tint);
+    margin-bottom: 0.3rem;
+  }
+  .eg-service-terms { display: grid; gap: 0.6rem; width: 100%; margin-top: 0.3rem; }
+  .eg-service-terms > div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--eg-line-soft); padding-top: 0.55rem; }
+  .eg-service-terms dt { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--eg-ink-soft); }
+  .eg-service-terms dd { margin: 0; font-size: 0.9rem; font-weight: 500; color: var(--eg-ink); text-align: right; }
+
+  .eg-org-logo {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: var(--eg-radius);
+    overflow: hidden;
+    border: 1px solid var(--eg-line);
+    background: var(--eg-surface-2);
+  }
+  .eg-org-logo-fallback {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--eg-accent);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--eg-accent) 12%, #fff), color-mix(in srgb, var(--eg-accent-strong) 8%, #fff));
-  }
-  .eg-project-gallery { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1.5rem; }
-  .eg-project-gallery-thumb { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; border: 1px solid var(--eg-border); }
-  .eg-project-tag { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .eg-project-tag-icon { flex-shrink: 0; opacity: 0.85; }
-  .eg-project-info { padding: 4rem; display: flex; flex-direction: column; justify-content: center; }
-  .eg-project-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-  .eg-project-header h3 { font-size: 2.5rem; margin: 0; }
-  .eg-external-link { color: var(--eg-ink-soft); transition: 0.3s; }
-  .eg-external-link:hover { color: var(--eg-accent); transform: translate(2px, -2px); }
-  .eg-project-info p { font-size: 1.15rem; line-height: 1.6; color: var(--eg-ink-soft); margin-bottom: 2.5rem; }
-  .eg-project-meta { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
-  .eg-project-badge {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: #fff;
-    background: var(--eg-accent);
-    border-radius: 999px;
-    padding: 0.3rem 0.7rem;
-    letter-spacing: 0.04em;
-  }
-  .eg-project-date { font-size: 0.85rem; color: var(--eg-ink-soft); }
-  .eg-project-tags { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-  .eg-project-tag {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--eg-ink-soft);
-    background: #f1f5f9;
-    padding: 0.6rem 1.25rem;
-    border-radius: 99px;
-  }
-  .eg-project-links { display: flex; gap: 1rem; margin-top: 1rem; }
-  .eg-project-links a {
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 0.9rem;
+    font-family: var(--eg-font-heading);
+    font-size: 1.15rem;
     color: var(--eg-accent);
   }
 
-  .eg-resume-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 6rem; }
-  .eg-timeline-modern { display: grid; gap: 4rem; position: relative; padding-left: 2.5rem; }
-  .eg-timeline-modern::before {
+  /* ── Experience & education ─────────────────────────────────── */
+  .eg-timeline { display: grid; gap: 3.25rem; position: relative; padding-left: 2.25rem; }
+  .eg-timeline::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--eg-border);
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 1px;
+    background: var(--eg-line);
   }
-  .eg-timeline-node { position: relative; }
-  .eg-node-dot {
+  .eg-timeline-item { position: relative; }
+  .eg-timeline-dot {
     position: absolute;
-    left: -2.5rem;
-    top: 10px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+    left: -2.25rem;
+    top: 1rem;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
     background: var(--eg-bg);
-    border: 3px solid var(--eg-accent);
+    border: 1px solid var(--eg-accent);
     transform: translateX(-50%);
-    transition: 0.3s;
+    transition: background 0.25s ease, transform 0.25s ease;
   }
-  .eg-timeline-node:hover .eg-node-dot { background: var(--eg-accent); transform: translateX(-50%) scale(1.3); }
-  .eg-node-header { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 0.75rem; }
-  .eg-node-heading { min-width: 0; }
-  .eg-node-logo, .eg-edu-logo, .eg-credential-logo {
+  .eg-timeline-item:hover .eg-timeline-dot { background: var(--eg-accent); transform: translateX(-50%) scale(1.35); }
+  .eg-timeline-body { display: grid; gap: 1rem; }
+  .eg-timeline-head { display: flex; align-items: flex-start; gap: 1.15rem; }
+  .eg-timeline-head h3 { font-size: 1.6rem; }
+  .eg-achievements { display: grid; gap: 0.5rem; }
+  .eg-achievements li {
     position: relative;
-    flex-shrink: 0;
-    border-radius: 14px;
-    overflow: hidden;
-    border: 1px solid var(--eg-border);
-    background: #fff;
+    padding-left: 1.15rem;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--eg-ink-soft);
   }
-  .eg-node-logo-fallback, .eg-edu-logo-fallback, .eg-credential-logo-fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
+  .eg-achievements li::before {
+    content: "—";
+    position: absolute;
+    left: 0;
     color: var(--eg-accent);
-    background: color-mix(in oklab, var(--eg-accent) 10%, #fff);
   }
-  .eg-node-date { font-size: 0.95rem; font-weight: 700; color: var(--eg-accent); margin-bottom: 0.75rem; display: block; letter-spacing: 0.02em; }
-  .eg-node-content h3 { font-size: 1.75rem; margin-bottom: 0.5rem; }
-  .eg-node-company { font-weight: 600; color: var(--eg-ink); margin-bottom: 1.25rem; font-size: 1.1rem; }
-  .eg-node-desc { color: var(--eg-ink-soft); line-height: 1.7; font-size: 1.05rem; }
-  .eg-node-achievements { margin-top: 1rem; padding-left: 1.1rem; color: var(--eg-ink-soft); line-height: 1.6; }
 
-  .eg-edu-list { display: grid; gap: 2.5rem; }
-  .eg-edu-item { background: #f8fafc; padding: 2.5rem; border-radius: 24px; border: 1px solid var(--eg-border); transition: 0.3s; display: flex; gap: 1.25rem; align-items: flex-start; }
-  .eg-edu-body { min-width: 0; flex: 1; }
-  .eg-credentials-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
-  .eg-credential-card {
+  .eg-edu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem; }
+  .eg-edu-item {
     display: flex;
-    gap: 1rem;
+    gap: 1.15rem;
     align-items: flex-start;
-    padding: 1.5rem;
-    border-radius: 20px;
-    border: 1px solid var(--eg-border);
-    background: #fff;
-    transition: 0.3s ease;
+    padding: 1.75rem;
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    background: var(--eg-surface);
+    transition: border-color 0.3s ease;
   }
-  .eg-credential-card:hover { border-color: var(--eg-accent); transform: translateY(-3px); }
-  .eg-credential-card h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
-  .eg-credential-meta { color: var(--eg-ink-soft); font-size: 0.92rem; margin: 0 0 0.35rem; }
-  .eg-credential-date { font-size: 0.82rem; color: var(--eg-ink-soft); }
-  .eg-credential-link { display: inline-block; margin-top: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--eg-accent); }
-  .eg-achievement-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: var(--eg-accent);
-    background: color-mix(in oklab, var(--eg-accent) 12%, transparent);
-    border: 1px solid color-mix(in oklab, var(--eg-accent) 22%, transparent);
-  }
-  .eg-edu-item:hover { border-color: var(--eg-accent); background: #fff; }
-  .eg-edu-item h3 { font-size: 1.4rem; margin-bottom: 0.5rem; }
-  .eg-edu-school { font-weight: 600; color: var(--eg-ink); margin-bottom: 0.75rem; font-size: 1.05rem; }
-  .eg-edu-date { font-size: 0.9rem; color: var(--eg-ink-soft); font-weight: 500; }
-  .eg-edu-meta { margin-top: 0.4rem; color: var(--eg-ink-soft); font-size: 0.9rem; }
-  .eg-edu-desc { margin-top: 0.7rem; color: var(--eg-ink-soft); line-height: 1.6; font-size: 0.95rem; }
+  .eg-edu-item:hover { border-color: var(--eg-accent); }
+  .eg-edu-body { min-width: 0; flex: 1; display: grid; gap: 0.4rem; }
+  .eg-edu-body h3 { font-size: 1.3rem; }
 
-  .eg-testimonials-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-  .eg-testimonial-card { background: #fff; border: 1px solid var(--eg-border); border-radius: 24px; padding: 1.5rem; }
-  .eg-testimonial-message { color: var(--eg-ink); line-height: 1.7; margin-bottom: 1.25rem; }
-  .eg-testimonial-author { display: flex; gap: 0.75rem; align-items: center; }
-  .eg-testimonial-avatar { width: 44px; height: 44px; border-radius: 999px; object-fit: cover; }
-  .eg-testimonial-avatar-fallback {
+  /* ── Testimonials ───────────────────────────────────────────── */
+  .eg-testimonials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+  .eg-testimonial {
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+    margin: 0;
+    padding: 2rem;
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    background: var(--eg-surface);
+  }
+  .eg-rating { display: flex; gap: 0.15rem; font-size: 0.95rem; color: var(--eg-line-strong); }
+  .eg-star-on { color: var(--eg-accent); }
+  .eg-quote {
+    margin: 0;
+    font-family: var(--eg-font-heading);
+    font-size: 1.3rem;
+    line-height: 1.5;
+    color: var(--eg-ink);
+  }
+  .eg-quote::before { content: "\\201C"; }
+  .eg-quote::after { content: "\\201D"; }
+  .eg-testimonial-author { display: flex; align-items: center; gap: 0.85rem; }
+  .eg-testimonial-avatar {
     width: 44px;
     height: 44px;
     border-radius: 999px;
-    display: flex;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .eg-testimonial-avatar-fallback {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #e2e8f0;
+    background: var(--eg-surface-2);
     color: var(--eg-ink-soft);
-    font-weight: 700;
+    font-family: var(--eg-font-heading);
+    font-size: 1rem;
   }
-  .eg-testimonial-name { font-weight: 700; color: var(--eg-ink); }
-  .eg-testimonial-role { font-size: 0.85rem; color: var(--eg-ink-soft); }
+  .eg-testimonial-name { display: block; font-weight: 600; font-size: 0.95rem; }
+  .eg-testimonial-role { display: block; font-size: 0.82rem; color: var(--eg-ink-soft); }
 
-  .eg-connect-links { display: flex; flex-wrap: wrap; gap: 0.9rem; }
-  .eg-connect-item {
-    display: inline-flex;
-    gap: 0.55rem;
+  /* ── Contact ────────────────────────────────────────────────── */
+  .eg-contact-grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 4rem; align-items: start; }
+  .eg-contact-links { display: grid; gap: 0; border-top: 1px solid var(--eg-line); }
+  .eg-contact-item {
+    display: flex;
     align-items: center;
-    border: 1px solid var(--eg-border);
-    border-radius: 12px;
-    padding: 0.7rem 0.9rem;
-    background: #fff;
-    text-decoration: none;
+    gap: 0.85rem;
+    padding: 1.05rem 0.25rem;
+    border-bottom: 1px solid var(--eg-line-soft);
     color: var(--eg-ink);
-    transition: 0.2s ease;
+    font-size: 0.97rem;
+    transition: color 0.25s ease, padding-left 0.25s ease;
   }
-  .eg-connect-item:hover { border-color: var(--eg-accent); color: var(--eg-accent); transform: translateY(-2px); }
+  .eg-contact-item:hover { color: var(--eg-accent); padding-left: 0.75rem; }
+  .eg-contact-form {
+    border: 1px solid var(--eg-line);
+    border-radius: var(--eg-radius);
+    background: var(--eg-surface);
+    padding: 2rem;
+  }
+  /* ContactFormRenderer ships Tailwind slate/violet defaults — retint to taste. */
+  .eg-contact-form input,
+  .eg-contact-form textarea,
+  .eg-contact-form select {
+    background: var(--eg-bg) !important;
+    border-color: var(--eg-line) !important;
+    color: var(--eg-ink) !important;
+    border-radius: var(--eg-radius) !important;
+  }
+  .eg-contact-form label { color: var(--eg-ink) !important; }
+  .eg-contact-form button[type="submit"] {
+    background: var(--eg-ink) !important;
+    color: var(--eg-bg) !important;
+    border-radius: var(--eg-radius) !important;
+  }
 
+  /* ── Footer ─────────────────────────────────────────────────── */
   .eg-footer {
-    padding: 120px 0 60px;
-    background: #0f172a;
-    color: #fff;
-    border-radius: 60px 60px 0 0;
-    position: relative;
-    z-index: 2;
+    margin-top: 4rem;
+    padding: 6rem 0 2.5rem;
+    background: var(--eg-inverse-bg);
+    color: var(--eg-inverse-ink);
   }
-  .eg-footer-cta { text-align: center; margin-bottom: 100px; }
-  .eg-footer-cta h2 { font-size: 5rem; margin-bottom: 1.5rem; }
-  .eg-footer-cta p { font-size: 1.75rem; color: #94a3b8; margin-bottom: 3.5rem; }
-  .eg-footer-btn {
-    display: inline-flex;
+  .eg-footer .eg-eyebrow { color: color-mix(in oklab, var(--eg-inverse-ink) 65%, transparent); }
+  .eg-footer-cta { text-align: center; margin-bottom: 5rem; display: grid; gap: 1.25rem; justify-items: center; }
+  .eg-footer-cta h2 { font-size: clamp(2.25rem, 5.5vw, 4rem); max-width: 18ch; }
+  .eg-footer-mail {
+    font-family: var(--eg-font-heading);
+    font-size: clamp(1.25rem, 3vw, 1.85rem);
+    font-style: italic;
+    color: var(--eg-accent);
+    border-bottom: 1px solid color-mix(in oklab, var(--eg-accent) 40%, transparent);
+    padding-bottom: 4px;
+    transition: border-color 0.3s ease;
+  }
+  .eg-footer-mail:hover { border-color: var(--eg-accent); }
+  .eg-footer-bottom {
+    border-top: 1px solid color-mix(in oklab, var(--eg-inverse-ink) 18%, transparent);
+    padding-top: 2rem;
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: 1.25rem;
-    background: #fff;
-    color: #0f172a;
-    padding: 1.5rem 3rem;
-    border-radius: 99px;
-    font-weight: 700;
-    text-decoration: none;
-    font-size: 1.2rem;
-    transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    color: color-mix(in oklab, var(--eg-inverse-ink) 70%, transparent);
   }
-  .eg-footer-btn:hover { transform: scale(1.05) translateY(-5px); background: var(--eg-accent); color: #fff; box-shadow: 0 20px 40px -10px color-mix(in oklab, var(--eg-accent) 50%, transparent); }
-  .eg-footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 50px; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; }
-  .eg-footer-bottom p { color: #64748b; font-size: 1rem; margin: 0; }
-  .eg-footer-links a { color: #94a3b8; text-decoration: none; transition: 0.2s; font-weight: 500; }
-  .eg-footer-links a:hover { color: #fff; }
+  .eg-footer-socials { display: flex; gap: 1rem; }
+  .eg-footer-socials a:hover,
+  .eg-footer-top:hover { color: var(--eg-accent); }
+  .eg-footer-top { display: inline-flex; gap: 0.4rem; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem; }
 
+  /* ── Responsive ─────────────────────────────────────────────── */
   @media (max-width: 1024px) {
-    .eg-hero .eg-shell { grid-template-columns: 1fr; text-align: center; gap: 3rem; }
-    .eg-hero-photo-wrap { max-width: 400px; margin: 0 auto; order: -1; }
-    .eg-cta-row,
-    .eg-socials,
-    .eg-contact-chips { justify-content: center; }
+    .eg-hero-inner { grid-template-columns: 1fr; gap: 3.5rem; }
+    .eg-hero-figure { max-width: 380px; }
     .eg-about-grid { grid-template-columns: 1fr; gap: 3rem; }
-    .eg-about-stats { grid-template-columns: 1fr 1fr; }
-    .eg-project-item { grid-template-columns: 1fr; }
-    .eg-project-info { padding: 3rem; }
-    .eg-resume-grid { grid-template-columns: 1fr; gap: 4rem; }
-    .eg-testimonials-grid { grid-template-columns: 1fr; }
-    .eg-footer-cta h2 { font-size: 3.5rem; }
-    .eg-footer-cta p { font-size: 1.25rem; }
+    .eg-skill-group { grid-template-columns: 1fr; gap: 1rem; }
+    .eg-project,
+    .eg-project:nth-child(even) .eg-project-media { grid-template-columns: 1fr; order: 0; gap: 2rem; }
+    .eg-contact-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .eg-testimonials { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 768px) {
     .eg-nav-links,
     .eg-nav-actions .eg-nav-cta { display: none; }
     .eg-nav-mobile-toggle { display: block; }
-    .eg-title { font-size: 2.75rem; }
-    .eg-text-large { font-size: 1.4rem; }
-    .eg-footer-bottom { flex-direction: column; text-align: center; }
+    .eg-section { padding: 4.5rem 0; }
+    .eg-hero { padding: 4rem 0 3.5rem; }
+    .eg-section-head { margin-bottom: 2.5rem; }
+    .eg-projects { gap: 4.5rem; }
+    .eg-project-num { position: static; display: block; margin-bottom: 0.75rem; }
+    .eg-photo-frame { inset: 1rem -1rem -1rem 1rem; }
+    .eg-footer-bottom { justify-content: center; text-align: center; }
   }
 
+  /* Preview viewport clamps used by the dashboard iframe */
+  .eg-preview-mobile .eg-shell,
+  .eg-preview-mobile .eg-main,
+  .eg-preview-mobile .eg-nav-container { width: 90vw; }
+  .eg-preview-mobile .eg-hero-inner,
+  .eg-preview-mobile .eg-about-grid,
+  .eg-preview-mobile .eg-project,
+  .eg-preview-mobile .eg-contact-grid,
+  .eg-preview-mobile .eg-testimonials { grid-template-columns: 1fr; }
+  .eg-preview-tablet .eg-testimonials,
+  .eg-preview-tablet .eg-hero-inner { grid-template-columns: 1fr; }
+
   @media (prefers-reduced-motion: reduce) {
-    .eg-blob,
-    .eg-project-item,
-    .eg-skill-pill,
-    .eg-nav,
-    .eg-nav-link,
-    .eg-social-link,
-    .eg-connect-item,
-    .eg-footer-btn,
-    .eg-stat-card,
-    .eg-edu-item {
+    .eg-root *,
+    .eg-root *::before,
+    .eg-root *::after {
       animation: none !important;
       transition: none !important;
     }
   }
-
-  .eg-root.eg-dark {
-    --eg-bg: #020617;
-    --eg-ink: #f8fafc;
-    --eg-ink-soft: #94a3b8;
-    --eg-border: rgba(255, 255, 255, 0.1);
-  }
-  .eg-root.eg-dark .eg-nav.scrolled { background: rgba(2, 6, 23, 0.8); }
-  .eg-root.eg-dark .eg-stat-card,
-  .eg-root.eg-dark .eg-skill-pill,
-  .eg-root.eg-dark .eg-project-item,
-  .eg-root.eg-dark .eg-social-link,
-  .eg-root.eg-dark .eg-skill-group,
-  .eg-root.eg-dark .eg-chip,
-  .eg-root.eg-dark .eg-testimonial-card,
-  .eg-root.eg-dark .eg-connect-item { background: #0f172a; }
-  .eg-root.eg-dark .eg-edu-item { background: #0f172a; }
-  .eg-root.eg-dark .eg-project-tag,
-  .eg-root.eg-dark .eg-skill-level { background: #1e293b; color: #cbd5e1; }
-  .eg-root.eg-dark .eg-nav-mobile-panel,
-  .eg-root.eg-dark .eg-project-placeholder { background: #020617; }
 `;

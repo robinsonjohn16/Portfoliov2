@@ -136,7 +136,14 @@ export async function PATCH(request, { params }) {
     delete body.slug;
 
     if (body.templateId !== undefined) {
-      body.templateId = await resolveTemplateId(body.templateId, Template);
+      try {
+        body.templateId = await resolveTemplateId(body.templateId, Template);
+      } catch (err) {
+        if (err?.code === "TEMPLATE_NOT_FOUND") {
+          return apiError(err.message, 404);
+        }
+        throw err;
+      }
     }
 
     const templateDocForSave = await resolveTemplateDoc(
@@ -147,11 +154,12 @@ export async function PATCH(request, { params }) {
 
     if (body.customization !== undefined) {
       body.customization = pickCustomizationForFields(body.customization, customizationFields);
-    } else if (body.templateId !== undefined) {
-      body.customization = pickCustomizationForFields(
-        portfolio.customization,
-        customizationFields
-      );
+    } else if (
+      body.templateId !== undefined &&
+      String(body.templateId || "") !== String(portfolio.templateId || "")
+    ) {
+      // Template changed — start from new template defaults.
+      body.customization = {};
     }
 
     const allowedFields = [

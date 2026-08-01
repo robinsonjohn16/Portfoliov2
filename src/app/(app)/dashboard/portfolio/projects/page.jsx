@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   Plus, FolderOpen, Globe, Github, X, Star, Type, Briefcase, Calendar,
   AlignLeft, ImageIcon, FileText, Tag, Layers, Link2, ArrowLeft, Pencil,
-  Copy, Trash2, Sparkles, LayoutGrid,
+  Copy, Trash2, LayoutGrid,
 } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
 import { IconPicker } from "@/components/ui/IconPicker";
@@ -119,7 +119,6 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
 
   const [editingId, setEditingId] = useState(null); // null = new form, or item id
   const [form, setForm] = useState(emptyForm());
-  const [caseMode, setCaseMode] = useState("blank"); // "ai" | "blank"
   const [techInput, setTechInput] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [addingTech, setAddingTech] = useState(false);
@@ -156,7 +155,6 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
     if (!entry) return;
     setEditingId(entry.id);
     setForm({ ...emptyForm(), ...entry, technologies: normalizeTechnologies(entry.technologies) });
-    setCaseMode(entry.caseStudy ? "blank" : "blank");
   }, [editId, editingId, items]);
 
   const persistItems = async (nextItems, { redirect = false } = {}) => {
@@ -505,37 +503,16 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
               </FormSection>
 
               <FormSection icon={FileText} title="Case study" description="The long-form story behind the work.">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: "ai", label: "Write with AI", icon: Sparkles },
-                      { id: "blank", label: "Blank page", icon: FileText },
-                    ].map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setCaseMode(c.id);
-                          if (c.id === "blank" && !form.mediaType) setF("mediaType", "case-study");
-                        }}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border text-[12.5px] font-medium transition-colors ${
-                          caseMode === c.id
-                            ? "border-accent bg-accent-soft text-accent"
-                            : "border-border bg-white/40 text-ink dark:bg-white/[0.03]"
-                        }`}
-                      >
-                        <c.icon className="h-3.5 w-3.5" /> {c.label}
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    rows={7}
-                    value={form.caseStudy || ""}
-                    onChange={(e) => setF("caseStudy", e.target.value)}
-                    placeholder={caseMode === "ai" ? "Paste notes — expand into a case study later…" : "Write your case study…"}
-                    className={`${inputClass} !h-auto resize-vertical py-3`}
-                  />
-                </div>
+                <textarea
+                  rows={7}
+                  value={form.caseStudy || ""}
+                  onChange={(e) => {
+                    setF("caseStudy", e.target.value);
+                    if (!form.mediaType) setF("mediaType", "case-study");
+                  }}
+                  placeholder="Write your case study…"
+                  className={`${inputClass} !h-auto resize-vertical py-3`}
+                />
               </FormSection>
 
               <FormSection icon={ImageIcon} title="Gallery" description="Up to 6 screenshots — all of them show on your portfolio.">

@@ -94,3 +94,12 @@ Claude.md
 *.original.md
 PORTFOLIO_TYPES_CATALOG.md
 TEMPLATE_AUTHORING_GUIDE.md
+
+# ─── Local scrape / reference site dumps (not app source) ────────────────────
+public/ayo-clone/
+public/dungyov/
+public/heynesh/
+public/test/
+public/test2/
+src/lib/_tmp_admin_hub.jsx
+scripts/extract-heynesh-body.mjs

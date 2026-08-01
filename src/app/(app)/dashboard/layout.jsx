@@ -41,8 +41,6 @@ import {
 import { hasBoughtPlanFromPackage } from "@/lib/plans";
 import WelcomePopup from "@/components/ui/WelcomePopup";
 import GlassTooltip from "@/components/ui/GlassTooltip";
-import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
-import { SHELL_TOUR } from "@/lib/dashboard-tours";
 import { LoadingPage } from "@/components/ui/Loading";
 import BrandLogo from "@/components/brand/BrandLogo";
 
@@ -356,7 +354,7 @@ function DashboardSidebar({ mobileOpen, desktopHidden, onMobileClose, onDesktopH
   );
 }
 
-function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title, onStartTour }) {
+function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title }) {
   const router = useRouter();
   const { user, primaryPortfolio, showToast, fetchPortfolios, packageInfo } = useDashboard();
   const [userOpen, setUserOpen] = useState(false);
@@ -469,10 +467,6 @@ function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title, onStartTour
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {onStartTour ? (
-          <TourTrigger onClick={onStartTour} className="!hidden sm:!inline-flex" label="Guide" />
-        ) : null}
-
         {liveUrl && (
           <GlassTooltip content={`Open live site · ${siteHost}`} side="bottom">
             <a
@@ -629,7 +623,6 @@ function DashboardShell({ children }) {
   } = useDashboard();
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
-  const [shellTourRun, setShellTourRun] = useState(false);
   const allowWithoutPortfolio = isPortfolioOptionalPath(pathname);
   const boughtPlan = hasBoughtPlanFromPackage(packageInfo);
 
@@ -757,7 +750,6 @@ function DashboardShell({ children }) {
             sidebarHidden={sidebarHidden}
             crumb={meta.crumb}
             title={meta.title}
-            onStartTour={() => setShellTourRun(true)}
           />
         </div>
         <main className="flex-1 min-w-0 overflow-y-auto px-2 sm:px-[8px] md:pl-3 md:pr-[30px] pb-11 pt-5">
@@ -790,12 +782,6 @@ function DashboardShell({ children }) {
         </main>
       </div>
       <WelcomePopup user={user} primaryPortfolio={primaryPortfolio} />
-      <GlassTour
-        id={SHELL_TOUR.id}
-        steps={SHELL_TOUR.steps}
-        run={shellTourRun}
-        onClose={() => setShellTourRun(false)}
-      />
     </div>
   );
 }

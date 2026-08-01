@@ -12,14 +12,19 @@ export const dynamic = "force-dynamic";
 function verifySignature(rawBody, signature) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) {
-    console.warn("[webhook/razorpay] RAZORPAY_WEBHOOK_SECRET not set — skipping signature check");
-    return true;
+    // Fail closed: without the secret any caller could forge a paid-plan event.
+    console.error("[webhook/razorpay] RAZORPAY_WEBHOOK_SECRET not set — rejecting event");
+    return false;
   }
   const expected = crypto
     .createHmac("sha256", secret)
     .update(rawBody)
     .digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+  // Parse as hex so a malformed header can't throw inside timingSafeEqual;
+  // a length mismatch is itself a failed comparison.
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(signature, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 async function buildAndSaveInvoice({ userId, payment, planId, billing, subscriptionId = null }) {

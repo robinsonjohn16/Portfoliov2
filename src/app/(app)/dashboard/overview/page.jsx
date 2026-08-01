@@ -32,8 +32,6 @@ import {
   dashWell,
 } from "@/components/dashboard/ui";
 import GlassTooltip from "@/components/ui/GlassTooltip";
-import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
-import { OVERVIEW_TOUR } from "@/lib/dashboard-tours";
 import { useDashboard } from "../DashboardContext";
 import { getPortfolioSubdomainUrl, getPortfolioSubdomainHost } from "@/lib/portfolio-url";
 import Sparkline from "./_components/Sparkline";
@@ -126,7 +124,6 @@ export default function OverviewPage() {
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
   const [analyticsError, setAnalyticsError] = useState(null);
   const [fullPortfolio, setFullPortfolio] = useState(null);
-  const [tourRun, setTourRun] = useState(false);
   const previewContainerRef = useRef(null);
   const [previewLoaded, setPreviewLoaded] = useState(false);
 
@@ -287,10 +284,6 @@ export default function OverviewPage() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6 pb-12 font-builder">
-      <div className="flex items-center justify-end">
-        <TourTrigger onClick={() => setTourRun(true)} label="Dashboard tour" />
-      </div>
-
       {/* Trial Banner — high-attention upgrade nudge */}
       {(trialActive || trialExpired) && (
         <motion.div
@@ -737,14 +730,6 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <GlassTour
-        id={OVERVIEW_TOUR.id}
-        steps={OVERVIEW_TOUR.steps}
-        run={tourRun}
-        onClose={() => setTourRun(false)}
-        autoStart
-        autoDelay={1400}
-      />
     </div>
   );
 }

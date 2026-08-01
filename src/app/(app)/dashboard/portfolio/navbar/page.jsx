@@ -35,8 +35,6 @@ import {
   dashInput,
 } from "@/components/dashboard/ui";
 import GlassTooltip from "@/components/ui/GlassTooltip";
-import { GlassTour, TourTrigger } from "@/components/ui/GlassTour";
-import { NAVBAR_TOUR } from "@/lib/dashboard-tours";
 import { useDashboard } from "../../DashboardContext";
 import { MessageBanner, SaveBar, labelClass } from "../SectionPageLayout";
 import {
@@ -594,7 +592,6 @@ export default function NavbarPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
-  const [tourRun, setTourRun] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) {
@@ -855,7 +852,6 @@ export default function NavbarPage() {
           Menu links and which sections appear on your live site — one place to save.
         </p>
         <div className="flex items-center gap-2">
-          <TourTrigger onClick={() => setTourRun(true)} />
           {liveUrl && (
             <a
               href={liveUrl}
@@ -899,14 +895,6 @@ export default function NavbarPage() {
 
       <SaveBar saving={saving} saved={saved} saveLabel="Save all" />
 
-      <GlassTour
-        id={NAVBAR_TOUR.id}
-        steps={NAVBAR_TOUR.steps}
-        run={tourRun}
-        onClose={() => setTourRun(false)}
-        autoStart
-        autoDelay={1100}
-      />
     </form>
   );
 }

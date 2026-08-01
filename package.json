@@ -12,7 +12,8 @@
     "worker:analytics": "node --env-file=.env.local scripts/analytics-worker.mjs",
     "remove-row": "node --env-file=.env.local scripts/remove-row.mjs",
     "brand:icons": "node scripts/generate-brand-icons.mjs",
-    "check-template": "node scripts/check-template.mjs"
+    "check-template": "node scripts/check-template.mjs",
+    "check:razorpay": "node --env-file=.env.local scripts/check-razorpay.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

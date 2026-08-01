@@ -1,0 +1,132 @@
+{
+  "defaultCustomization": {
+    "primaryColor": "#8F6229",
+    "secondaryColor": "#4A3A2A",
+    "backgroundColor": "#FBF8F3",
+    "textColor": "#1F1B16",
+    "textMutedColor": "#7A6E60",
+    "borderRadius": "2px",
+    "headingFont": "Cormorant Garamond",
+    "bodyFont": "Inter",
+    "fontSize": "16",
+    "lineHeight": "1.6",
+    "letterSpacing": "0"
+  },
+  "customizationFields": [
+    { "key": "primaryColor", "label": "Gold Accent", "type": "color", "group": "Brand" },
+    { "key": "secondaryColor", "label": "Deep Espresso", "type": "color", "group": "Brand" },
+    { "key": "backgroundColor", "label": "Paper", "type": "color", "group": "Surface" },
+    { "key": "textColor", "label": "Ink", "type": "color", "group": "Surface" },
+    { "key": "textMutedColor", "label": "Muted Ink", "type": "color", "group": "Surface" },
+    {
+      "key": "borderRadius",
+      "label": "Corners",
+      "type": "select",
+      "group": "Layout",
+      "options": ["0px", "2px", "4px", "8px", "16px"]
+    },
+    {
+      "key": "headingFont",
+      "label": "Heading Font",
+      "type": "text",
+      "group": "Typography",
+      "placeholder": "e.g. Cormorant Garamond"
+    },
+    {
+      "key": "bodyFont",
+      "label": "Body Font",
+      "type": "text",
+      "group": "Typography",
+      "placeholder": "e.g. Inter"
+    },
+    {
+      "key": "fontSize",
+      "label": "Base Size",
+      "type": "text",
+      "group": "Typography",
+      "placeholder": "e.g. 16px"
+    },
+    {
+      "key": "lineHeight",
+      "label": "Line Height",
+      "type": "text",
+      "group": "Typography",
+      "placeholder": "e.g. 1.6"
+    },
+    {
+      "key": "letterSpacing",
+      "label": "Letter Spacing",
+      "type": "text",
+      "group": "Typography",
+      "placeholder": "e.g. 0"
+    }
+  ],
+  "colorPresets": [
+    {
+      "id": "paper-gold",
+      "name": "Paper & Gold",
+      "customization": {
+        "primaryColor": "#8F6229",
+        "secondaryColor": "#4A3A2A",
+        "backgroundColor": "#FBF8F3",
+        "textColor": "#1F1B16",
+        "textMutedColor": "#7A6E60"
+      }
+    },
+    {
+      "id": "ivory-ink",
+      "name": "Ivory & Ink",
+      "customization": {
+        "primaryColor": "#7E7266",
+        "secondaryColor": "#3A3A3D",
+        "backgroundColor": "#F7F7F5",
+        "textColor": "#1A1A1C",
+        "textMutedColor": "#6B6B70"
+      }
+    },
+    {
+      "id": "sage-linen",
+      "name": "Sage & Linen",
+      "customization": {
+        "primaryColor": "#4F6B54",
+        "secondaryColor": "#2F4A38",
+        "backgroundColor": "#F5F2EA",
+        "textColor": "#1C2A20",
+        "textMutedColor": "#5F6B5E"
+      }
+    },
+    {
+      "id": "bordeaux",
+      "name": "Bordeaux",
+      "customization": {
+        "primaryColor": "#7B2233",
+        "secondaryColor": "#4A1A22",
+        "backgroundColor": "#FCF6F4",
+        "textColor": "#241A1B",
+        "textMutedColor": "#726064"
+      }
+    },
+    {
+      "id": "midnight-gold",
+      "name": "Midnight & Gold",
+      "customization": {
+        "primaryColor": "#C9A227",
+        "secondaryColor": "#E0C063",
+        "backgroundColor": "#12100D",
+        "textColor": "#EFE7D8",
+        "textMutedColor": "#A79C88"
+      }
+    },
+    {
+      "id": "slate-noir",
+      "name": "Slate Noir",
+      "customization": {
+        "primaryColor": "#A8BBD0",
+        "secondaryColor": "#7C8FA6",
+        "backgroundColor": "#0E1114",
+        "textColor": "#E6EBF0",
+        "textMutedColor": "#9AA7B4"
+      }
+    }
+  ]
+}

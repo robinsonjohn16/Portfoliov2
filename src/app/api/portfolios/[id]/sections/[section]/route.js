@@ -114,7 +114,21 @@ export async function PATCH(request, { params }) {
         if (body[key] !== undefined) updateData[key] = body[key];
       }
       if (body.templateId !== undefined) {
-        updateData.templateId = await resolveTemplateId(body.templateId, Template);
+        try {
+          updateData.templateId = await resolveTemplateId(body.templateId, Template);
+        } catch (err) {
+          if (err?.code === "TEMPLATE_NOT_FOUND") {
+            return apiError(err.message, 404);
+          }
+          throw err;
+        }
+        // Drop old template overrides so the new template's defaults apply.
+        if (
+          String(updateData.templateId || "") !==
+          String(portfolio.templateId || "")
+        ) {
+          updateData.customization = {};
+        }
       }
 
       if (body.slug != null && body.slug !== currentSlug) {
