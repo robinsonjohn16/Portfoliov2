@@ -127,7 +127,7 @@ export const BUILDER_PAGE_META = {
   "/dashboard/portfolio/resume": {
     crumb: "CONTENT",
     title: "Resume",
-    subtitle: "Upload your own CV or build one automatically from your portfolio.",
+    subtitle: "Upload your own CV or link to one hosted elsewhere.",
   },
   "/dashboard/portfolio/projects": {
     crumb: "CONTENT",

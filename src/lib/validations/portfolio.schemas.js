@@ -301,48 +301,10 @@ const socialLinksSectionSchema = z.object({
 
 const customizationSectionSchema = z.record(z.string(), z.unknown());
 
-// ─── Resume (Phase 1: data contract only, no UI yet) ─────────────────────────
-const resumeBlockSectionSchema = z.object({
-  id: z.string().optional(),
-  type: z.string().optional(),
-  area: z.enum(["main", "sidebar"]).optional(),
-  props: z.record(z.string(), z.unknown()).optional(),
-  hidden: z.boolean().optional(),
-}).passthrough();
-
-const resumePageSectionSchema = z.object({
-  size: z.enum(["a4", "letter"]).optional(),
-  margin: z.number().optional(),
-  columns: z.union([z.literal(1), z.literal(2)]).optional(),
-  sidebarWidth: z.number().optional(),
-  sidebarSide: z.enum(["left", "right"]).optional(),
-}).passthrough();
-
-const resumeThemeSectionSchema = z.object({
-  accent: z.string().optional(),
-  ink: z.string().optional(),
-  muted: z.string().optional(),
-  fontFamily: z.string().optional(),
-  fontSize: z.number().optional(),
-  lineHeight: z.number().optional(),
-  headingCase: z.enum(["none", "upper", "capitalize"]).optional(),
-}).passthrough();
-
-const resumeDocSectionSchema = z.object({
-  page: resumePageSectionSchema.optional(),
-  theme: resumeThemeSectionSchema.optional(),
-  blocks: z.array(resumeBlockSectionSchema).optional(),
-  // Loose string, not an enum: an enum would reject saved docs the moment a
-  // template is renamed or removed from templates.js.
-  templateId: z.string().optional(),
-}).passthrough();
-
+// ─── Resume ───────────────────────────────────────────────────────────────
 const resumeSectionSchema = z.object({
-  mode: z.enum(["none", "upload", "generated"]).optional(),
+  mode: z.enum(["none", "upload"]).optional(),
   uploadUrl: z.string().optional(),
-  pdfUrl: z.string().optional(),
-  pdfAt: z.string().nullable().optional(),
-  doc: resumeDocSectionSchema.optional(),
 }).passthrough();
 
 const templateIdSchema = z.union([z.string().min(1), z.string().length(24)]).optional();

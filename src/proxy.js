@@ -126,13 +126,6 @@ export async function proxy(request, context) {
     if (context?.waitUntil) context.waitUntil(task);
   }
 
-  // Public resume page (src/app/resume/route.js) resolves the portfolio from
-  // the host itself — let it through untouched, after the analytics push
-  // above so a resume view still counts as a real portfolio event.
-  if (pathname === "/resume") {
-    return NextResponse.next();
-  }
-
   if (!pathname.startsWith("/portfolio/")) {
     const url = request.nextUrl.clone();
     url.pathname = `/portfolio/${encodeURIComponent(slug)}`;

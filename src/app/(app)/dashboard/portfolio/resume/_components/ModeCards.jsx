@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from "react";
-import { FileX2, UploadCloud, Wand2, FileText, X, Loader2 } from "lucide-react";
+import { FileX2, UploadCloud, FileText, X, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { dashBtnSecondary } from "@/components/dashboard/ui";
 
@@ -21,12 +21,6 @@ const MODES = [
     icon: UploadCloud,
     label: "Upload",
     description: "Upload a PDF or Word doc you already have.",
-  },
-  {
-    id: "generated",
-    icon: Wand2,
-    label: "Generate",
-    description: "Build one automatically from your portfolio content.",
   },
 ];
 
@@ -187,7 +181,7 @@ export default function ModeCards({
         <h2 className="text-[15px] font-bold text-ink">Resume</h2>
         <p className="text-[12.5px] text-muted mt-1">Choose how visitors get your resume.</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {MODES.map((m) => (
           <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={onModeChange} />
         ))}
@@ -197,7 +191,7 @@ export default function ModeCards({
         <p className="mt-4 text-[12.5px] text-muted leading-relaxed">
           {profileResumeUrl
             ? <>Using the resume URL from your <span className="font-semibold text-ink">Profile</span> page: <span className="font-mono text-ink break-all">{profileResumeUrl}</span></>
-            : <>No resume link set yet. Add one on the <span className="font-semibold text-ink">Profile</span> page, or switch to Upload / Generate.</>}
+            : <>No resume link set yet. Add one on the <span className="font-semibold text-ink">Profile</span> page, or switch to Upload.</>}
         </p>
       )}
 

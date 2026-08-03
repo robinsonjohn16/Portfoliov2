@@ -8,6 +8,5 @@
 export function resolveResumeUrl(portfolio) {
   const resume = portfolio?.resume || {};
   if (resume.mode === "upload") return resume.uploadUrl || "";
-  if (resume.mode === "generated") return resume.pdfUrl || "/resume";
   return portfolio?.profile?.resumeUrl || "";
 }
