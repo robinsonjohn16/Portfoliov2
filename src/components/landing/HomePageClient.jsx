@@ -24,12 +24,20 @@ import {
   ShieldCheck,
   CreditCard,
   Zap,
-  Users,
-  FileUp,
   Lock,
-  Globe2,
 } from "lucide-react";
 import { APP_CONFIG, STORAGE_KEYS } from "@/lib/config";
+import {
+  PLAN_NAME,
+  PERIODS,
+  PERIOD_LABELS,
+  PLAN_PRICES,
+  PLAN_FEATURES,
+  PERIOD_PERKS,
+  formatAmount,
+  perMonthPrice,
+  periodSavingsPercent,
+} from "@/lib/plans";
 import { ReactLenis } from "lenis/react";
 import { useLandingMotion, LenisScrollSync } from "./useLandingMotion";
 import StackingCompositions from "./StackingCompositions";
@@ -645,93 +653,75 @@ export default function Home() {
                 Pricing
               </span>
               <h2 className="aw-pricing-title">
-                Build free.
+                {PLAN_NAME}.
                 <br />
-                Upgrade when you go live.
+                One plan, everything unlocked.
               </h2>
               <p className="aw-pricing-lede">
-                Create and edit on Draft at no cost. Choose a plan only when you are ready to publish.
+                Pick how long you commit — longer periods cost less per month and unlock premium support.
               </p>
             </header>
 
-            <div className="aw-pricing-grid">
-              <article className="aw-price" data-reveal>
-                <div className="aw-price-ico" aria-hidden="true">
-                  <FileUp size={18} strokeWidth={2} />
-                </div>
-                <div className="aw-price-top">
-                  <span className="aw-price-name">Draft</span>
-                  <div className="aw-price-amount">
-                    $0<em>/mo</em>
-                  </div>
-                  <p className="aw-price-desc">Full preview with no credit card required.</p>
-                </div>
-                <ul className="aw-price-list">
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> One portfolio with unlimited edits</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> {APP_CONFIG.brandDomain} subdomain</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Private watermark-free preview</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> All core sections included</li>
-                </ul>
-                <a href="#hero-cta" className="btn btn-ghost aw-price-cta">
-                  Start for free
-                  <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
-                </a>
-              </article>
-
-              <article className="aw-price is-featured" data-reveal>
-                <span className="aw-price-badge">
-                  <Zap size={12} strokeWidth={2.5} aria-hidden="true" />
-                  Most popular
-                </span>
-                <div className="aw-price-ico" aria-hidden="true">
-                  <Globe2 size={18} strokeWidth={2} />
-                </div>
-                <div className="aw-price-top">
-                  <span className="aw-price-name">Pro</span>
-                  <div className="aw-price-amount">
-                    $9<em>/mo</em>
-                  </div>
-                  <p className="aw-price-desc">For professionals publishing a live portfolio.</p>
-                </div>
-                <ul className="aw-price-list">
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Custom domain support</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Unlimited portfolios</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Analytics and enquiry inbox</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Priority template updates</li>
-                </ul>
-                <Link href="/dashboard/pricing" className="btn btn-primary aw-price-cta">
-                  Publish your site
-                  <ArrowUpRight size={15} strokeWidth={2.25} aria-hidden="true" />
-                </Link>
-              </article>
-
-              <article className="aw-price" data-reveal>
-                <div className="aw-price-ico" aria-hidden="true">
-                  <Users size={18} strokeWidth={2} />
-                </div>
-                <div className="aw-price-top">
-                  <span className="aw-price-name">Studio</span>
-                  <div className="aw-price-amount">
-                    $29<em>/mo</em>
-                  </div>
-                  <p className="aw-price-desc">For teams managing multiple client sites.</p>
-                </div>
-                <ul className="aw-price-list">
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Up to five sites with shared assets</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Team seats and approvals</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Private client preview links</li>
-                  <li><Check size={16} strokeWidth={2.25} aria-hidden="true" /> Shared brand kits</li>
-                </ul>
-                <Link href="/contact" className="btn btn-ghost aw-price-cta">
-                  Contact sales
-                  <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
-                </Link>
-              </article>
+            <div className="aw-pricing-grid is-periods">
+              {PERIODS.map((period) => {
+                const featured = period === "12m";
+                const savings = periodSavingsPercent(period);
+                const perks = PERIOD_PERKS[period] ?? [];
+                return (
+                  <article
+                    key={period}
+                    className={`aw-price${featured ? " is-featured" : ""}`}
+                    data-reveal
+                  >
+                    {featured ? (
+                      <span className="aw-price-badge">
+                        <Zap size={12} strokeWidth={2.5} aria-hidden="true" />
+                        Best value
+                      </span>
+                    ) : savings > 0 ? (
+                      <span className="aw-price-badge">Save {savings}%</span>
+                    ) : null}
+                    <div className="aw-price-top">
+                      <span className="aw-price-name">{PERIOD_LABELS[period]}</span>
+                      <div className="aw-price-amount">
+                        {formatAmount(PLAN_PRICES[period], "INR", { decimals: 0 })}
+                        <em>total</em>
+                      </div>
+                      <p className="aw-price-desc">
+                        {formatAmount(perMonthPrice(period), "INR", { decimals: 2 })}/mo
+                      </p>
+                    </div>
+                    <ul className="aw-price-list">
+                      {PLAN_FEATURES.map((f) => (
+                        <li key={f}>
+                          <Check size={16} strokeWidth={2.25} aria-hidden="true" /> {f}
+                        </li>
+                      ))}
+                      {perks.map((f) => (
+                        <li key={f}>
+                          <Sparkles size={16} strokeWidth={2.25} aria-hidden="true" /> {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/dashboard/pricing"
+                      className={`btn ${featured ? "btn-primary" : "btn-ghost"} aw-price-cta`}
+                    >
+                      Subscribe
+                      {featured ? (
+                        <ArrowUpRight size={15} strokeWidth={2.25} aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
+                      )}
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
 
             <p className="aw-pricing-foot" data-reveal>
               <Lock size={13} strokeWidth={2.25} aria-hidden="true" />
-              SSL, editable sections, and mobile-ready hosting on every plan.
+              SSL, editable sections, and mobile-ready hosting on every {APP_CONFIG.appName} plan.
               <a href="#faq"> Read the FAQ</a>
             </p>
           </div>
