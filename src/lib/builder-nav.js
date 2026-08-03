@@ -15,6 +15,7 @@ import {
   BarChart3,
   BadgeDollarSign,
   Settings,
+  FileText,
 } from "lucide-react";
 
 /**
@@ -43,6 +44,7 @@ export const BUILDER_NAV_GROUPS = [
     title: "Content",
     items: [
       { id: "profile", path: "/dashboard/portfolio/profile", label: "Profile & skills", icon: User, match: ["/dashboard/portfolio/profile", "/dashboard/portfolio/about", "/dashboard/portfolio/experience", "/dashboard/portfolio/education"] },
+      { id: "resume", path: "/dashboard/portfolio/resume", label: "Resume", icon: FileText },
       { id: "projects", path: "/dashboard/portfolio/projects", label: "Projects", icon: FolderKanban },
       { id: "services", path: "/dashboard/portfolio/services", label: "Services", icon: Sparkles },
       { id: "publications", path: "/dashboard/portfolio/publications", label: "Publications", icon: BookOpen },
@@ -121,6 +123,11 @@ export const BUILDER_PAGE_META = {
     crumb: "CONTENT",
     title: "Profile & skills",
     subtitle: "Identity, bio, skills, experience, and education — one screen.",
+  },
+  "/dashboard/portfolio/resume": {
+    crumb: "CONTENT",
+    title: "Resume",
+    subtitle: "Upload your own CV or build one automatically from your portfolio.",
   },
   "/dashboard/portfolio/projects": {
     crumb: "CONTENT",

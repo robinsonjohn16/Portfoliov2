@@ -1,10 +1,10 @@
 export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
-  "backgroundColor": "#121010",
+  "backgroundColor": "#10131A",
   "textColor": "#F4F2F0",
   "textSecondaryColor": "rgba(244, 242, 240, 0.55)",
   "primaryColor": "#F4F2F0",
   "accentColor": "#F4F2F0",
-  "cardBackgroundColor": "#121010",
+  "cardBackgroundColor": "#10131A",
   "cardBorderColor": "rgba(244, 242, 240, 0.18)",
   "fontFamily": "Unbounded",
   "borderRadius": "50px",

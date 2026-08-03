@@ -1,7 +1,7 @@
 // @ts-nocheck
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import NextImage from "next/image";
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/lib/portfolio-sections";
 import { buildAutoNavLinks, resolveNavbar } from "@/lib/navbar";
 import { resolvePortfolioLogo } from "@/lib/portfolio-brand-assets";
+import { useNeshMotion } from "./useNeshMotion";
 import {
   TEMPLATE_DEFAULT_CUSTOMIZATION,
   TEMPLATE_CUSTOMIZATION_FIELDS,
@@ -52,12 +53,14 @@ const SOCIAL_META = {
 };
 
 const EASE = [0.22, 1, 0.36, 1];
-const RISE = {
-  initial: { opacity: 0, y: 28 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, amount: 0.2 },
-  transition: { duration: 0.7, ease: EASE },
-};
+
+/**
+ * Scroll reveals moved to GSAP (see useNeshMotion) so they share heynesh's
+ * timing curve and batching. Spreading this onto the existing motion.* nodes
+ * keeps every call site unchanged — they now render as plain elements that
+ * the motion engine drives.
+ */
+const RISE = { "data-nesh": "rise" };
 
 /** Cover + gallery as one de-duplicated list — the dashboard accepts 6 shots on top of the cover. */
 function galleryOf(p) {
@@ -204,25 +207,26 @@ function SectionHead({ label, title, intro, align = "left" }) {
   return (
     <div className={align === "center" ? "text-center" : ""}>
       {label && (
-        <motion.span
-          {...RISE}
-          className="mb-5 inline-block border dynamic-card-border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.28em] dynamic-text-muted dynamic-radius"
+        <span
+          data-nesh="width"
+          className="nesh-label mb-5 inline-block overflow-hidden whitespace-nowrap border dynamic-card-border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.28em] dynamic-text-muted dynamic-radius"
         >
           {label}
-        </motion.span>
+        </span>
       )}
-      <motion.h2 {...RISE} className="nesh-title dynamic-text">
+      <h2 data-nesh="lines" data-nesh-delay="0.15" className="nesh-title dynamic-text">
         {title}
-      </motion.h2>
+      </h2>
       {intro && (
-        <motion.p
-          {...RISE}
+        <p
+          data-nesh="lines"
+          data-nesh-delay="0.3"
           className={`mt-5 max-w-xl text-base leading-relaxed dynamic-text-muted ${
             align === "center" ? "mx-auto" : ""
           }`}
         >
           {intro}
-        </motion.p>
+        </p>
       )}
     </div>
   );
@@ -239,6 +243,9 @@ export function NeshTemplateView({
   const [scrolled, setScrolled] = useState(false);
   const [markFailed, setMarkFailed] = useState(false);
   const brandMark = resolvePortfolioLogo(portfolio);
+  const rootRef = useRef(null);
+  // Smooth scroll + sticky work track stay off inside the dashboard preview.
+  const motionApi = useNeshMotion(rootRef, !previewViewport);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -248,7 +255,7 @@ export function NeshTemplateView({
   }, []);
 
   const scrollToSection = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    motionApi.current.scrollTo(document.getElementById(id));
     setMenuOpen(false);
   };
 
@@ -383,12 +390,15 @@ export function NeshTemplateView({
     ),
   };
 
+  // overflow-x-clip, not -hidden: -hidden makes this a scroll container and
+  // kills `position: sticky` on the work track.
   const clamp =
-    previewViewport === "mobile" ? "max-w-[400px] mx-auto overflow-x-hidden" : "";
+    previewViewport === "mobile" ? "max-w-[400px] mx-auto overflow-x-clip" : "";
 
   return (
     <div
-      className={`relative min-h-screen overflow-x-hidden antialiased ${clamp} ${
+      ref={rootRef}
+      className={`relative min-h-screen overflow-x-clip antialiased ${clamp} ${
         isDarkMode ? "dark" : ""
       }`}
       style={{
@@ -445,6 +455,57 @@ export function NeshTemplateView({
         .nesh-inv .dynamic-accent-text{color:var(--inv-text)!important}
         .nesh-inv .nesh-outline{border-color:color-mix(in srgb, var(--inv-text) 28%, transparent);color:var(--inv-text)}
         .nesh-inv .nesh-pill{background-color:color-mix(in srgb, var(--inv-text) 7%, var(--inv-bg));border-color:color-mix(in srgb, var(--inv-text) 16%, transparent)}
+
+        /* ── Motion primitives (see useNeshMotion.js) ── */
+        [data-nesh]{will-change:transform,opacity,filter}
+        .nesh-label{max-width:100%}
+
+        /* Pre-hide the reveal targets in CSS so there is no flash between
+           paint and the first gsap.set. The noscript block below restores
+           them when JS never arrives; reduced motion never hides them. */
+        @media (prefers-reduced-motion: no-preference){
+          [data-nesh="rise"],[data-nesh="pop"],[data-nesh="fade"],[data-nesh="blur"]{opacity:0}
+          [data-nesh="clip"]{clip-path:inset(100% 0% 0% 0%)}
+          [data-nesh="width"]{width:0;opacity:0}
+        }
+
+        /* Masked button label swap — heynesh [data-button-hover] */
+        .nesh-hover-mask{position:relative;overflow:hidden;display:inline-block}
+        .nesh-hover-real,.nesh-hover-clone{display:block;will-change:transform}
+        .nesh-hover-clone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+
+        /* Horizontal work track — heynesh .work_section / .work-sticky / .work-track */
+        .nesh-work-sticky{width:100%}
+        [data-nesh-sticky="on"] .nesh-work-sticky{
+          position:sticky;top:0;min-height:100vh;
+          display:flex;flex-direction:column;justify-content:center;
+          padding:clamp(4rem,7vw,7rem) 0;overflow:hidden;
+        }
+        .nesh-track-wrap{
+          overflow-x:auto;overflow-y:hidden;
+          scrollbar-width:none;-ms-overflow-style:none;
+          scroll-snap-type:x mandatory;
+        }
+        .nesh-track-wrap::-webkit-scrollbar{display:none}
+        [data-nesh-sticky="on"] .nesh-track-wrap{overflow:visible;scroll-snap-type:none}
+        /* Inline padding lives on the track so the scrub distance math is exact. */
+        .nesh-track{
+          display:flex;gap:clamp(1rem,2.1vw,2rem);width:max-content;
+          padding-inline:clamp(1.25rem,5vw,4rem);will-change:transform;
+        }
+        .nesh-card{flex:none;width:min(86vw,clamp(19rem,30vw,32rem));scroll-snap-align:center}
+        .nesh-card-wide{width:min(92vw,clamp(24rem,42vw,44rem))}
+        @media (min-width:992px){
+          /* Hovering one card dims its siblings — heynesh .work-track:hover */
+          .nesh-track:hover .nesh-card{opacity:.4}
+          .nesh-track:hover .nesh-card:hover{opacity:1}
+          .nesh-card{transition:opacity .4s ease}
+        }
+        .nesh-arrow-wrap{position:relative;overflow:hidden}
+        .nesh-arrow-in,.nesh-arrow-out{transition:transform .4s cubic-bezier(.22,1,.36,1)}
+        .nesh-arrow-out{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:translate(-115%,115%)}
+        .nesh-card:hover .nesh-arrow-in{transform:translate(115%,-115%)}
+        .nesh-card:hover .nesh-arrow-out{transform:translate(0,0)}
 
         .nesh-marquee{
           overflow:hidden;
@@ -557,6 +618,7 @@ export function NeshTemplateView({
                 }
                 data-analytics-event="contact_click"
                 data-analytics-label="Nav — CTA"
+                data-nesh-hover
                 className="nesh-cta hidden px-5 py-2.5 text-[11px] uppercase tracking-[0.16em] sm:inline-flex dynamic-radius"
               >
                 {nav.ctaLabel}
@@ -635,15 +697,22 @@ export default NeshTemplateView;
 
 /* ─── Sections ──────────────────────────────────────────────────────── */
 
-function StatCard({ value, caption, accent = false }) {
+function StatCard({ value, caption, accent = false, count = null, suffix = "" }) {
   return (
     <div
+      data-nesh="pop"
       className={`flex flex-col justify-between p-5 dynamic-radius ${
         accent ? "dynamic-primary-bg" : "nesh-pill"
       }`}
       style={accent ? { color: "var(--accent)" } : undefined}
     >
-      <p className="nesh-display text-4xl md:text-5xl">{value}</p>
+      <p
+        className="nesh-display text-4xl md:text-5xl"
+        data-nesh-count={count ?? undefined}
+        data-nesh-count-suffix={count != null ? suffix : undefined}
+      >
+        {value}
+      </p>
       <p className="mt-3 text-[10px] font-semibold uppercase leading-tight tracking-[0.2em] opacity-70">
         {caption}
       </p>
@@ -669,20 +738,21 @@ function HeroBlock({ profile, about, projects, scrollToSection, merged }) {
       className="relative flex min-h-[100svh] items-center overflow-hidden px-[clamp(1.25rem,5vw,4rem)] pb-16 pt-28 md:pb-24 md:pt-36"
     >
       <div className="mx-auto grid w-full max-w-[1400px] items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
-        <motion.div
-          initial={{ opacity: 0, y: 34 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.85, ease: EASE }}
-        >
+        <div>
           {profile.availability && (
-            <span className="nesh-pill mb-7 inline-flex items-center gap-2 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] dynamic-text-muted dynamic-radius">
-              <span className="h-1.5 w-1.5 rounded-full dynamic-primary-bg" />
+            <span
+              data-nesh="width"
+              className="nesh-pill nesh-label mb-7 inline-flex items-center gap-2 overflow-hidden whitespace-nowrap px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] dynamic-text-muted dynamic-radius"
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full dynamic-primary-bg" />
               {profile.availability}
             </span>
           )}
 
           {profile.name && (
             <h1
+              data-nesh="lines"
+              data-nesh-delay="0.2"
               className="nesh-display dynamic-text"
               style={{ fontSize: "clamp(2.75rem, 9.5vw, 7rem)" }}
             >
@@ -691,22 +761,35 @@ function HeroBlock({ profile, about, projects, scrollToSection, merged }) {
           )}
 
           {profile.headline && (
-            <p className="mt-6 max-w-xl text-lg font-medium leading-snug dynamic-text md:text-2xl">
+            <p
+              data-nesh="lines"
+              data-nesh-delay="0.45"
+              className="mt-6 max-w-xl text-lg font-medium leading-snug dynamic-text md:text-2xl"
+            >
               {profile.headline}
             </p>
           )}
           {profile.tagline && (
-            <p className="mt-4 max-w-xl text-base leading-relaxed dynamic-text-muted">
+            <p
+              data-nesh="fade"
+              data-nesh-delay="0.6"
+              className="mt-4 max-w-xl text-base leading-relaxed dynamic-text-muted"
+            >
               {profile.tagline}
             </p>
           )}
 
-          <div className="mt-9 flex flex-wrap items-center gap-3">
+          <div
+            data-nesh="fade"
+            data-nesh-delay="0.75"
+            className="mt-9 flex flex-wrap items-center gap-3"
+          >
             <button
               type="button"
               onClick={() => scrollToSection("contact")}
               data-analytics-event="contact_click"
               data-analytics-label="Hero — Get in touch"
+              data-nesh-hover
               className="nesh-cta px-7 py-3.5 text-[11px] uppercase tracking-[0.2em] dynamic-radius"
             >
               Get in touch
@@ -731,6 +814,8 @@ function HeroBlock({ profile, about, projects, scrollToSection, merged }) {
               {profile.languages.map((lang, i) => (
                 <span
                   key={`${lang?.name || "lang"}-${i}`}
+                  data-nesh="pop"
+                  data-nesh-delay="0.85"
                   className="nesh-pill px-3 py-1 text-[10px] uppercase tracking-[0.16em] dynamic-text-muted dynamic-radius"
                 >
                   {lang?.name}
@@ -741,21 +826,24 @@ function HeroBlock({ profile, about, projects, scrollToSection, merged }) {
           )}
 
           {profile.location && (
-            <p className="mt-8 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] dynamic-text-muted">
+            <p
+              data-nesh="fade"
+              data-nesh-delay="0.9"
+              className="mt-8 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] dynamic-text-muted"
+            >
               <MapPin size={14} />
               {profile.location}
             </p>
           )}
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 34 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.85, delay: 0.12, ease: EASE }}
-          className="grid gap-4"
-        >
+        <div className="grid gap-4">
           {portrait && (
-            <div className="relative aspect-[4/5] w-full overflow-hidden dynamic-radius sm:aspect-[5/4] lg:aspect-[4/5]">
+            <div
+              data-nesh="clip"
+              data-nesh-delay="0.35"
+              className="relative aspect-[4/5] w-full overflow-hidden dynamic-radius sm:aspect-[5/4] lg:aspect-[4/5]"
+            >
               <SafeImage
                 src={portrait}
                 alt={profile.name || "Portrait"}
@@ -767,14 +855,25 @@ function HeroBlock({ profile, about, projects, scrollToSection, merged }) {
           {(years != null && years !== "") || projectCount > 0 ? (
             <div className="grid grid-cols-2 gap-4">
               {projectCount > 0 && (
-                <StatCard value={`${projectCount}+`} caption="Projects delivered" accent />
+                <StatCard
+                  value={`${projectCount}+`}
+                  count={projectCount}
+                  suffix="+"
+                  caption="Projects delivered"
+                  accent
+                />
               )}
               {years != null && years !== "" && (
-                <StatCard value={`${years}+`} caption="Years of experience" />
+                <StatCard
+                  value={`${years}+`}
+                  count={Number.isFinite(Number(years)) ? Number(years) : null}
+                  suffix="+"
+                  caption="Years of experience"
+                />
               )}
             </div>
           ) : null}
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -801,22 +900,34 @@ function AboutBlock({ about, profile, merged, heading }) {
     >
       <div className="mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
         {portrait && (
-          <motion.div {...RISE} className="relative">
-            <div className="relative aspect-[4/5] overflow-hidden dynamic-radius">
+          <div className="relative">
+            <div data-nesh="clip" className="relative aspect-[4/5] overflow-hidden dynamic-radius">
               <SafeImage src={portrait} alt={profile?.name || heading} fill className="object-cover" />
             </div>
             {about.yearsOfExperience != null && about.yearsOfExperience !== "" && (
               <div
+                data-nesh="pop"
+                data-nesh-delay="0.5"
                 className="absolute -bottom-5 -right-3 px-6 py-4 dynamic-primary-bg dynamic-radius"
                 style={{ color: "var(--accent)" }}
               >
-                <p className="nesh-display text-4xl">{about.yearsOfExperience}+</p>
+                <p
+                  className="nesh-display text-4xl"
+                  data-nesh-count={
+                    Number.isFinite(Number(about.yearsOfExperience))
+                      ? Number(about.yearsOfExperience)
+                      : undefined
+                  }
+                  data-nesh-count-suffix="+"
+                >
+                  {about.yearsOfExperience}+
+                </p>
                 <p className="text-[9px] font-semibold uppercase tracking-[0.22em] opacity-75">
                   Years
                 </p>
               </div>
             )}
-          </motion.div>
+          </div>
         )}
 
         <div className={portrait ? "" : "mx-auto max-w-3xl"}>
@@ -824,7 +935,8 @@ function AboutBlock({ about, profile, merged, heading }) {
 
           {about.summary && (
             <motion.p
-              {...RISE}
+              data-nesh="lines"
+              data-nesh-delay="0.2"
               className="mt-8 border-l-4 pl-5 text-xl font-medium leading-snug dynamic-text md:text-2xl"
               style={{ borderColor: "var(--primary)" }}
             >
@@ -978,10 +1090,11 @@ function ProjectsBlock({ projects, merged, heading }) {
       id="projects"
       data-section="projects"
       data-radius={merged.borderRadius}
-      className={`nesh-section ${inverted ? "nesh-inv" : "dynamic-bg"}`}
+      className={`relative ${inverted ? "nesh-inv" : "dynamic-bg"}`}
     >
-      <div className="mx-auto max-w-[1400px]">
-        <div className="flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
+      {/* Sticky viewport + horizontal track — heynesh's .work-sticky / .work-track */}
+      <div className="nesh-work-sticky py-[clamp(4.5rem,9vw,8rem)]">
+        <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-7 px-[clamp(1.25rem,5vw,4rem)] md:flex-row md:items-end md:justify-between">
           <SectionHead label="Selected work" title={heading} />
           {cats.length > 2 && (
             <div className="flex flex-wrap gap-2">
@@ -1003,7 +1116,8 @@ function ProjectsBlock({ projects, merged, heading }) {
           )}
         </div>
 
-        <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="nesh-track-wrap mt-12">
+          <div className="nesh-track" data-nesh-track>
           {shown.map((p, i) => {
             const shots = galleryOf(p);
             const cover = shots[0];
@@ -1011,11 +1125,11 @@ function ProjectsBlock({ projects, merged, heading }) {
             const techs = Array.isArray(p.technologies) ? p.technologies : [];
             const tags = Array.isArray(p.tags) ? p.tags : [];
             return (
-              <motion.article
+              <article
                 key={`${p.slug || p.title || "project"}-${i}`}
-                {...RISE}
-                className={`group overflow-hidden border dynamic-card-border dynamic-card-bg dynamic-radius ${
-                  p.featured ? "md:col-span-2" : ""
+                data-nesh="rise"
+                className={`nesh-card group overflow-hidden border dynamic-card-border dynamic-card-bg dynamic-radius ${
+                  p.featured ? "nesh-card-wide" : ""
                 }`}
               >
                 <button
@@ -1081,10 +1195,11 @@ function ProjectsBlock({ projects, merged, heading }) {
                         data-analytics-event="project_click"
                         data-analytics-label={`Visit — ${p.title || "Untitled"}`}
                         aria-label={`Visit ${p.title || "project"}`}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full dynamic-primary-bg"
+                        className="nesh-arrow-wrap flex h-11 w-11 shrink-0 items-center justify-center rounded-full dynamic-primary-bg"
                         style={{ color: "var(--accent)" }}
                       >
-                        <ArrowUpRight size={20} />
+                        <ArrowUpRight size={20} className="nesh-arrow-in" />
+                        <ArrowUpRight size={20} className="nesh-arrow-out" aria-hidden />
                       </a>
                     )}
                   </div>
@@ -1193,9 +1308,10 @@ function ProjectsBlock({ projects, merged, heading }) {
                     )}
                   </div>
                 </div>
-              </motion.article>
+              </article>
             );
           })}
+          </div>
         </div>
       </div>
 
@@ -1815,13 +1931,18 @@ function ContactBlock({
       <div className="mx-auto max-w-[1100px]">
         <div className="text-center">
           <h2
+            data-nesh="lines"
             className="nesh-display dynamic-text"
             style={{ fontSize: "clamp(2.5rem, 9vw, 6rem)" }}
           >
             {heading}
           </h2>
           {profile?.tagline && (
-            <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed dynamic-text-muted">
+            <p
+              data-nesh="lines"
+              data-nesh-delay="0.2"
+              className="mx-auto mt-5 max-w-lg text-base leading-relaxed dynamic-text-muted"
+            >
               {profile.tagline}
             </p>
           )}
@@ -1931,6 +2052,7 @@ function ContactBlock({
 
         {profile?.name && (
           <p
+            data-nesh="lines"
             className="nesh-display mt-24 select-none text-center leading-[0.8] dynamic-text"
             style={{ fontSize: "clamp(3rem, 16vw, 12rem)", opacity: 0.12 }}
             aria-hidden

@@ -473,10 +473,10 @@ function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title }) {
               href={liveUrl}
               target="_blank"
               rel="noreferrer"
-              className="h-10 px-3 rounded-[12px] hidden md:inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors"
+              className="h-9 px-3 rounded-[11px] hidden md:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink builder-glass hover:bg-white/80 dark:hover:bg-white/10 transition-colors active:scale-[0.98]"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-muted" />
-              <span className="max-w-[140px] lg:max-w-[200px] truncate">{siteHost}</span>
+              <ExternalLink className="w-3.5 h-3.5 text-muted shrink-0" />
+              Visit
             </a>
           </GlassTooltip>
         )}
@@ -485,9 +485,9 @@ function DashboardTopBar({ onMenuClick, sidebarHidden, crumb, title }) {
           <Link
             href={editorHref}
             data-tour="shell-editor"
-            className="h-10 px-3 rounded-[12px] hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink hover:bg-white/55 dark:hover:bg-white/[0.08] transition-colors"
+            className="h-9 px-3.5 rounded-[11px] hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent bg-accent-soft border border-accent/20 hover:bg-accent/15 dark:hover:bg-accent/20 transition-colors active:scale-[0.98]"
           >
-            <Edit3 className="w-3.5 h-3.5 text-muted" />
+            <Edit3 className="w-3.5 h-3.5 shrink-0" />
             Visual editor
           </Link>
         </GlassTooltip>

@@ -4,9 +4,13 @@ import { APP_CONFIG } from "@/lib/config";
 const brand = APP_CONFIG.appName.replace(/\.io$/i, "");
 const domain = APP_CONFIG.brandDomain;
 
+const canonical = `https://${APP_CONFIG.mainDomain.split(":")[0]}/terms`;
+
 export const metadata = {
   title: `Terms of Service · ${brand}`,
   description: `Terms of Service for ${brand} — the portfolio builder at ${domain}.`,
+  alternates: { canonical },
+  openGraph: { type: "website", url: canonical, title: `Terms of Service · ${brand}` },
 };
 
 const SECTIONS = [

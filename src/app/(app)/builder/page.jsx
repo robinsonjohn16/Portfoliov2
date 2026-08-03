@@ -691,10 +691,10 @@ function BuilderPage() {
             <ChevronLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Back</span>
           </button>
-          <div className="h-4 w-px bg-black/10 dark:bg-white/15" />
+          <div className="hidden sm:block h-4 w-px bg-black/10 dark:bg-white/15" />
           <div className="flex items-center gap-2 font-display font-semibold tracking-tight text-lg">
             <LayoutTemplate className="h-5 w-5 text-[var(--color-signal,#2563eb)]" />
-            <span>Portfolio Builder</span>
+            <span className="hidden sm:inline">Portfolio Builder</span>
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
@@ -1021,6 +1021,7 @@ function BuilderPage() {
                     }
                     title="Template Customization"
                     description="Every field defined by the template is editable here and saved with your portfolio."
+                    inputClassName="bp-input"
                   />
                 </div>
               </div>

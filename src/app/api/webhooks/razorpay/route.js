@@ -3,7 +3,7 @@ import crypto from "crypto";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Invoice } from "@/models/invoice.model";
-import { PLAN_PRICES, planLabel, generateInvoiceNumber } from "@/lib/razorpay";
+import { PLAN_PRICES, PLAN_ID, planLabel, periodEndDate, generateInvoiceNumber } from "@/lib/razorpay";
 import { sendPaymentConfirmationEmail } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +27,9 @@ function verifySignature(rawBody, signature) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function buildAndSaveInvoice({ userId, payment, planId, billing, subscriptionId = null }) {
+async function buildAndSaveInvoice({ userId, payment, period, subscriptionId = null }) {
   const user   = await User.findById(userId).select("name email").lean();
-  const amount = PLAN_PRICES[planId]?.[billing] ?? 0;
+  const amount = PLAN_PRICES[period] ?? 0;
 
   const paymentId = payment?.id ?? payment?.entity?.id ?? null;
   const orderId   = payment?.order_id ?? payment?.entity?.order_id ?? null;
@@ -48,11 +48,11 @@ async function buildAndSaveInvoice({ userId, payment, planId, billing, subscript
     razorpaySubscriptionId: subscriptionId,
     amount,
     currency:    "INR",
-    planId,
-    billing,
+    planId:      PLAN_ID,
+    period,
     status:      "paid",
     paidAt:      new Date(),
-    description: planLabel(planId, billing),
+    description: planLabel(period),
     userName:    user?.name  ?? "",
     userEmail:   user?.email ?? "",
   });
@@ -103,29 +103,26 @@ async function handleEvent(event) {
 
     // ── One-time order payment captured ────────────────────────────────────────
     case "payment.captured": {
-      const notes   = paymentEntity.notes ?? {};
-      const userId  = notes.userId;
-      const planId  = notes.planId;
-      const billing = notes.billing;
+      const notes  = paymentEntity.notes ?? {};
+      const userId = notes.userId;
+      const period = notes.period;
 
-      if (!userId || !planId || !billing) {
+      if (!userId || !period) {
         console.log("[webhook/razorpay] payment.captured: missing notes fields");
         break;
       }
 
-      const periodEnd = billing === "yearly"
-        ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
-        : new Date(Date.now() + 30  * 24 * 60 * 60 * 1000);
+      const periodEnd = periodEndDate(period);
 
       await User.findByIdAndUpdate(userId, {
         "subscription.status":           "active",
-        "subscription.planId":           planId,
-        "subscription.billing":          billing,
+        "subscription.planId":           PLAN_ID,
+        "subscription.period":           period,
         "subscription.currentPeriodEnd": periodEnd,
         trialEndsAt: periodEnd,
       });
 
-      const invoice = await buildAndSaveInvoice({ userId, payment: paymentEntity, planId, billing });
+      const invoice = await buildAndSaveInvoice({ userId, payment: paymentEntity, period });
       if (invoice) {
         await sendPaymentConfirmationEmail(invoice).catch((e) =>
           console.warn("[webhook/razorpay] Email failed:", e.message)
@@ -137,13 +134,12 @@ async function handleEvent(event) {
 
     // ── Subscription first activation ──────────────────────────────────────────
     case "subscription.activated": {
-      const sub     = subscriptionEntity;
-      const notes   = sub.notes ?? {};
-      const userId  = notes.userId;
-      const planId  = notes.planId;
-      const billing = notes.billing;
+      const sub    = subscriptionEntity;
+      const notes  = sub.notes ?? {};
+      const userId = notes.userId;
+      const period = notes.period;
 
-      if (!userId || !planId || !billing) {
+      if (!userId || !period) {
         console.log("[webhook/razorpay] subscription.activated: missing notes fields");
         break;
       }
@@ -155,8 +151,8 @@ async function handleEvent(event) {
       await User.findByIdAndUpdate(userId, {
         "subscription.razorpaySubscriptionId": sub.id,
         "subscription.status":                 "active",
-        "subscription.planId":                 planId,
-        "subscription.billing":                billing,
+        "subscription.planId":                 PLAN_ID,
+        "subscription.period":                 period,
         "subscription.currentPeriodEnd":       currentPeriodEnd,
         "subscription.cancelAtPeriodEnd":      false,
         trialEndsAt: currentPeriodEnd,
@@ -172,10 +168,9 @@ async function handleEvent(event) {
       const payment = paymentEntity;
       const notes   = sub.notes ?? {};
       const userId  = notes.userId;
-      const planId  = notes.planId;
-      const billing = notes.billing;
+      const period  = notes.period;
 
-      if (!userId || !planId || !billing) {
+      if (!userId || !period) {
         console.log("[webhook/razorpay] subscription.charged: missing notes fields");
         break;
       }
@@ -192,7 +187,7 @@ async function handleEvent(event) {
       });
 
       const invoice = await buildAndSaveInvoice({
-        userId, payment, planId, billing, subscriptionId: sub.id,
+        userId, payment, period, subscriptionId: sub.id,
       });
       if (invoice) {
         await sendPaymentConfirmationEmail(invoice).catch((e) =>

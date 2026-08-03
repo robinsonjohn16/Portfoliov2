@@ -367,9 +367,9 @@ export async function generatePortfolioDemoWithAi({ category, userEmail, userNam
   }
 
   const model = new ChatOpenAI({
-    modelName: "gpt-4o-mini",
+    model: "gpt-4o-mini",
     temperature: 0.7,
-    openAIApiKey: openaiKey,
+    apiKey: openaiKey,
   });
 
   const prompt = `${AI_SCHEMA}

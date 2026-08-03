@@ -13,6 +13,8 @@ export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   borderRadius: "2rem",
   showAmbientBlobs: true,
   showDotGrid: true,
+  showLiquidBackdrop: true,
+  liquidIntensity: "0.85",
 };
 
 export const TEMPLATE_CUSTOMIZATION_FIELDS = [
@@ -40,6 +42,13 @@ export const TEMPLATE_CUSTOMIZATION_FIELDS = [
   },
   { key: "showAmbientBlobs", label: "Ambient Blobs", type: "boolean" },
   { key: "showDotGrid", label: "Dot Grid", type: "boolean" },
+  { key: "showLiquidBackdrop", label: "Liquid Backdrop", type: "boolean" },
+  {
+    key: "liquidIntensity",
+    label: "Liquid Strength",
+    type: "select",
+    options: ["0.35", "0.55", "0.85", "1"],
+  },
 ];
 
 export const TEMPLATE_COLOR_PRESETS = [

@@ -6,7 +6,7 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
 import { Invoice } from "@/models/invoice.model";
-import { getRazorpay, PLAN_PRICES, planLabel, generateInvoiceNumber } from "@/lib/razorpay";
+import { getRazorpay, PLAN_PRICES, PLAN_ID, planLabel, periodEndDate, generateInvoiceNumber } from "@/lib/razorpay";
 import { sendPaymentConfirmationEmail } from "@/lib/emails";
 
 export async function POST(req) {
@@ -48,10 +48,9 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
     }
 
-    // Resolve planId/billing from the Razorpay entity's notes (set server-side
+    // Resolve period from the Razorpay entity's notes (set server-side
     // at creation time) — never trust the values the browser sends.
-    let planId  = null;
-    let billing = null;
+    let period = null;
     try {
       const rzp = getRazorpay();
       const notes = razorpay_subscription_id
@@ -61,30 +60,21 @@ export async function POST(req) {
       if (notes?.userId && String(notes.userId) !== String(session.user.id)) {
         return NextResponse.json({ error: "Payment does not belong to this user" }, { status: 403 });
       }
-      planId  = notes?.planId  ?? null;
-      billing = notes?.billing ?? null;
+      period = notes?.period ?? null;
     } catch (fetchErr) {
       console.warn("[razorpay/verify] Could not fetch entity notes:", fetchErr?.message);
     }
-    // Fallback for resilience only — plan must still exist in PLAN_PRICES
-    planId  = planId  ?? body.planId  ?? null;
-    billing = billing ?? body.billing ?? "monthly";
+    // Fallback for resilience only — period must still exist in PLAN_PRICES
+    period = period ?? body.period ?? null;
 
-    if (!PLAN_PRICES[planId]) {
-      return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
+    if (!PLAN_PRICES[period]) {
+      return NextResponse.json({ error: "Invalid period" }, { status: 400 });
     }
 
     await connectDB();
 
-    // Find or fall back to any paid package
-    let pkg = await Package.findOne({ machineName: planId }).lean();
-    if (!pkg) {
-      pkg = await Package.findOne({ slug: "paid" }).lean();
-    }
-
-    const periodEnd = billing === "yearly"
-      ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
-      : new Date(Date.now() + 30  * 24 * 60 * 60 * 1000);
+    const pkg = await Package.findOne({ slug: "paid" }).lean();
+    const periodEnd = periodEndDate(period);
 
     // Update user subscription
     const update = {
@@ -92,12 +82,12 @@ export async function POST(req) {
       trialEndsAt:  periodEnd,
       "payment.razorpayOrderId":   razorpay_order_id ?? null,
       "payment.razorpayPaymentId": razorpay_payment_id,
-      "payment.planId":            planId,
-      "payment.billing":           billing,
+      "payment.planId":            PLAN_ID,
+      "payment.period":            period,
       "payment.paidAt":            new Date(),
       "subscription.status":             "active",
-      "subscription.planId":             planId,
-      "subscription.billing":            billing,
+      "subscription.planId":             PLAN_ID,
+      "subscription.period":             period,
       "subscription.currentPeriodEnd":   periodEnd,
       "subscription.cancelAtPeriodEnd":  false,
       "trialEmails.expiringSentAt":       null,
@@ -114,7 +104,7 @@ export async function POST(req) {
     // Deduplicate: don't create two invoices for the same payment
     const exists = await Invoice.exists({ razorpayPaymentId: razorpay_payment_id });
     if (!exists) {
-      const amount = PLAN_PRICES[planId]?.[billing] ?? 0;
+      const amount = PLAN_PRICES[period] ?? 0;
       const invoice = await Invoice.create({
         userId:                 session.user.id,
         invoiceNumber:          generateInvoiceNumber(),
@@ -123,11 +113,11 @@ export async function POST(req) {
         razorpaySubscriptionId: razorpay_subscription_id ?? null,
         amount,
         currency:          "INR",
-        planId,
-        billing,
+        planId:            PLAN_ID,
+        period,
         status:            "paid",
         paidAt:            new Date(),
-        description:       planLabel(planId, billing),
+        description:       planLabel(period),
         userName:          updatedUser?.name  ?? session.user.name  ?? "",
         userEmail:         updatedUser?.email ?? session.user.email ?? "",
       });
@@ -137,7 +127,7 @@ export async function POST(req) {
       );
     }
 
-    return NextResponse.json({ success: true, plan: planId, billing });
+    return NextResponse.json({ success: true, plan: PLAN_ID, period });
   } catch (err) {
     console.error("[razorpay/verify]", err);
     return NextResponse.json({ error: "Verification failed" }, { status: 500 });

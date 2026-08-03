@@ -1190,6 +1190,8 @@ export default function VisualEditorApp({ embedded = false } = {}) {
   const [selectedSection, setSelectedSection] = useState(null); // section id or null
   const [rightPanelTab, setRightPanelTab] = useState("general"); // 'general' | 'advanced'
   const [device, setDevice] = useState("desktop");
+  // Mobile only: which single column is visible ('blocks' | 'preview' | 'panel')
+  const [mobileView, setMobileView] = useState("preview");
 
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -1454,13 +1456,13 @@ export default function VisualEditorApp({ embedded = false } = {}) {
     <div className={shellClass}>
 
       {/* ── Top bar ──────────────────────────────────────────────────────────── */}
-      <header className={`h-[52px] shrink-0 flex items-center gap-0 z-20 px-4 ${
+      <header className={`h-[52px] shrink-0 flex items-center gap-0 z-20 px-2.5 sm:px-4 ${
         embedded
           ? "builder-card !rounded-b-none border-b border-border"
           : "bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800"
       }`}>
         {/* Left: back + title */}
-        <div className="flex items-center gap-3 min-w-0 shrink-0 mr-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0 mr-2 sm:mr-4">
           {!embedded && (
             <>
               <button type="button"
@@ -1471,12 +1473,12 @@ export default function VisualEditorApp({ embedded = false } = {}) {
                 className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink transition-colors shrink-0">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <div className="h-4 w-px bg-border shrink-0" />
+              <div className="hidden sm:block h-4 w-px bg-border shrink-0" />
             </>
           )}
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[14px] font-medium text-ink truncate max-w-[200px]">{portfolio?.title || "Visual editor"}</span>
-            <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-[7px] shrink-0 ${
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="text-[14px] font-medium text-ink truncate max-w-[90px] sm:max-w-[200px]">{portfolio?.title || "Visual editor"}</span>
+            <span className={`hidden sm:inline text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-[7px] shrink-0 ${
               portfolio?.status === "published" ? "bg-[#e6f8f1] text-[#22a37c]"
               : "bg-subtle text-muted"}`}>
               {portfolio?.status || "draft"}
@@ -1491,10 +1493,10 @@ export default function VisualEditorApp({ embedded = false } = {}) {
         </div>
 
         {/* Center: tab navigation */}
-        <nav className="flex-1 flex items-center justify-center gap-0.5">
+        <nav className="flex-1 flex items-center justify-center gap-0.5 min-w-0 overflow-x-auto hide-scrollbar">
           {TOP_TABS.map(tab => (
-            <button key={tab.id} type="button" onClick={() => { setActiveTopTab(tab.id); if (tab.id !== "sections") setSelectedSection(null); }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] text-[13px] font-semibold transition-all ${
+            <button key={tab.id} type="button" onClick={() => { setActiveTopTab(tab.id); if (tab.id !== "sections") setSelectedSection(null); setMobileView("panel"); }}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-[8px] text-[13px] font-semibold transition-all shrink-0 ${
                 activeTopTab === tab.id
                   ? "bg-accent-soft text-accent"
                   : "text-muted hover:text-ink hover:bg-subtle"
@@ -1506,7 +1508,7 @@ export default function VisualEditorApp({ embedded = false } = {}) {
         </nav>
 
         {/* Right: device + actions */}
-        <div className="flex items-center gap-2 shrink-0 ml-4">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-2 sm:ml-4">
           <div className="flex items-center bg-subtle rounded-[11px] p-1">
             {[{ id: "desktop", icon: Monitor, label: "Desktop" }, { id: "tablet", icon: Tablet, label: "Tablet" }, { id: "mobile", icon: Smartphone, label: "Phone" }].map(d => (
               <button key={d.id} type="button" onClick={() => setDevice(d.id)}
@@ -1523,25 +1525,44 @@ export default function VisualEditorApp({ embedded = false } = {}) {
             </button>
           )}
           <button type="button" onClick={handleSave} disabled={saving}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] builder-glass text-[12px] font-semibold text-ink disabled:opacity-60">
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[10px] builder-glass text-[12px] font-semibold text-ink disabled:opacity-60">
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            Save
+            <span className="hidden sm:inline">Save</span>
           </button>
           {!embedded && (
             <button type="button" onClick={handlePublish} disabled={publishing}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-[10px] builder-cta text-[12px] font-bold disabled:opacity-60">
+              className="flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-[10px] builder-cta text-[12px] font-bold disabled:opacity-60">
               {publishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              {portfolio?.status === "published" ? "Update" : "Publish"}
+              <span className="hidden sm:inline">{portfolio?.status === "published" ? "Update" : "Publish"}</span>
             </button>
           )}
         </div>
       </header>
 
+      {/* ── Mobile view switcher — one column visible at a time below md ──────── */}
+      <div className={`md:hidden shrink-0 flex items-center gap-1 p-1.5 z-10 ${
+        embedded ? "builder-card !rounded-t-none !rounded-b-none border-b border-border" : "bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800"
+      }`}>
+        {[
+          { id: "blocks", label: "Blocks", icon: Layers },
+          { id: "preview", label: "Preview", icon: Monitor },
+          { id: "panel", label: "Edit", icon: SettingsIcon },
+        ].map(v => (
+          <button key={v.id} type="button" onClick={() => setMobileView(v.id)}
+            className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-[8px] text-[12px] font-semibold transition-all ${
+              mobileView === v.id ? "bg-accent-soft text-accent" : "text-muted hover:text-ink hover:bg-subtle"
+            }`}>
+            <v.icon className="w-3.5 h-3.5" />
+            {v.label}
+          </button>
+        ))}
+      </div>
+
       {/* ── 3-column body ────────────────────────────────────────────────────── */}
       <div className={`flex-1 flex min-h-0 overflow-hidden gap-0 ${embedded ? "gap-[18px] p-0 pt-0" : ""}`}>
 
         {/* ── Left sidebar — Blocks on page ─────────────────────────────────── */}
-        <aside className={`w-[234px] shrink-0 flex flex-col overflow-hidden ${
+        <aside className={`${mobileView === "blocks" ? "flex" : "hidden"} md:flex w-full md:w-[234px] shrink-0 flex-col overflow-hidden ${
           embedded ? "builder-card !rounded-t-none" : "bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800"
         }`}>
           <div className="px-[18px] pt-[18px] pb-2 shrink-0">
@@ -1553,7 +1574,7 @@ export default function VisualEditorApp({ embedded = false } = {}) {
               const dots = ["#5b6ef5", "#f59b3c", "#35b79b", "#cf6fd8", "#6f7ba0", "#f2879a", "#5b6ef5"];
               return (
                 <button key={section.id} type="button"
-                  onClick={() => { setSelectedSection(active ? null : section.id); setActiveTopTab("sections"); }}
+                  onClick={() => { setSelectedSection(active ? null : section.id); setActiveTopTab("sections"); setMobileView("panel"); }}
                   className={`w-full flex items-center gap-2.5 px-[11px] py-2.5 rounded-[12px] text-[13px] font-semibold transition-all border ${
                     active
                       ? "bg-accent-soft border-[#c9d1fd] text-ink"
@@ -1574,7 +1595,7 @@ export default function VisualEditorApp({ embedded = false } = {}) {
         </aside>
 
         {/* ── Center — Live Preview ─────────────────────────────────────────── */}
-        <main ref={containerRef} className={`flex-1 min-w-0 overflow-hidden flex flex-col ${
+        <main ref={containerRef} className={`${mobileView === "preview" ? "flex" : "hidden"} md:flex flex-1 min-w-0 overflow-hidden flex-col ${
           embedded ? "builder-card !rounded-t-none p-4" : "bg-[#dcdce4] dark:bg-[#0a0a14] items-center justify-center"
         }`}>
           {embedded && (
@@ -1662,10 +1683,10 @@ export default function VisualEditorApp({ embedded = false } = {}) {
         </main>
 
         {/* ── Right panel ───────────────────────────────────────────────────── */}
-        <aside className={`shrink-0 flex flex-col overflow-hidden ${
+        <aside className={`${mobileView === "panel" ? "flex" : "hidden"} md:flex w-full shrink-0 flex-col overflow-hidden ${
           embedded
-            ? "w-[300px] builder-card !rounded-t-none"
-            : "w-[360px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800"
+            ? "md:w-[300px] builder-card !rounded-t-none"
+            : "md:w-[360px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800"
         }`}>
 
           {/* Panel header */}

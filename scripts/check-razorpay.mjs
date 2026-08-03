@@ -74,14 +74,12 @@ console.log(
     : "⚠️   RAZORPAY_WEBHOOK_SECRET unset — /api/webhooks/razorpay will reject every event"
 );
 
-const PLANS = ["STARTER", "PRO", "BUSINESS"].flatMap((p) =>
-  ["MONTHLY", "YEARLY"].map((b) => `RAZORPAY_PLAN_${p}_${b}`)
-);
+const PLANS = ["1M", "3M", "6M", "12M"].map((p) => `RAZORPAY_PLAN_${p}`);
 const setPlans = PLANS.filter((k) => process.env[k]);
 console.log(
   setPlans.length === PLANS.length
-    ? "✅  all 6 plan IDs set — recurring subscriptions active"
-    : `⚠️   ${setPlans.length}/6 plan IDs set — checkout falls back to one-time orders (no auto-renew)`
+    ? "✅  all 4 plan IDs set — recurring subscriptions active"
+    : `⚠️   ${setPlans.length}/4 plan IDs set — checkout falls back to one-time orders (no auto-renew). Run: npm run razorpay:create-plans`
 );
 
 // ── 3. Live auth check ────────────────────────────────────────────────────────

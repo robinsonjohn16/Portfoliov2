@@ -15,9 +15,11 @@ const SKIP_PREFIXES = [
   "/api/analytics/collect",
   "/_next",
   "/favicon",
+  "/templates", // template fonts + static assets (troika Text loads these)
+  "/uploads",   // portfolio media
 ];
 
-function extractSubdomain(host) {
+export function extractSubdomain(host) {
   const rootDomain = MAIN_DOMAIN.split(":")[0];
   const hostWithoutPort = host.split(":")[0];
   if (hostWithoutPort.endsWith(`.${rootDomain}`)) {
@@ -124,6 +126,13 @@ export async function proxy(request, context) {
     if (context?.waitUntil) context.waitUntil(task);
   }
 
+  // Public resume page (src/app/resume/route.js) resolves the portfolio from
+  // the host itself — let it through untouched, after the analytics push
+  // above so a resume view still counts as a real portfolio event.
+  if (pathname === "/resume") {
+    return NextResponse.next();
+  }
+
   if (!pathname.startsWith("/portfolio/")) {
     const url = request.nextUrl.clone();
     url.pathname = `/portfolio/${encodeURIComponent(slug)}`;
@@ -135,6 +144,12 @@ export async function proxy(request, context) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)).*)",
+    /*
+     * Skip Next internals and static asset extensions — especially fonts.
+     * Subdomain traffic rewrites every other path to /portfolio/[slug]; if a
+     * .woff/.ttf request is rewritten, troika receives HTML and the WebGL
+     * scene never paints text.
+     */
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|otf|eot|map)).*)",
   ],
 };

@@ -25,6 +25,8 @@ const nextConfig = {
     "pdf-parse",
     "mammoth",
     "sharp",
+    "puppeteer-core",
+    "@sparticuz/chromium",
   ],
 
   images: {

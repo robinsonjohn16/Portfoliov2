@@ -3,9 +3,13 @@ import { APP_CONFIG } from "@/lib/config";
 
 const brand = APP_CONFIG.appName.replace(/\.io$/i, "");
 
+const canonical = `https://${APP_CONFIG.mainDomain.split(":")[0]}/cookies`;
+
 export const metadata = {
   title: `Cookie Policy · ${brand}`,
   description: `How ${brand} uses cookies and similar technologies.`,
+  alternates: { canonical },
+  openGraph: { type: "website", url: canonical, title: `Cookie Policy · ${brand}` },
 };
 
 const SECTIONS = [

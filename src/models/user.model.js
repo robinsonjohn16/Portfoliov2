@@ -79,7 +79,8 @@ const userSchema = new mongoose.Schema(
       razorpayOrderId:   { type: String, default: null },
       razorpayPaymentId: { type: String, default: null },
       planId:            { type: String, default: null },
-      billing:           { type: String, default: null },
+      // 1m | 3m | 6m | 12m
+      period:            { type: String, default: null },
       paidAt:            { type: Date,   default: null },
     },
 
@@ -89,7 +90,8 @@ const userSchema = new mongoose.Schema(
       // active | cancelled | halted | pending | null
       status:             { type: String, default: null },
       planId:             { type: String, default: null },
-      billing:            { type: String, default: null },
+      // 1m | 3m | 6m | 12m
+      period:             { type: String, default: null },
       currentPeriodStart: { type: Date,   default: null },
       currentPeriodEnd:   { type: Date,   default: null },
       // true = access continues until period end, then stops

@@ -22,7 +22,12 @@ import React, {
 } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Text, Float, Line, Preload, useTexture, useCursor, useProgress } from "@react-three/drei";
+import { Text, Float, Line, useTexture, useCursor, useProgress } from "@react-three/drei";
+import { configureTextBuilder } from "troika-three-text";
+
+/* Workers can fail to fetch/parse fonts on subdomain rewrites; keep glyph
+   building on the main thread so Text always resolves once the .ttf is valid. */
+configureTextBuilder({ useWorker: false });
 import { ExternalLink } from "lucide-react";
 
 import ContactFormRenderer from "@/components/ui/ContactFormRenderer";
@@ -54,20 +59,20 @@ export {
 const FONT_BASE = "/templates/voyage/fonts";
 const FONT_SETS = {
   Unbounded: {
-    black: `${FONT_BASE}/unbounded-latin-900-normal.woff`,
-    bold: `${FONT_BASE}/unbounded-latin-700-normal.woff`,
-    reg: `${FONT_BASE}/unbounded-latin-400-normal.woff`,
-    thin: `${FONT_BASE}/space-grotesk-latin-300-normal.woff`,
-    body: `${FONT_BASE}/space-grotesk-latin-400-normal.woff`,
+    black: `${FONT_BASE}/unbounded-latin-900-normal.ttf`,
+    bold: `${FONT_BASE}/unbounded-latin-700-normal.ttf`,
+    reg: `${FONT_BASE}/unbounded-latin-400-normal.ttf`,
+    thin: `${FONT_BASE}/space-grotesk-latin-300-normal.ttf`,
+    body: `${FONT_BASE}/space-grotesk-latin-400-normal.ttf`,
     displayCss: "Unbounded",
     bodyCss: "Space Grotesk",
   },
   "Space Grotesk": {
-    black: `${FONT_BASE}/space-grotesk-latin-400-normal.woff`,
-    bold: `${FONT_BASE}/space-grotesk-latin-400-normal.woff`,
-    reg: `${FONT_BASE}/space-grotesk-latin-400-normal.woff`,
-    thin: `${FONT_BASE}/space-grotesk-latin-300-normal.woff`,
-    body: `${FONT_BASE}/space-grotesk-latin-400-normal.woff`,
+    black: `${FONT_BASE}/space-grotesk-latin-400-normal.ttf`,
+    bold: `${FONT_BASE}/space-grotesk-latin-400-normal.ttf`,
+    reg: `${FONT_BASE}/space-grotesk-latin-400-normal.ttf`,
+    thin: `${FONT_BASE}/space-grotesk-latin-300-normal.ttf`,
+    body: `${FONT_BASE}/space-grotesk-latin-400-normal.ttf`,
     displayCss: "Space Grotesk",
     bodyCss: "Space Grotesk",
   },
@@ -903,9 +908,60 @@ function CameraRig() {
 /*  STATIONS                                                                   */
 /* ========================================================================== */
 
+/* Missing / broken image URLs must not suspend (or crash) the whole Canvas.
+   useTexture suspends until load — without a local Suspense that tears down
+   Starfield + every station. A 404 then rejects and, without a boundary, the
+   scene never recovers. Gate every texture behind Suspense + error catch. */
+class TextureBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {}
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/* Preflight the URL with a plain Image() so a 404 never reaches useTexture —
+   three's TextureLoader rejects via an unhandled promise that the boundary
+   below can't catch, which crashes the whole Canvas in dev. */
+function useImageOk(url) {
+  const [ok, setOk] = React.useState(null);
+  React.useEffect(() => {
+    if (!url) { setOk(false); return; }
+    setOk(null);
+    const img = new Image();
+    let live = true;
+    img.onload = () => { if (live) setOk(true); };
+    img.onerror = () => { if (live) setOk(false); };
+    img.src = url;
+    return () => { live = false; };
+  }, [url]);
+  return ok;
+}
+
+function TextureGate({ url, children }) {
+  const ok = useImageOk(url);
+  if (!url || !ok) return null;
+  return (
+    <TextureBoundary key={url}>
+      <React.Suspense fallback={null}>{children}</React.Suspense>
+    </TextureBoundary>
+  );
+}
+
 /* ------------------------------------------------- DS — the portrait plane */
 
 function PortraitPlane({ url, position = [3.7, 0.1, 0.4], scale = 1 }) {
+  return (
+    <TextureGate url={url}>
+      <PortraitPlaneInner url={url} position={position} scale={scale} />
+    </TextureGate>
+  );
+}
+
+function PortraitPlaneInner({ url, position, scale }) {
   const { ACCENT } = useVoyage();
   const texture = useTexture(url, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
@@ -1053,13 +1109,11 @@ function HeroStation({ profile, projects, mobile = false }) {
       ) : null}
 
       {avatar ? (
-        <React.Suspense fallback={null}>
-          <PortraitPlane
-            url={avatar}
-            position={mobile ? [0.3, 2.95, 0.3] : [3.7, 0.1, 0.4]}
-            scale={mobile ? 0.82 : 1}
-          />
-        </React.Suspense>
+        <PortraitPlane
+          url={avatar}
+          position={mobile ? [0.3, 2.95, 0.3] : [3.7, 0.1, 0.4]}
+          scale={mobile ? 0.82 : 1}
+        />
       ) : null}
     </group>
   );
@@ -1204,6 +1258,14 @@ const isImageIcon = (icon) =>
   typeof icon === "string" && (icon.startsWith("/") || icon.startsWith("http"));
 
 function LogoPlane({ url, idx }) {
+  return (
+    <TextureGate url={url}>
+      <LogoPlaneInner url={url} idx={idx} />
+    </TextureGate>
+  );
+}
+
+function LogoPlaneInner({ url, idx }) {
   const { ACCENT } = useVoyage();
   const texture = useTexture(url);
   const image = texture.image;
@@ -1309,9 +1371,7 @@ function SkillsStation({ skills, title }) {
         const wrap = Math.floor(i / LOGO_SLOTS.length) * 30;
         return (
           <Anchored key={`logo-${skill.name}-${i}`} z={slot[2] - wrap} offset={[slot[0], slot[1]]}>
-            <React.Suspense fallback={null}>
-              <LogoPlane url={skill.icon} idx={i} />
-            </React.Suspense>
+            <LogoPlane url={skill.icon} idx={i} />
           </Anchored>
         );
       })}
@@ -1451,6 +1511,14 @@ function ProjectsStation({ projects, title, onOpen }) {
 /* ---------------------------------------- zS / VS — PublicationsStation */
 
 function CardImage({ meshRef, url, handlers }) {
+  return (
+    <TextureGate url={url}>
+      <CardImageInner meshRef={meshRef} url={url} handlers={handlers} />
+    </TextureGate>
+  );
+}
+
+function CardImageInner({ meshRef, url, handlers }) {
   const texture = useTexture(url, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
   });
@@ -1568,9 +1636,7 @@ function PublicationCard({ item, index, onOpen }) {
       <Drift speed={0.9 + index * 0.14} rotationIntensity={0.08} floatIntensity={0.4}>
         <group ref={tiltRef}>
           {item?.thumbnail ? (
-            <React.Suspense fallback={null}>
-              <CardImage meshRef={faceRef} url={item.thumbnail} handlers={handlers} />
-            </React.Suspense>
+            <CardImage meshRef={faceRef} url={item.thumbnail} handlers={handlers} />
           ) : (
             <CardBlank meshRef={faceRef} label={item?.title || ""} handlers={handlers} />
           )}
@@ -2076,6 +2142,14 @@ function TestimonialsStation({ testimonials, title }) {
 /* ---------------------------------------------------- WS — ContactStation */
 
 function Starmark({ meshRef }) {
+  return (
+    <TextureGate url={STARMARK_URL}>
+      <StarmarkInner meshRef={meshRef} />
+    </TextureGate>
+  );
+}
+
+function StarmarkInner({ meshRef }) {
   const { ACCENT } = useVoyage();
   const texture = useTexture(STARMARK_URL);
   return (
@@ -2145,9 +2219,7 @@ function ContactStation({ profile, title, mobile = false }) {
 
   return (
     <group ref={rootRef}>
-      <React.Suspense fallback={null}>
-        <Starmark meshRef={markRef} />
-      </React.Suspense>
+      <Starmark meshRef={markRef} />
 
       {name ? (
         <Text
@@ -2335,20 +2407,21 @@ function VoyageScene({ sections, onOpenProject, onOpenPublication, onOpenService
   return (
     <>
       <CameraRig />
-      <color attach="background" args={[merged.backgroundColor]} />
       <fog attach="fog" args={[merged.backgroundColor, 7, 30]} />
 
+      {/* Backdrop never suspends on fonts/textures. */}
       <Starfield />
-      <Ribbons />
       <DriftStars />
 
       {ids.map((id, i) => {
         const node = stationFor(id);
         if (!node) return null;
         return (
-          <group key={id} position={stations[i] || [0, 0, i * -STATION_GAP]} scale={scaleFor(id)}>
-            {node}
-          </group>
+          <React.Suspense key={id} fallback={null}>
+            <group position={stations[i] || [0, 0, i * -STATION_GAP]} scale={scaleFor(id)}>
+              {node}
+            </group>
+          </React.Suspense>
         );
       })}
 
@@ -2364,11 +2437,11 @@ function VoyageScene({ sections, onOpenProject, onOpenPublication, onOpenService
 /* eslint-enable react-hooks/immutability, react-hooks/preserve-manual-memoization */
 
 const VOYAGE_CSS = (merged, FONTS) => `
-@font-face{font-family:"Unbounded";font-style:normal;font-weight:400;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-400-normal.woff") format("woff")}
-@font-face{font-family:"Unbounded";font-style:normal;font-weight:700;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-700-normal.woff") format("woff")}
-@font-face{font-family:"Unbounded";font-style:normal;font-weight:900;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-900-normal.woff") format("woff")}
-@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:300;font-display:swap;src:url("/templates/voyage/fonts/space-grotesk-latin-300-normal.woff") format("woff")}
-@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("/templates/voyage/fonts/space-grotesk-latin-400-normal.woff") format("woff")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:400;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-400-normal.ttf") format("truetype")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:700;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-700-normal.ttf") format("truetype")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:900;font-display:swap;src:url("/templates/voyage/fonts/unbounded-latin-900-normal.ttf") format("truetype")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:300;font-display:swap;src:url("/templates/voyage/fonts/space-grotesk-latin-300-normal.ttf") format("truetype")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("/templates/voyage/fonts/space-grotesk-latin-400-normal.ttf") format("truetype")}
 
 .voyage-root{
   --paper:${merged.backgroundColor};
@@ -2905,10 +2978,12 @@ function VoyageLoader() {
   const [done, setDone] = React.useState(false);
 
   React.useEffect(() => {
-    if (!active && progress >= 100) {
-      const t = setTimeout(() => setDone(true), 350);
-      return () => clearTimeout(t);
-    }
+    if (active) return;
+    /* progress can stay 0 when nothing hits the THREE LoadingManager (e.g. after
+       Preload was removed, or every texture failed behind a boundary). Still
+       dismiss once the manager is idle so the canvas is not covered forever. */
+    const t = setTimeout(() => setDone(true), progress >= 100 ? 350 : 900);
+    return () => clearTimeout(t);
   }, [active, progress]);
 
   const word =
@@ -4037,18 +4112,16 @@ export function VoyageTemplateView({
             dpr={[1, lowPower ? 1.25 : 2]}
             camera={{ fov: 55, near: 0.1, far: 80, position: [0, 0, 9] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
-            style={{ position: "fixed", inset: 0 }}
+            style={{ position: "fixed", inset: 0, zIndex: 6, pointerEvents: "none" }}
           >
-            <Suspense fallback={null}>
-              <ScrollDriver el={scrollEl} />
-              <VoyageScene
-                sections={sections}
-                onOpenProject={setOpenProject}
-                onOpenPublication={setOpenPublication}
-                onOpenService={setOpenService}
-              />
-              <Preload all />
-            </Suspense>
+            <color attach="background" args={[merged.backgroundColor]} />
+            <ScrollDriver el={scrollEl} />
+            <VoyageScene
+              sections={sections}
+              onOpenProject={setOpenProject}
+              onOpenPublication={setOpenPublication}
+              onOpenService={setOpenService}
+            />
           </Canvas>
         ) : null}
 

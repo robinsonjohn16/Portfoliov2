@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { getRazorpay, RAZORPAY_PLAN_IDS } from "@/lib/razorpay";
+import { getRazorpay, RAZORPAY_PLAN_IDS, PLAN_ID } from "@/lib/razorpay";
 
 export async function POST(req) {
   try {
@@ -14,16 +14,11 @@ export async function POST(req) {
       return NextResponse.json({ error: "Razorpay not configured" }, { status: 503 });
     }
 
-    const { planId, billing = "monthly" } = await req.json();
+    const { period = "1m" } = await req.json();
 
-    const planIds = RAZORPAY_PLAN_IDS[planId];
-    if (!planIds) {
-      return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
-    }
-
-    const razorpayPlanId = planIds[billing];
+    const razorpayPlanId = RAZORPAY_PLAN_IDS[period];
     if (!razorpayPlanId) {
-      // Plan IDs not configured — caller should fall back to create-order
+      // Plan ID not configured — caller should fall back to create-order
       return NextResponse.json(
         { error: "Subscription plan not configured. Falling back to one-time payment.", fallback: true },
         { status: 422 }
@@ -32,27 +27,26 @@ export async function POST(req) {
 
     const rzp = getRazorpay();
 
-    // total_count: how many billing cycles before subscription expires
-    // Use a large number to simulate "until cancelled"
-    const totalCount = billing === "yearly" ? 12 : 120;
-
+    // total_count: how many billing cycles before subscription expires.
+    // The cycle length is the period itself (1/3/6/12mo) — a large count
+    // just means "keep renewing until cancelled".
     const subscription = await rzp.subscriptions.create({
       plan_id:         razorpayPlanId,
-      total_count:     totalCount,
+      total_count:     120,
       quantity:        1,
       customer_notify: 1,
       notes: {
-        userId:  session.user.id,
-        planId,
-        billing,
-        email:   session.user.email,
+        userId: session.user.id,
+        planId: PLAN_ID,
+        period,
+        email:  session.user.email,
       },
     });
 
     return NextResponse.json({
       subscriptionId: subscription.id,
-      planId,
-      billing,
+      planId: PLAN_ID,
+      period,
     });
   } catch (err) {
     console.error("[razorpay/create-subscription]", err);

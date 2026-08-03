@@ -19,7 +19,7 @@ const invoiceSchema = new mongoose.Schema(
     amount:   { type: Number, required: true },
     currency: { type: String, default: "INR" },
     planId:   { type: String, required: true },
-    billing:  { type: String, enum: ["monthly", "yearly"], required: true },
+    period:   { type: String, enum: ["1m", "3m", "6m", "12m"], required: true },
     status:   { type: String, enum: ["paid", "refunded", "failed"], default: "paid" },
     paidAt:   { type: Date, required: true },
     description: { type: String, default: "" },

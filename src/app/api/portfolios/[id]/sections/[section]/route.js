@@ -16,6 +16,7 @@ const SECTION_KEYS = [
   "profile", "about", "skills", "experience", "education", "projects",
   "certifications", "achievements", "testimonials", "publications", "services",
   "socialLinks", "seo", "sectionVisibility", "sectionOrder", "sectionTitles", "navbar", "customization",
+  "resume",
 ];
 const META_KEYS = ["title", "description", "status", "visibility", "templateId"];
 

@@ -90,10 +90,7 @@ export function paymentConfirmationTemplate({ invoice, appDomain }) {
         </td>
       </tr>
     </table>
-    <a href="${downloadUrl}"
-       style="display:inline-block;padding:12px 28px;background:#7c3aed;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">
-      Download Invoice
-    </a>
+    ${ctaButton(downloadUrl, "Download Invoice")}
     <p style="margin:28px 0 0;color:#9ca3af;font-size:13px;line-height:1.6">
       Manage your subscription any time from your
       <a href="${appUrl}/dashboard/billing" style="color:#7c3aed">billing dashboard</a>.

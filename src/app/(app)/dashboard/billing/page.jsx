@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { Loader2, XCircle, Download, Mail, HelpCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { APP_CONFIG } from "@/lib/config";
-import { PLAN_NAMES, PLAN_PRICES, formatAmount as formatPaise, hasBoughtPlan } from "@/lib/plans";
+import { PLAN_NAME, PLAN_PRICES, PERIOD_LABELS, formatAmount as formatPaise, hasBoughtPlan } from "@/lib/plans";
 import { LoadingPage } from "@/components/ui/Loading";
 import { useDashboard } from "../DashboardContext";
 import { dashBtnPrimary, dashBtnSecondary, dashInput, dashLabel } from "@/components/dashboard/ui";
@@ -261,8 +261,7 @@ function BillingPageInner() {
     sub.status === "active" ||
     (!sub.status && (pkg.slug === "paid" || !!payment.paidAt));
   const isTrial = pkg?.isTrial === true;
-  const planId = sub.planId ?? payment.planId ?? null;
-  const billingCycle = sub.billing ?? payment.billing ?? null;
+  const period = sub.period ?? payment.period ?? null;
   const periodEnd = sub.currentPeriodEnd ?? trialEndsAt ?? null;
   const hasAnyPlan = isActive || isTrial;
   const canCancel = isActive && !isTrial && !sub.cancelAtPeriodEnd;
@@ -270,15 +269,13 @@ function BillingPageInner() {
   const planTitle = useMemo(() => {
     if (isTrial) return `${APP_CONFIG.appName} Trial`;
     if (!hasAnyPlan) return "Free";
-    const name = PLAN_NAMES[planId] ?? capitalize(planId) ?? "Paid";
-    const pricePaise = PLAN_PRICES[planId]?.[billingCycle === "yearly" ? "yearly" : "monthly"];
+    const pricePaise = PLAN_PRICES[period];
     if (pricePaise != null) {
       const label = formatPaise(pricePaise, "INR", { decimals: 0 });
-      const per = billingCycle === "yearly" ? "yr" : "mo";
-      return `${name} · ${label}/${per}`;
+      return `${PLAN_NAME} · ${label} / ${PERIOD_LABELS[period] ?? period}`;
     }
-    return name;
-  }, [isTrial, hasAnyPlan, planId, billingCycle]);
+    return PLAN_NAME;
+  }, [isTrial, hasAnyPlan, period]);
 
   // Dates live in the adjacent stat card — repeating one here risked contradicting
   // it ("Renews …" next to "Plan ends …"). Show the cycle and provider instead.
@@ -286,10 +283,10 @@ function BillingPageInner() {
     const parts = [];
     if (isTrial && periodEnd) parts.push(`Trial ends ${formatDate(periodEnd)}`);
     else if (!hasAnyPlan) parts.push("No active subscription");
-    else if (billingCycle) parts.push(billingCycle === "yearly" ? "Billed yearly" : "Billed monthly");
+    else if (period) parts.push(`Billed every ${PERIOD_LABELS[period] ?? period}`);
     parts.push("Razorpay");
     return parts.join(" · ");
-  }, [isTrial, periodEnd, hasAnyPlan, billingCycle]);
+  }, [isTrial, periodEnd, hasAnyPlan, period]);
 
   const storageUsed = storage?.usedMB ?? 0;
   const storageLimit = storage?.limitMB ?? 50;
@@ -300,8 +297,7 @@ function BillingPageInner() {
 
   // Recurring subscriptions auto-charge; one-time orders simply lapse. Say which.
   const isRecurring = Boolean(sub.razorpaySubscriptionId);
-  const nextAmountPaise =
-    PLAN_PRICES[planId]?.[billingCycle === "yearly" ? "yearly" : "monthly"];
+  const nextAmountPaise = PLAN_PRICES[period];
 
   const billingCard = (() => {
     if (sub.cancelAtPeriodEnd) {
@@ -414,77 +410,102 @@ function BillingPageInner() {
 
       {/* Bottom: invoices + payment */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-[18px]">
-        <div className="builder-card p-[22px_24px_10px] flex flex-col">
-          <div className="flex items-center">
-            <div className="text-[15px] font-bold text-ink">Invoices</div>
+        <div className="builder-card p-[22px_24px] flex flex-col">
+          <div className="flex items-center gap-3">
+            <div>
+              <div className="text-[15px] font-bold text-ink">Invoices</div>
+              <p className="text-[12px] text-muted mt-0.5">
+                Download receipts for your payments.
+              </p>
+            </div>
             <div className="flex-1" />
             {invoices.length > 0 && (
               <a
                 href={`/api/billing/invoices/${invoices[0]._id}/download`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[12.5px] font-semibold text-accent hover:underline"
+                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-semibold text-accent bg-accent-soft hover:bg-accent/15 transition-colors"
               >
-                Download latest
+                <Download className="w-3.5 h-3.5" />
+                Latest
               </a>
             )}
           </div>
 
-          <div className="grid grid-cols-[1.2fr_1fr_1fr_80px] py-3.5 pb-2.5 text-[11px] font-bold text-[#a2a8c6] dark:text-muted uppercase tracking-[0.07em]">
+          <div className="mt-4 hidden sm:grid grid-cols-[minmax(0,1.4fr)_0.9fr_0.8fr_0.7fr_40px] gap-2 px-1 pb-2 text-[11px] font-semibold text-[#a2a8c6] dark:text-muted uppercase tracking-[0.07em]">
             <div>Invoice</div>
             <div>Date</div>
             <div>Amount</div>
-            <div className="text-right">Status</div>
+            <div>Status</div>
+            <div />
           </div>
 
           {/* flex-1 lets the card stretch to the payment card's height beside it */}
-          <div className="flex-1">
+          <div className="flex-1 min-h-0">
             {invoices.length === 0 ? (
-              <div className="py-10 text-center border-t border-[#f1f2f9] dark:border-white/10">
-                <p className="text-[13px] text-muted">No invoices yet.</p>
-                <p className="text-[12px] text-[#a2a8c6] dark:text-muted mt-1">
-                  Paid invoices will appear here after checkout.
+              <div className="rounded-2xl border border-dashed border-[#e1e5f2] dark:border-white/10 bg-[#f7f8fd]/70 dark:bg-white/[0.02] py-11 px-5 text-center">
+                <p className="text-[13.5px] font-medium text-ink">No invoices yet</p>
+                <p className="text-[12.5px] text-muted mt-1.5 max-w-[260px] mx-auto leading-relaxed">
+                  Paid invoices will show up here after checkout so you can download receipts anytime.
                 </p>
               </div>
             ) : (
-              invoices.map((inv) => (
-                <div
-                  key={inv._id}
-                  className="grid grid-cols-[1.2fr_1fr_1fr_80px] items-center py-3.5 border-t border-[#f1f2f9] dark:border-white/10"
-                >
-                  <div className="text-[13px] font-semibold text-ink truncate pr-2">
-                    {inv.invoiceNumber || inv._id}
+              <div className="rounded-2xl border border-[#e8ebf5] dark:border-white/10 overflow-hidden divide-y divide-[#eef0f7] dark:divide-white/10">
+                {invoices.map((inv) => (
+                  <div
+                    key={inv._id}
+                    className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_0.9fr_0.8fr_0.7fr_40px] gap-2 sm:gap-2 items-center px-3.5 py-3.5 hover:bg-[#f7f8fd]/80 dark:hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-ink truncate font-mono tracking-tight">
+                        {inv.invoiceNumber || inv._id}
+                      </div>
+                      {inv.description ? (
+                        <div className="text-[11.5px] text-muted truncate mt-0.5 sm:hidden">
+                          {inv.description}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="text-[13px] text-[#6b7196] dark:text-muted">
+                      <span className="sm:hidden text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a2a8c6] mr-2">
+                        Date
+                      </span>
+                      {formatDate(inv.paidAt)}
+                    </div>
+                    <div className="text-[13px] font-semibold text-ink tabular-nums">
+                      <span className="sm:hidden text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a2a8c6] mr-2">
+                        Amount
+                      </span>
+                      {formatPaise(inv.amount, inv.currency || "INR")}
+                    </div>
+                    <div>
+                      <span
+                        className={`inline-flex items-center h-6 px-2 rounded-md text-[11px] font-bold tracking-[0.02em] ${
+                          inv.status === "paid"
+                            ? "text-[#0f7a5a] bg-[#e8f7f1] dark:bg-emerald-500/15 dark:text-emerald-400"
+                            : inv.status === "refunded"
+                              ? "text-[#b86a1c] bg-[#fff4e8] dark:bg-amber-500/15 dark:text-amber-400"
+                              : "text-[#b4233d] bg-[#fdecee] dark:bg-rose-500/15 dark:text-rose-400"
+                        }`}
+                      >
+                        {capitalize(inv.status || "paid")}
+                      </span>
+                    </div>
+                    <div className="flex justify-end">
+                      <a
+                        href={`/api/billing/invoices/${inv._id}/download`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-8 h-8 rounded-[10px] grid place-items-center text-muted hover:text-accent hover:bg-accent-soft dark:hover:bg-white/10 transition-colors"
+                        title="Download invoice"
+                        aria-label={`Download invoice ${inv.invoiceNumber || inv._id}`}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
                   </div>
-                  <div className="text-[13px] text-[#6b7196] dark:text-muted">
-                    {formatDate(inv.paidAt)}
-                  </div>
-                  <div className="text-[13px] font-semibold text-ink tabular-nums">
-                    {formatPaise(inv.amount, inv.currency || "INR")}
-                  </div>
-                  <div className="text-right flex items-center justify-end gap-1.5">
-                    <span
-                      className={`text-[11.5px] font-bold rounded-lg px-2.5 py-1 ${
-                        inv.status === "paid"
-                          ? "text-[#22a37c] bg-[#e6f8f1] dark:bg-emerald-500/15 dark:text-emerald-400"
-                          : inv.status === "refunded"
-                            ? "text-[#e08234] bg-[#fff2e4] dark:bg-amber-500/15 dark:text-amber-400"
-                            : "text-[#c4425a] bg-[#fdeaee] dark:bg-rose-500/15 dark:text-rose-400"
-                      }`}
-                    >
-                      {capitalize(inv.status || "paid")}
-                    </span>
-                    <a
-                      href={`/api/billing/invoices/${inv._id}/download`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-7 h-7 rounded-lg grid place-items-center text-muted hover:text-accent hover:bg-[#eef0fe] dark:hover:bg-white/10 transition-colors"
-                      title="Download"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
         </div>

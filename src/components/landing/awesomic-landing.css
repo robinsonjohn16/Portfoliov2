@@ -3248,6 +3248,16 @@
   align-items: stretch;
 }
 
+.aw-landing .aw-pricing-grid.is-periods {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 860px) {
+  .aw-landing .aw-pricing-grid.is-periods {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .aw-landing .aw-price {
   position: relative;
   display: flex;

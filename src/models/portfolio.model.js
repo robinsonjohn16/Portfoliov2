@@ -296,6 +296,63 @@ const contactFormSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const resumeBlockSchema = new mongoose.Schema(
+  {
+    id: { type: String, default: "" },
+    type: { type: String, default: "" },
+    area: { type: String, enum: ["main", "sidebar"], default: "main" },
+    /** Per-block display options; shape varies by block type — see lib/resume/blocks.js */
+    props: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    hidden: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
+const resumePageSchema = new mongoose.Schema(
+  {
+    size: { type: String, enum: ["a4", "letter"], default: "a4" },
+    margin: { type: Number, default: 18 }, // mm
+    columns: { type: Number, enum: [1, 2], default: 2 },
+    sidebarWidth: { type: Number, default: 32 }, // percent of page width
+    sidebarSide: { type: String, enum: ["left", "right"], default: "left" },
+  },
+  { _id: false }
+);
+
+const resumeThemeSchema = new mongoose.Schema(
+  {
+    accent: { type: String, default: "#2563eb" },
+    ink: { type: String, default: "#0f172a" },
+    muted: { type: String, default: "#64748b" },
+    fontFamily: { type: String, default: "system" },
+    fontSize: { type: Number, default: 10.5 }, // pt
+    lineHeight: { type: Number, default: 1.45 },
+    headingCase: { type: String, enum: ["none", "upper", "capitalize"], default: "none" },
+  },
+  { _id: false }
+);
+
+const resumeDocSchema = new mongoose.Schema(
+  {
+    page: { type: resumePageSchema, default: () => ({}) },
+    theme: { type: resumeThemeSchema, default: () => ({}) },
+    blocks: { type: [resumeBlockSchema], default: [] },
+    templateId: { type: String, default: "classic" },
+  },
+  { _id: false }
+);
+
+const resumeSchema = new mongoose.Schema(
+  {
+    mode: { type: String, enum: ["none", "upload", "generated"], default: "none" },
+    uploadUrl: { type: String, default: "" }, // last uploaded file; survives mode switches
+    pdfUrl: { type: String, default: "" }, // last server-rendered PDF
+    pdfAt: { type: Date, default: null },
+    doc: { type: resumeDocSchema, default: () => ({}) },
+  },
+  { _id: false }
+);
+
 const portfolioSchema = new mongoose.Schema(
   {
     userId: {
@@ -384,6 +441,7 @@ const portfolioSchema = new mongoose.Schema(
     },
     navbar: { type: navbarSchema, default: () => ({}) },
     contactForm: { type: contactFormSchema, default: () => ({}) },
+    resume: { type: resumeSchema, default: () => ({}) },
   },
   {
     timestamps: true,
@@ -400,8 +458,12 @@ portfolioSchema.index({ deletedAt: 1, updatedAt: -1 });
 // Speeds up template resolution (templateId lookup → machineName)
 portfolioSchema.index({ templateId: 1 });
 
-// Next.js hot reload can keep a stale compiled model missing newer paths (e.g. sectionTitles).
-if (mongoose.models?.Portfolio && !mongoose.models.Portfolio.schema.path("sectionTitles")) {
+// Next.js hot reload can keep a stale compiled model missing newer paths (e.g. sectionTitles, resume).
+if (
+  mongoose.models?.Portfolio &&
+  (!mongoose.models.Portfolio.schema.path("sectionTitles") ||
+    !mongoose.models.Portfolio.schema.path("resume"))
+) {
   delete mongoose.models.Portfolio;
 }
 

@@ -183,9 +183,9 @@ export async function POST(request) {
     }
 
     const model = new ChatOpenAI({
-      modelName: "gpt-4o-mini",
+      model: "gpt-4o-mini",
       temperature: 0.2,
-      openAIApiKey: openaiKey,
+      apiKey: openaiKey,
     });
 
     const prompt = `${BUILDER_OUTPUT_SCHEMA}\n\nResume or content to parse:\n\n${combinedInput.slice(0, 12000)}`;

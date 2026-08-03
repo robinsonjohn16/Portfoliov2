@@ -2,14 +2,13 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import connectDB from "@/lib/db";
-import { Domain } from "@/models/domain.model";
-import { Portfolio } from "@/models/portfolio.model";
-import { Template } from "@/models/template.model";
+import { User } from "@/models/user.model";
+import { hasActiveAccess } from "@/lib/plans";
 import { resolvePortfolioLogo } from "@/lib/portfolio-brand-assets";
 import { getEffectiveCustomization, pickCustomizationForFields } from "@/lib/template-customization";
-import { getCachedPageData, setCachedPageData } from "@/lib/portfolio-cache";
+import { resolvePortfolioPageData as resolvePortfolioPageDataRaw } from "@/lib/portfolio-resolve";
+import { resolveResumeUrl } from "@/lib/resume/resolve-url";
 import { APP_CONFIG } from "@/lib/config";
-import { resolveTemplateDoc } from "@/lib/template-resolve";
 import { buildPortfolioMetadata } from "@/components/seo/PortfolioMeta";
 import PortfolioJsonLd from "@/components/seo/PortfolioJsonLd";
 import PortfolioAnalytics from "@/components/analytics/PortfolioAnalytics";
@@ -18,41 +17,7 @@ export const revalidate = 3600;
 
 const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
-const resolvePortfolioPageData = cache(async (slug, host) => {
-  const identifiers = [];
-  if (host) {
-    identifiers.push(host);
-    if (host.includes(":")) identifiers.push(host.split(":")[0]);
-  }
-  identifiers.push(slug);
-  if (slug.includes(".") || slug.includes(":")) {
-    const domainPart = slug.split(":")[0];
-    identifiers.push(domainPart);
-    if (domainPart !== slug) identifiers.push(slug);
-  }
-
-  const cached = await getCachedPageData(identifiers);
-  if (cached) return cached;
-
-  await connectDB();
-
-  const candidates = identifiers.flatMap((id) => {
-    if (id === slug) return [{ slug: id, type: "subdomain" }];
-    return [{ domain: id }];
-  });
-
-  const domainDoc = await Domain.findOne({ $or: candidates }).lean();
-  if (!domainDoc) return { domainDoc: null, portfolio: null, templateDoc: null };
-
-  const portfolio = await Portfolio.findById(domainDoc.portfolioId).lean();
-  if (!portfolio || portfolio.deletedAt) return { domainDoc, portfolio: null, templateDoc: null };
-
-  const templateDoc = await resolveTemplateDoc(portfolio, Template);
-
-  setCachedPageData(domainDoc, portfolio, templateDoc);
-
-  return { domainDoc, portfolio, templateDoc };
-});
+const resolvePortfolioPageData = cache(resolvePortfolioPageDataRaw);
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -124,6 +89,35 @@ export default async function PortfolioPage({ params, searchParams }) {
   const machineName = templateDoc.machineName?.trim()?.toLowerCase();
   if (!machineName) notFound();
 
+  // Fetched fresh (not cached with the rest of the page data) so a lapsed
+  // trial or subscription takes effect immediately, not after the 1hr TTL.
+  await connectDB();
+  const owner = await User.findById(portfolio.userId)
+    .select("packageId trialEndsAt subscription payment")
+    .populate("packageId", "isTrial")
+    .lean();
+  const ownerHasAccess = owner
+    ? hasActiveAccess({
+        package: owner.packageId,
+        subscription: owner.subscription,
+        payment: owner.payment,
+        trialEndsAt: owner.trialEndsAt,
+      })
+    : false;
+
+  if (!ownerHasAccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white p-6">
+        <div className="max-w-sm text-center">
+          <h1 className="text-2xl font-bold text-slate-900">Subscription needed</h1>
+          <p className="mt-3 text-slate-500 leading-relaxed">
+            This portfolio&apos;s owner needs an active plan to keep it live. Check back later.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   let TemplateComponent;
   try {
     TemplateComponent = (await import(`@/components/templates/${machineName}/page`)).default;
@@ -147,6 +141,9 @@ export default async function PortfolioPage({ params, searchParams }) {
   const data = JSON.parse(JSON.stringify(portfolio));
   // Templates historically use both shapes. Normalize once at the render boundary.
   data.id = data.id || data._id;
+  // Derived, not persisted — resume.mode drives what "Download CV" points at;
+  // profile.resumeUrl stays untouched in the DB for users who hand-typed it.
+  data.profile = { ...data.profile, resumeUrl: resolveResumeUrl(data) };
 
   const rootHost = APP_CONFIG.mainDomain.split(":")[0];
   const protocol2 = headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");

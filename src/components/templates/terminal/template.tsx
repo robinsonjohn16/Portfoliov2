@@ -1785,9 +1785,14 @@ function StatusBar({ profile, activeId, sectionCount }) {
 
 export function TerminalTemplateView({
   portfolio,
-  customization,
-  isDarkMode,
-  previewViewport,
+  customization = {},
+  isDarkMode = false,
+  previewViewport = null,
+}: {
+  portfolio: any;
+  customization?: Record<string, any>;
+  isDarkMode?: boolean;
+  previewViewport?: "mobile" | "tablet" | "desktop" | null;
 }) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
 

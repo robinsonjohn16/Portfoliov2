@@ -7,9 +7,13 @@ const supportEmail = domain.includes("localhost")
   ? "hello@portfolify.app"
   : `hello@${domain.replace(/^www\./, "")}`;
 
+const canonical = `https://${APP_CONFIG.mainDomain.split(":")[0]}/privacy`;
+
 export const metadata = {
   title: `Privacy Policy · ${brand}`,
   description: `How ${brand} collects, uses, and protects your personal information.`,
+  alternates: { canonical },
+  openGraph: { type: "website", url: canonical, title: `Privacy Policy · ${brand}` },
 };
 
 const SECTIONS = [
