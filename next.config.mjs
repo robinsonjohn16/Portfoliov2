@@ -12,6 +12,24 @@ const nextConfig = {
     ];
   },
 
+  // Customers' files are served from our own domain: never let a browser guess a
+  // file's type, and never run anything inside an SVG that is opened directly.
+  async headers() {
+    const noFraming = [{ key: "X-Frame-Options", value: "SAMEORIGIN" }];
+    return [
+      { source: "/uploads/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }] },
+      {
+        source: "/uploads/:path*.svg",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox" },
+        ],
+      },
+      { source: "/dashboard/:path*", headers: noFraming },
+      { source: "/login", headers: noFraming },
+      { source: "/confirm-delete-portfolio", headers: noFraming },
+    ];
+  },
+
   turbopack: {
     root: process.cwd(),
   },
