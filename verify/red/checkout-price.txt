@@ -1,0 +1,77 @@
+# made by 100x verify mutate
+# command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/checkout.test.js
+# defect: src/app/api/payments/razorpay/create-order/route.js:9 condition: !session?.user?.id becomes true
+# exit: 1
+# digest: 70c5623d4d5a77b0
+FAIL  checkout-price. a planted defect made the check fail at src/app/api/payments/razorpay/create-order/route.js:9: condition: !session?.user?.id becomes true (exit 1)
+RUN  v4.1.12 <project>
+
+ ❯ |unit| test/unit/checkout.test.js (3 tests | 3 failed) 41ms
+     × asks for the agreed price of each plan, for the person signed in 31ms
+     × refuses a plan that does not exist, and a visitor 3ms
+     × says so when payments are not set up or Razorpay fails, and gives no order 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| test/unit/checkout.test.js > checkout > asks for the agreed price of each plan, for the person signed in
+AssertionError: expected 401 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 401
+
+ ❯ test/unit/checkout.test.js:24:26
+     22|     for (const [period, amount] of Object.entries({ "1m": 14900, "3m":…
+     23|       const res = await buy({ period, amount: 1, userId: "someone-else…
+     24|       expect(res.status).toBe(200);
+       |                          ^
+     25|       expect(await res.json()).toEqual({ orderId: "order_1", amount, c…
+     26|       const order = create.mock.lastCall[0];
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| test/unit/checkout.test.js > checkout > refuses a plan that does not exist, and a visitor
+AssertionError: 2m: expected 401 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 401
+
+ ❯ test/unit/checkout.test.js:35:139
+     33|   });
+     34|   it("refuses a plan that does not exist, and a visitor", async () => {
+     35|     for (const period of ["2m", "", null, "constructor", "toString", "…
+       |                                                                                                                                           ^
+     36|     for (const session of [null, {}, { user: {} }]) {
+     37|       login.session = session;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| test/unit/checkout.test.js > checkout > says so when payments are not set up or Razorpay fails, and gives no order
+AssertionError: RAZORPAY_KEY_ID: expected 401 to be 503 // Object.is equality
+
+- Expected
++ Received
+
+- 503
++ 401
+
+ ❯ test/unit/checkout.test.js:45:57
+     43|     for (const key of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]) {
+     44|       vi.stubEnv(key, "");
+     45|       expect((await buy({ period: "1m" })).status, key).toBe(503);
+       |                                                         ^
+     46|       vi.unstubAllEnvs();
+     47|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  20:21:03
+   Duration  1.04s (transform 197ms, setup 0ms, import 442ms, tests 41ms, environment 0ms)

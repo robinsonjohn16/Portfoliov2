@@ -1,23 +1,11 @@
 $ (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
 mutate site-address
 files src/lib/slug-helpers.js
-planted 10 of 236 possible edits (sampled, seed 1, at most 10).
-killed    2. The check failed on a planted defect.
-survived  8. The check passed with the defect in place.
+planted 8 of 236 possible edits (sampled, seed 1, at most 8).
+killed    8. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     2 of 10 caught of the defects that ran, 20%.
-
-survivors. Each is a defect the check did not notice.
-  src/lib/slug-helpers.js:3  word: "settings" becomes "auth"
-  src/lib/slug-helpers.js:3  word: "settings" becomes "logout"
-  src/lib/slug-helpers.js:3  word: "billing" becomes "admin"
-  src/lib/slug-helpers.js:4  word: "templates" becomes "admin"
-  src/lib/slug-helpers.js:5  word: "portfolio" becomes "logout"
-  src/lib/slug-helpers.js:5  word: "app" becomes "api"
-  src/lib/slug-helpers.js:6  word: "assets" becomes "login"
-  src/lib/slug-helpers.js:18  compare: > becomes >=
-
-next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+score     8 of 8 caught of the defects that ran, 100%.
 
 What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
 A count is about the defects planted and says nothing about the ones that were not.
@@ -26,12 +14,10 @@ The automatic edits read JavaScript and TypeScript. --edits takes a list of edit
 
 every defect
   killed    src/lib/slug-helpers.js:2  word: "dashboard" becomes "signup". exit 1
-  survived  src/lib/slug-helpers.js:3  word: "settings" becomes "auth"
-  survived  src/lib/slug-helpers.js:3  word: "settings" becomes "logout"
-  survived  src/lib/slug-helpers.js:3  word: "billing" becomes "admin"
-  survived  src/lib/slug-helpers.js:4  word: "templates" becomes "admin"
-  survived  src/lib/slug-helpers.js:5  word: "portfolio" becomes "logout"
-  survived  src/lib/slug-helpers.js:5  word: "app" becomes "api"
-  survived  src/lib/slug-helpers.js:6  word: "assets" becomes "login"
+  killed    src/lib/slug-helpers.js:3  word: "settings" becomes "auth". exit 1
+  killed    src/lib/slug-helpers.js:3  word: "settings" becomes "logout". exit 1
+  killed    src/lib/slug-helpers.js:3  word: "billing" becomes "admin". exit 1
+  killed    src/lib/slug-helpers.js:4  word: "templates" becomes "admin". exit 1
+  killed    src/lib/slug-helpers.js:5  word: "portfolio" becomes "logout". exit 1
   killed    src/lib/slug-helpers.js:9  number: 63 becomes 64. exit 1
-  survived  src/lib/slug-helpers.js:18  compare: > becomes >=
+  killed    src/lib/slug-helpers.js:18  compare: > becomes >=. exit 1

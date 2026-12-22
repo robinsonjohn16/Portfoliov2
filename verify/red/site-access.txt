@@ -2,14 +2,14 @@
 # command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
 # defect: src/lib/plans.js:13 word: "1m" becomes "6m"
 # exit: 1
-# digest: 7116f5acc9002598
+# digest: 61caf0976cd2c16d
 FAIL  site-access. a planted defect made the check fail at src/lib/plans.js:13: word: "1m" becomes "6m" (exit 1)
 RUN  v4.1.12 <project>
 
- ❯ |unit| test/unit/rules.test.js (8 tests | 3 failed) 92ms
-     × are the agreed amounts. A price change must be made here too, on purpose 29ms
-     × show as rupees, and longer plans save more 42ms
-     × buy the number of months on the label 3ms
+ ❯ |unit| test/unit/rules.test.js (9 tests | 3 failed) 114ms
+     × are the agreed amounts. A price change must be made here too, on purpose 26ms
+     × show as rupees, and longer plans save more 45ms
+     × buy the number of months on the label 5ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
 
@@ -62,31 +62,31 @@ AssertionError: expected [ 33, 22, 33, 44 ] to deeply equal [ +0, 22, 33, 44 ]
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
 
  FAIL  |unit| test/unit/rules.test.js > prices > buy the number of months on the label
-AssertionError: expected [ '2026-07-15', '2026-04-15', …(2) ] to deeply equal [ '2026-02-15', '2026-04-15', …(2) ]
+AssertionError: expected [ '6 months', '3 months', …(2) ] to deeply equal [ '1 month', '3 months', …(2) ]
 
 - Expected
 + Received
 
   [
--   "2026-02-15",
-+   "2026-07-15",
-    "2026-04-15",
-    "2026-07-15",
-    "2027-01-15",
+-   "1 month",
++   "6 months",
+    "3 months",
+    "6 months",
+    "12 months",
   ]
 
- ❯ test/unit/rules.test.js:25:83
+ ❯ test/unit/rules.test.js:24:50
+     22|   });
      23|   it("buy the number of months on the label", () => {
-     24|     const from = new Date("2026-01-15T10:00:00Z");
-     25|     expect(PERIODS.map((p) => periodEndDate(p, from).toISOString().sli…
-       |                                                                                   ^
-     26|     expect(from.toISOString()).toBe("2026-01-15T10:00:00.000Z");
-     27|   });
+     24|     expect(PERIODS.map((p) => PERIOD_LABELS[p])).toEqual(["1 month", "…
+       |                                                  ^
+     25|     const from = new Date("2026-01-15T10:00:00Z");
+     26|     expect(PERIODS.map((p) => periodEndDate(p, from).toISOString().sli…
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
 
 
  Test Files  1 failed (1)
-      Tests  3 failed | 4 passed | 1 expected fail (8)
-   Start at  20:09:28
-   Duration  2.07s (transform 261ms, setup 0ms, import 1.27s, tests 92ms, environment 0ms)
+      Tests  3 failed | 5 passed | 1 expected fail (9)
+   Start at  20:20:13
+   Duration  1.94s (transform 267ms, setup 0ms, import 1.04s, tests 114ms, environment 2ms)

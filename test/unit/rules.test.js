@@ -55,6 +55,11 @@ describe("site addresses", () => {
     expect(normalizeSlug("jane-doe_1!")).toBe("jane-doe1");
     for (const bad of ["", null, 5, "-jane", "jane-", "a".repeat(64), "admin", "API", "www", "dashboard", "!!!"]) expect(normalizeSlug(bad), String(bad)).toBeNull();
   });
+  it("never hand out a name we need ourselves, and allow up to 63 letters", () => {
+    const ours = "api admin dashboard auth login logout signup register settings profile account billing pricing templates blog docs help support about contact home index portfolio app www mail email static assets public private null undefined";
+    for (const name of ours.split(" ")) expect(normalizeSlug(name), name).toBeNull();
+    expect(normalizeSlug("a".repeat(63))).toBe("a".repeat(63));
+  });
   it("are read from the host name, and look-alike hosts are not ours", () => {
     expect(extractSubdomain("jane.localhost:3000")).toBe("jane");
     for (const host of ["localhost:3000", "janelocalhost", "jane.example.com", "localhost.example.com"]) expect(extractSubdomain(host), host).toBeNull();
