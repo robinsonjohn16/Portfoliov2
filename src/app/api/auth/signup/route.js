@@ -7,7 +7,7 @@ import { Package } from "@/models/package.model";
 import { VerificationToken } from "@/models/verification-token.model";
 import { sendVerificationEmail } from "@/lib/emails";
 import { getTrialDays } from "@/lib/sysconfig";
-import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { checkRateLimit, getRateLimitIp, isPlainEmail } from "@/lib/api-helpers";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 
@@ -49,9 +49,12 @@ export async function POST(request) {
       );
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (!isPlainEmail(normalizedEmail)) {
+      return NextResponse.json({ error: "Please enter a valid email." }, { status: 400 });
+    }
     if (
-      !checkRateLimit(`signup:${getClientIp(request.headers)}`, 20, CODE_TTL_MS) ||
+      !checkRateLimit(`signup:${getRateLimitIp(request.headers)}`, 20, CODE_TTL_MS) ||
       !checkRateLimit(`signup:${normalizedEmail}`, 5, CODE_TTL_MS)
     ) {
       return NextResponse.json(

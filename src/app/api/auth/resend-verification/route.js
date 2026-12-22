@@ -5,7 +5,7 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { VerificationToken } from "@/models/verification-token.model";
 import { sendVerificationEmail } from "@/lib/emails";
-import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { checkRateLimit, getRateLimitIp } from "@/lib/api-helpers";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 // One fresh code per 30 seconds — stops accidental double-click spam and
@@ -25,7 +25,7 @@ export async function POST(request) {
     }
 
     if (
-      !checkRateLimit(`resend:${getClientIp(request.headers)}`, 20, 60 * 60 * 1000) ||
+      !checkRateLimit(`resend:${getRateLimitIp(request.headers)}`, 20, 60 * 60 * 1000) ||
       !checkRateLimit(`resend:${String(email).trim().toLowerCase()}`, 10, 60 * 60 * 1000)
     ) {
       return NextResponse.json(

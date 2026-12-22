@@ -48,12 +48,15 @@ const RATE_LIMIT_MAX = 30;           // requests per window
 const RATE_LIMIT_PRUNE_SIZE = 5_000;  // sweep expired keys past this size
 
 const _rateLimitStore = new Map();
+let _nextPrune = 0;
 
 export function checkRateLimit(key, max = RATE_LIMIT_MAX, windowMs = RATE_LIMIT_WINDOW_MS) {
   const now = Date.now();
   const entry = _rateLimitStore.get(key);
   if (!entry || now > entry.resetAt) {
-    if (_rateLimitStore.size >= RATE_LIMIT_PRUNE_SIZE) {
+    // At most one sweep a second, or a flood of new keys makes every request scan them all.
+    if (_rateLimitStore.size >= RATE_LIMIT_PRUNE_SIZE && now >= _nextPrune) {
+      _nextPrune = now + 1000;
       for (const [k, e] of _rateLimitStore) if (now > e.resetAt) _rateLimitStore.delete(k);
     }
     _rateLimitStore.set(key, { resetAt: now + windowMs, count: 1 });
@@ -64,8 +67,34 @@ export function checkRateLimit(key, max = RATE_LIMIT_MAX, windowMs = RATE_LIMIT_
   return true;
 }
 
+/** One IPv6 customer holds a whole /64, so count that block as one client. */
+function ipv6Block(ip) {
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return mapped[1];
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? [] : Array(Math.max(0, 8 - left.length - right.length)).fill("0");
+  return `${[...left, ...zeros, ...right].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/** Client address for rate-limit keys. */
+export function getRateLimitIp(headers) {
+  const ip = getClientIp(headers);
+  return ip.includes(":") ? ipv6Block(ip) : ip;
+}
+
+/** One mailbox and nothing else: no lists, groups, quotes or "Name <address>". */
+export function isPlainEmail(value) {
+  return (
+    typeof value === "string" &&
+    value.length <= 254 &&
+    /^[^\s@,;:<>()[\]\\"]+@[^\s@,;:<>()[\]\\"]+\.[^\s@,;:<>()[\]\\"]+$/.test(value)
+  );
+}
+
 /**
- * Client IP for rate-limit keys. nginx always overwrites x-real-ip (after
+ * Client IP. nginx always overwrites x-real-ip (after
  * resolving Cloudflare); the other headers can be sent by a client that reaches
  * the server directly, so they are only fallbacks.
  * Accepts a Headers object or NextAuth's plain header map.

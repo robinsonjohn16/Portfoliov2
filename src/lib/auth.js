@@ -6,7 +6,7 @@ import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Package } from "@/models/package.model";
 import { getTrialDays } from "@/lib/sysconfig";
-import { checkRateLimit, getClientIp, getSessionUser } from "@/lib/api-helpers";
+import { checkRateLimit, getRateLimitIp, getSessionUser } from "@/lib/api-helpers";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
@@ -29,8 +29,8 @@ export const authOptions = {
       async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const email = String(credentials.email).trim().toLowerCase();
-        const ip = getClientIp(req?.headers);
+        const email = String(credentials.email).trim().toLowerCase().slice(0, 254);
+        const ip = getRateLimitIp(req?.headers);
         if (
           !checkRateLimit(`login:${ip}`, 50, LOGIN_WINDOW_MS) ||
           !checkRateLimit(`login:${ip}:${email}`, 10, LOGIN_WINDOW_MS)

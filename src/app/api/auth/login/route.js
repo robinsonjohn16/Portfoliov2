@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
-import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { checkRateLimit, getRateLimitIp } from "@/lib/api-helpers";
 
 export async function POST(request) {
   try {
@@ -16,7 +16,13 @@ export async function POST(request) {
       );
     }
 
-    if (!checkRateLimit(`login:${getClientIp(request.headers)}`, 50, 15 * 60 * 1000)) {
+    // Same limits and keys as the sign-in form (lib/auth.js), so guesses add up.
+    const ip = getRateLimitIp(request.headers);
+    const account = String(email).trim().toLowerCase().slice(0, 254);
+    if (
+      !checkRateLimit(`login:${ip}`, 50, 15 * 60 * 1000) ||
+      !checkRateLimit(`login:${ip}:${account}`, 10, 15 * 60 * 1000)
+    ) {
       return NextResponse.json(
         { error: "Too many attempts. Please try again later." },
         { status: 429 }

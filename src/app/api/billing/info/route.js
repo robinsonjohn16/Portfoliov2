@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
+import { isPlainEmail } from "@/lib/api-helpers";
 
 function emptyInfo() {
   return { company: "", vat: "", address: "", email: "" };
@@ -66,7 +67,7 @@ export async function PATCH(request) {
       email: String(body.email ?? "").trim().slice(0, 200).toLowerCase(),
     };
 
-    if (next.email && !/^\S+@\S+\.\S+$/.test(next.email)) {
+    if (next.email && !isPlainEmail(next.email)) {
       return NextResponse.json({ error: "Enter a valid billing email." }, { status: 400 });
     }
 
