@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { Portfolio } from "@/models/portfolio.model";
@@ -21,11 +21,6 @@ function dnsRecordsFor(domainName) {
     { type: "CNAME", host: "@", value: host },
     { type: "TXT", host: "_folio", value: `folio-verify=${domainName}` },
   ];
-}
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
 }
 
 // GET /api/domains — list all domains for the authenticated user

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { Domain } from "@/models/domain.model";
@@ -19,19 +19,13 @@ function isValidObjectId(v) {
 export async function POST(request) {
   try {
     // ── Auth: verify JWT, extract MongoDB user _id ──────────────────────────
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
       return NextResponse.json(
         { error: "You must be signed in to publish a portfolio." },
         { status: 401 }
       );
     }
-
-    const userId = token.id;
 
     let body;
     try {
@@ -234,19 +228,15 @@ export async function POST(request) {
 // GET /api/portfolios — list portfolios for the authenticated user
 export async function GET(request) {
   try {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
     await connectDB();
 
     // 1. User's active portfolios (soft-deleted excluded)
-    const portfolios = await Portfolio.find({ userId: token.id, ...activePortfolioFilter })
+    const portfolios = await Portfolio.find({ userId, ...activePortfolioFilter })
       .select("title status visibility templateId createdAt updatedAt")
       .sort({ createdAt: -1 })
       .lean();

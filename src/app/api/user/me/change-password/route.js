@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { encode, getToken } from "next-auth/jwt";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
-import { checkRateLimit } from "@/lib/api-helpers";
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
+import { checkRateLimit, getAuthenticatedUserId } from "@/lib/api-helpers";
 
 /**
  * POST /api/user/me/change-password
@@ -63,9 +58,24 @@ export async function POST(request) {
     }
 
     const hashed = await bcrypt.hash(newPassword, 10);
-    await User.updateOne({ _id: userId }, { $set: { password: hashed } });
+    const now = Date.now();
+    await User.updateOne(
+      { _id: userId },
+      { $set: { password: hashed, passwordChangedAt: new Date(now) } }
+    );
 
-    return NextResponse.json({ success: true });
+    // Every other session ends here; this browser gets a fresh one and stays signed in.
+    const secret = process.env.NEXTAUTH_SECRET;
+    const secure = Boolean(process.env.NEXTAUTH_URL?.startsWith("https://"));
+    const token = await getToken({ req: request, secret });
+    const maxAge = 30 * 24 * 60 * 60;
+    const response = NextResponse.json({ success: true });
+    response.cookies.set(
+      `${secure ? "__Secure-" : ""}next-auth.session-token`,
+      await encode({ token: { ...token, authAt: now }, secret, maxAge }),
+      { httpOnly: true, sameSite: "lax", path: "/", secure, maxAge }
+    );
+    return response;
   } catch (error) {
     console.error("[POST /api/user/me/change-password]", error);
     return NextResponse.json({ error: "Failed to change password." }, { status: 500 });

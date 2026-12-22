@@ -5,19 +5,31 @@ import { User } from "@/models/user.model";
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
+/**
+ * Sessions last 30 days, so every use is checked against the account: a disabled
+ * or deleted account, or a password changed since sign-in, ends the session now.
+ * Returns the account ({ role }) or null.
+ */
+export async function getSessionUser(token) {
+  if (!token?.id) return null;
+  await connectDB();
+  const user = await User.findById(token.id).select("role isActive passwordChangedAt").lean();
+  if (!user || user.isActive === false) return null;
+  if (user.passwordChangedAt && (token.authAt ?? 0) < user.passwordChangedAt.getTime()) return null;
+  return user;
+}
+
 export async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
+  return (await getSessionUser(token)) ? token.id : null;
 }
 
 export async function requireAdmin(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  // Sessions last 30 days, so read the role from the DB: a demoted or disabled
-  // admin must lose access now, not when their token expires.
-  await connectDB();
-  const user = await User.findById(token.id).select("role isActive").lean();
-  if (user?.role !== "admin" || user.isActive === false) return { ok: false, status: 403, error: "Admin only." };
+  // The role comes from the DB, never the token: a demoted admin loses access now.
+  const user = await getSessionUser(token);
+  if (user?.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
   return { ok: true, userId: token.id };
 }
 

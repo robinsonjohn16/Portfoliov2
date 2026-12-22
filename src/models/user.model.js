@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    // Sessions that signed in before this are no longer valid
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     image: {
       type: String,
       default: null,

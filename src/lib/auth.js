@@ -6,7 +6,7 @@ import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Package } from "@/models/package.model";
 import { getTrialDays } from "@/lib/sysconfig";
-import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { checkRateLimit, getClientIp, getSessionUser } from "@/lib/api-helpers";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
@@ -71,9 +71,12 @@ export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET,
 
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // Credentials flow: authorize() already validated everything
       if (account?.type === "credentials") return true;
+
+      // Accounts are matched by email, so the provider must vouch for it.
+      if (!user?.email || profile?.email_verified === false) return false;
 
       // OAuth flow
       try {
@@ -143,7 +146,18 @@ export const authOptions = {
         token.picture = user.image;
         token.role = user.role || "user";
         token.trialEndsAt = user.trialEndsAt ?? null;
+        token.authAt = Date.now();
+        return token;
       }
+      let live = true;
+      try {
+        live = Boolean(await getSessionUser(token));
+      } catch (err) {
+        // Database trouble must not sign everyone out.
+        console.error("[NextAuth] session check failed:", err?.message);
+      }
+      // NextAuth treats a throw here as "no session" and clears the cookie.
+      if (!live) throw new Error("Session is no longer valid");
       return token;
     },
 

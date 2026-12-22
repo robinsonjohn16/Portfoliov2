@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
@@ -9,11 +9,6 @@ import { AnalyticsDaily } from "@/models/analytics-daily.model";
 import { softDeletePortfolio } from "@/lib/portfolio-soft-delete";
 import { cancelRazorpaySubscription } from "@/lib/razorpay";
 import { cancelReplacedSubscriptions } from "@/lib/payment-fulfilment";
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
 
 /**
  * DELETE /api/user/me/delete-account
