@@ -1,0 +1,437 @@
+.molf-root,
+.molf-experience {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  color: #e8dfd0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  cursor: none;
+}
+
+.molf-boot-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: #000;
+  color: #8a7a62;
+  letter-spacing: 0.35em;
+  font-size: 0.7rem;
+  font-family: "Courier New", Courier, monospace;
+}
+
+.molf-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.molf-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  z-index: 40;
+  transition: opacity 0.8s ease;
+}
+
+.molf-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.molf-overlay.interactive {
+  pointer-events: auto;
+}
+
+.molf-title-block {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.molf-title-block.visible {
+  opacity: 1;
+}
+
+.molf-title-block h1 {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(1.8rem, 5vw, 3.6rem);
+  letter-spacing: 0.28em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: #f2ebe0;
+  text-shadow: 0 0 40px rgba(196, 137, 58, 0.25);
+}
+
+.molf-title-block h1 span {
+  display: block;
+  font-size: 0.55em;
+  letter-spacing: 0.45em;
+  margin-top: 0.6em;
+  color: #c4b39a;
+}
+
+.molf-archive-status {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.4em;
+  color: #a08050;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.molf-archive-status.visible {
+  opacity: 1;
+}
+
+.molf-tagline {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  letter-spacing: 0.32em;
+  color: rgba(232, 223, 208, 0.55);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.5s ease 0.4s;
+}
+
+.molf-tagline.visible {
+  opacity: 1;
+}
+
+.molf-enter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  background: #000;
+  cursor: none;
+}
+
+.molf-enter button {
+  appearance: none;
+  border: 1px solid rgba(196, 137, 58, 0.45);
+  background: transparent;
+  color: #e8dfd0;
+  padding: 1.1rem 2.4rem;
+  letter-spacing: 0.4em;
+  font-size: 0.72rem;
+  font-family: inherit;
+  cursor: none;
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.molf-enter button:hover {
+  border-color: #c4893a;
+  background: rgba(196, 137, 58, 0.08);
+}
+
+.molf-enter .hint {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.25em;
+  color: #6a5a48;
+}
+
+.molf-exhibit-label {
+  position: absolute;
+  left: 6%;
+  bottom: 10%;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  line-height: 1.7;
+  color: #d8cbb8;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.molf-exhibit-label.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.molf-exhibit-label .code {
+  color: #c4893a;
+}
+
+.molf-actions {
+  position: absolute;
+  right: 5%;
+  bottom: 10%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+.molf-actions.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.molf-actions button {
+  appearance: none;
+  border: 1px solid rgba(232, 223, 208, 0.25);
+  background: rgba(10, 8, 6, 0.45);
+  color: #e8dfd0;
+  padding: 0.55rem 1rem;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.28em;
+  cursor: none;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.25s, background 0.25s;
+}
+
+.molf-actions button:hover {
+  border-color: #c4893a;
+  background: rgba(196, 137, 58, 0.12);
+}
+
+.molf-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: min(920px, 94vw);
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.molf-nav.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.molf-nav button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(232, 223, 208, 0.45);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  padding: 0.35rem 0.5rem;
+  cursor: none;
+  transition: color 0.25s;
+}
+
+.molf-nav button:hover,
+.molf-nav button.active {
+  color: #c4893a;
+}
+
+.molf-nav button.locked {
+  color: rgba(232, 223, 208, 0.18);
+}
+
+.molf-ai {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  max-width: 36rem;
+  text-align: center;
+  font-family: "Courier New", Courier, monospace;
+  font-size: clamp(0.75rem, 1.8vw, 1rem);
+  letter-spacing: 0.18em;
+  line-height: 1.8;
+  color: #d8d0c4;
+  opacity: 0;
+  transition: opacity 1s ease;
+  text-shadow: 0 0 24px rgba(180, 200, 255, 0.2);
+}
+
+.molf-ai.visible {
+  opacity: 1;
+}
+
+.molf-ending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 45;
+  background: #000;
+}
+
+.molf-ending p {
+  margin: 0;
+  font-family: "Courier New", Courier, monospace;
+  font-size: clamp(0.85rem, 2.2vw, 1.15rem);
+  letter-spacing: 0.28em;
+  text-align: center;
+  color: #e8dfd0;
+  opacity: 0;
+  animation: molf-fade-in 1.4s ease forwards;
+}
+
+@keyframes molf-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.molf-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: transform;
+}
+
+.molf-cursor .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e8dfd0;
+  box-shadow: 0 0 10px rgba(232, 223, 208, 0.4);
+  transition: width 0.25s, height 0.25s, background 0.25s;
+}
+
+.molf-cursor .label {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.28em;
+  color: #c4893a;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.molf-cursor.has-label .dot {
+  width: 4px;
+  height: 4px;
+  background: #c4893a;
+}
+
+.molf-cursor.has-label .label {
+  opacity: 1;
+}
+
+.molf-hud-level {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  color: rgba(232, 223, 208, 0.4);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.molf-hud-level.visible {
+  opacity: 1;
+}
+
+.molf-clue-count {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  color: rgba(196, 137, 58, 0.65);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.molf-clue-count.visible {
+  opacity: 1;
+}
+
+.molf-printout {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  width: min(320px, 80vw);
+  padding: 1rem 1.2rem;
+  background: #e8e0d0;
+  color: #1a1814;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  opacity: 0;
+  transition: opacity 0.5s;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+}
+
+.molf-printout.visible {
+  opacity: 1;
+}
+
+@media (max-width: 768px) {
+  .molf-experience {
+    cursor: auto;
+  }
+
+  .molf-cursor {
+    display: none;
+  }
+
+  .molf-nav button {
+    font-size: 0.5rem;
+    padding: 0.3rem 0.35rem;
+  }
+
+  .molf-actions {
+    right: 4%;
+    bottom: 14%;
+  }
+
+  .molf-exhibit-label {
+    left: 4%;
+    bottom: 14%;
+    font-size: 0.58rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .molf-title-block,
+  .molf-archive-status,
+  .molf-tagline,
+  .molf-exhibit-label,
+  .molf-fade {
+    transition: none;
+  }
+}

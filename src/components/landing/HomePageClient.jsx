@@ -25,6 +25,7 @@ import {
   CreditCard,
   Zap,
   Lock,
+  Globe2,
 } from "lucide-react";
 import { APP_CONFIG, STORAGE_KEYS } from "@/lib/config";
 import {
@@ -71,9 +72,9 @@ const LENIS_OPTIONS = {
 
 const FALLBACK_TEMPLATES = [
   { _id: "elegance", name: "Elegance", machineName: "elegance", image: "", description: "Clean, professional layout." },
-  { _id: "lumen", name: "Lumen", machineName: "lumen", image: "", description: "Bright editorial portfolio." },
-  { _id: "pulse", name: "Pulse", machineName: "pulse", image: "", description: "Bold, modern portfolio." },
-  { _id: "creative", name: "Creative", machineName: "creative", image: "", description: "Expressive creative layout." },
+  { _id: "forgotten-hotel", name: "Forgotten Hotel", machineName: "forgotten-hotel", image: "https://picsum.photos/seed/forgotten-hotel/800/600", description: "Cinematic hotel check-in experience." },
+  { _id: "museum-of-lost-futures", name: "Museum of Lost Futures", machineName: "museum-of-lost-futures", image: "https://picsum.photos/seed/museum-of-lost-futures/800/600", description: "Interactive museum atrium portfolio." },
+  { _id: "the-last-train", name: "The Last Train", machineName: "the-last-train", image: "https://picsum.photos/seed/the-last-train/800/600", description: "Endless train journey portfolio." },
 ];
 
 const FEATURES = [
@@ -670,7 +671,9 @@ export default function Home() {
                 return (
                   <article
                     key={period}
-                    className={`aw-price${featured ? " is-featured" : ""}`}
+                    className={`aw-price${featured ? " is-featured" : ""}${
+                      featured || savings > 0 ? " aw-price--badged" : ""
+                    }`}
                     data-reveal
                   >
                     {featured ? (

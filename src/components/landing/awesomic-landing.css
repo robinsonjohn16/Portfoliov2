@@ -3243,19 +3243,13 @@
 
 .aw-landing .aw-pricing-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 16px;
   align-items: stretch;
 }
 
 .aw-landing .aw-pricing-grid.is-periods {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-@media (max-width: 860px) {
-  .aw-landing .aw-pricing-grid.is-periods {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
 }
 
 .aw-landing .aw-price {
@@ -3333,10 +3327,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-right: 72px;
+  padding-right: 96px;
 }
 
-.aw-landing .aw-price:not(.is-featured) .aw-price-top {
+.aw-landing .aw-price:not(.aw-price--badged) .aw-price-top {
   padding-right: 0;
 }
 
@@ -3461,6 +3455,32 @@
 
 .aw-landing .aw-pricing-foot a:hover {
   color: var(--color-signal);
+}
+
+@media (max-width: 640px) {
+  .aw-landing .aw-price {
+    gap: 18px;
+    padding: 24px 20px;
+    border-radius: 22px;
+  }
+
+  /* Badge back in flow: absolute + narrow card = overlap. */
+  .aw-landing .aw-price-badge {
+    position: static;
+    align-self: flex-start;
+  }
+
+  .aw-landing .aw-price-top {
+    padding-right: 0;
+  }
+
+  .aw-landing .aw-price-amount {
+    font-size: 36px;
+  }
+
+  .aw-landing .aw-pricing-head {
+    margin-bottom: 28px;
+  }
 }
 
 /* ── FAQ — centered Untitled-style accordion ── */
@@ -4265,12 +4285,6 @@
 
   .aw-landing .stats {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .aw-landing .aw-pricing-grid {
-    grid-template-columns: 1fr;
-    max-width: 420px;
-    margin: 0 auto;
   }
 
   .aw-landing .aw-price.is-featured {

@@ -1,0 +1,524 @@
+.clock-paradox-root,
+.clock-experience {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 620px;
+  overflow: hidden;
+  background: #000;
+  color: #e8dfcf;
+  font-family: "Iowan Old Style", "Baskerville", "Times New Roman", serif;
+  cursor: none;
+}
+
+.clock-experience button {
+  cursor: none;
+}
+
+.clock-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.clock-grain,
+.clock-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.clock-grain {
+  opacity: 0.16;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+}
+
+.clock-vignette {
+  background: radial-gradient(circle at 50% 45%, transparent 40%, rgba(0, 0, 0, 0.28) 69%, #000 120%);
+}
+
+.opening-black {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: #000;
+  pointer-events: none;
+}
+
+.tick-mark {
+  position: absolute;
+  opacity: 0;
+  color: #8d7654;
+  font-family: "Courier New", monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.6em;
+}
+
+.opening-copy {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.opening-title {
+  margin: 0;
+  opacity: 0;
+  color: #eee7da;
+  font-weight: 400;
+  font-size: clamp(1.2rem, 3vw, 2.75rem);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 40px rgba(172, 122, 52, 0.35);
+}
+
+.opening-time {
+  margin-top: 2rem;
+  opacity: 0;
+  color: #9b835d;
+  font: 0.65rem/1 "Courier New", monospace;
+  letter-spacing: 0.45em;
+}
+
+.instruction {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 2.5rem;
+  margin: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: rgba(210, 192, 159, 0.55);
+  font: 0.56rem/1 "Courier New", monospace;
+  letter-spacing: 0.38em;
+  animation: instruction-pulse 3s ease-in-out infinite;
+}
+
+@keyframes instruction-pulse {
+  50% { opacity: 0.42; }
+}
+
+.moment-caption {
+  position: absolute;
+  z-index: 12;
+  left: 6vw;
+  top: 50%;
+  width: min(27rem, 40vw);
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease, transform 1s cubic-bezier(.2,.8,.2,1);
+}
+
+.moment-caption.visible {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.moment-caption p,
+.moment-caption span {
+  display: block;
+  color: #9d8157;
+  font: 0.62rem/1.6 "Courier New", monospace;
+  letter-spacing: 0.38em;
+}
+
+.moment-caption h2 {
+  margin: 0.85rem 0 1.5rem;
+  color: #e6dccb;
+  font-size: clamp(1.25rem, 2.8vw, 2.7rem);
+  font-weight: 400;
+  letter-spacing: 0.17em;
+  line-height: 1.05;
+}
+
+.moment-caption button {
+  position: relative;
+  width: 11rem;
+  margin-top: 2rem;
+  padding: 0.85rem 0.8rem 0.85rem 2.7rem;
+  border: 1px solid rgba(173, 135, 75, 0.3);
+  border-radius: 1px;
+  background: rgba(8, 7, 6, 0.72);
+  color: #d5c6ad;
+  font: 0.52rem/1 "Courier New", monospace;
+  letter-spacing: 0.23em;
+  text-align: left;
+  pointer-events: auto;
+  transition: border-color 300ms, background 300ms;
+}
+
+.moment-caption button:hover {
+  border-color: #a88249;
+  background: rgba(83, 56, 25, 0.25);
+}
+
+.moment-caption button i {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  border: 2px dotted #a88249;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.time-dial {
+  position: absolute;
+  z-index: 11;
+  right: 4vw;
+  top: 50%;
+  width: 11rem;
+  height: 11rem;
+  transform: translateY(-50%);
+}
+
+.time-dial-ring {
+  position: absolute;
+  inset: 1.75rem;
+  border: 1px solid rgba(157, 122, 69, 0.38);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.35rem rgba(0,0,0,.55), inset 0 0 0 calc(.35rem + 1px) rgba(157, 122, 69, 0.13), 0 0 35px rgba(0,0,0,.8);
+}
+
+.time-dial-ring::before,
+.time-dial-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0.5rem;
+  border: 1px dotted rgba(195, 161, 103, 0.2);
+  border-radius: 50%;
+}
+
+.time-dial-ring::after {
+  inset: 2.25rem;
+  border-style: solid;
+  background: radial-gradient(circle, #6f5128 0 7%, #18130d 8% 32%, #070706 33%);
+}
+
+.time-dial button {
+  --angle: calc(var(--index) * 72deg - 90deg);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3.2rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #776447;
+  font: 0.48rem/1 "Courier New", monospace;
+  letter-spacing: 0.12em;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateX(5.45rem) rotate(calc(var(--angle) * -1));
+  pointer-events: auto;
+  transition: color 250ms, text-shadow 250ms;
+}
+
+.time-dial button:hover,
+.time-dial button.active {
+  color: #e0c895;
+  text-shadow: 0 0 10px rgba(198, 146, 63, 0.75);
+}
+
+.dial-crown {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  border: 0.18rem ridge #91703d;
+  border-radius: 50%;
+  background: #1b140b;
+  transform: translate(-50%, -50%);
+}
+
+.machine-controls {
+  position: absolute;
+  z-index: 12;
+  left: 3vw;
+  bottom: 3.2rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.1rem;
+}
+
+.lever {
+  position: relative;
+  width: 3.2rem;
+  height: 5rem;
+  padding: 0;
+  border: 1px solid rgba(145, 107, 55, 0.3);
+  background: linear-gradient(145deg, rgba(41, 30, 17, 0.8), rgba(4, 4, 4, 0.85));
+  box-shadow: inset 0 0 0 0.3rem rgba(0, 0, 0, 0.35);
+}
+
+.lever::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 0.18rem ridge #72542e;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.lever-stem {
+  position: absolute;
+  left: calc(50% - 1px);
+  bottom: 1.25rem;
+  width: 2px;
+  height: 2.8rem;
+  background: linear-gradient(90deg, #624822, #c09a5b, #4a3317);
+  transform-origin: bottom;
+  transform: rotate(-24deg);
+  transition: transform 450ms cubic-bezier(.2,.9,.25,1);
+}
+
+.lever-stem::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.45rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d3ad6b, #563a17 70%);
+  transform: translateX(-50%);
+}
+
+.lever.engaged .lever-stem {
+  transform: rotate(24deg);
+}
+
+.lever > span:last-child {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 0.65rem);
+  width: 6rem;
+  color: #7f6b4e;
+  font: 0.43rem/1 "Courier New", monospace;
+  letter-spacing: 0.16em;
+  transform: translateX(-50%);
+}
+
+.sound-crown {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  border: 0;
+  background: transparent;
+  color: #695a45;
+  font: 0.43rem/1 "Courier New", monospace;
+  letter-spacing: 0.16em;
+}
+
+.sound-crown i {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  border: 0.2rem solid #886633;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#3e2b15 0 8deg, #947142 8deg 12deg);
+  box-shadow: inset 0 0 0 0.35rem #0a0805;
+}
+
+.clock-cursor {
+  position: fixed;
+  z-index: 100;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.clock-cursor span {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #dac8a6;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px rgba(218, 200, 166, 0.45);
+  transition: width 200ms, height 200ms, background 200ms;
+}
+
+.clock-cursor.labeled span {
+  width: 2.8rem;
+  height: 2.8rem;
+  border: 1px solid rgba(198, 160, 98, 0.45);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+}
+
+.clock-cursor em {
+  position: absolute;
+  left: 2rem;
+  top: -0.3rem;
+  color: #d9c49d;
+  font: normal 0.48rem/1 "Courier New", monospace;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+}
+
+.final-sequence {
+  position: absolute;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  opacity: 0;
+}
+
+.final-watch {
+  position: absolute;
+  width: min(24vw, 14rem);
+  aspect-ratio: 1;
+  border: 0.55rem ridge #9e7740;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(from 0deg, transparent 0 29deg, rgba(207, 169, 103, .75) 30deg 31deg),
+    radial-gradient(circle, #0e0c09 0 58%, #3c2b16 59% 64%, #080706 65%);
+  box-shadow: 0 0 6rem rgba(147, 103, 46, 0.2), inset 0 0 2rem #000;
+}
+
+.final-watch::before,
+.final-watch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  height: 35%;
+  background: #d0ab68;
+  transform-origin: bottom;
+}
+
+.final-watch::after {
+  height: 28%;
+  transform: rotate(-75deg);
+}
+
+.final-watch span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9%;
+  aspect-ratio: 1;
+  border: 2px dotted #b78a4d;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: final-tick 1s steps(12) infinite reverse;
+}
+
+@keyframes final-tick { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+.final-line,
+.final-sequence h2 {
+  position: absolute;
+  bottom: 10vh;
+  margin: 0;
+  opacity: 0;
+  color: #ddd2bf;
+  font-size: clamp(0.75rem, 1.3vw, 1.05rem);
+  font-weight: 400;
+  letter-spacing: 0.42em;
+  text-align: center;
+}
+
+.final-sequence h2 {
+  bottom: auto;
+  font-size: clamp(1.1rem, 2.8vw, 2.25rem);
+  letter-spacing: 0.28em;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .clock-paradox-root,
+  .clock-experience,
+  .clock-experience button {
+    cursor: auto;
+  }
+
+  .opening-title {
+    padding: 0 1.5rem;
+    line-height: 1.5;
+  }
+
+  .time-dial {
+    right: 50%;
+    top: auto;
+    bottom: 1.3rem;
+    width: 9rem;
+    height: 9rem;
+    transform: translateX(50%);
+  }
+
+  .time-dial button {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(4.5rem) rotate(calc(var(--angle) * -1));
+  }
+
+  .moment-caption {
+    left: 1.25rem;
+    top: 1.5rem;
+    width: calc(100% - 2.5rem);
+    transform: none;
+    text-align: left;
+  }
+
+  .moment-caption.visible {
+    transform: none;
+  }
+
+  .moment-caption h2 {
+    max-width: 16rem;
+    margin-top: 0.35rem;
+  }
+
+  .machine-controls {
+    left: 1rem;
+    bottom: 1.2rem;
+    transform: scale(0.78);
+    transform-origin: left bottom;
+  }
+
+  .sound-crown {
+    position: fixed;
+    right: 1.1rem;
+    bottom: 1.1rem;
+  }
+
+  .instruction {
+    bottom: 11rem;
+    width: 90%;
+    white-space: normal;
+    line-height: 1.7;
+    text-align: center;
+  }
+
+  .final-watch {
+    width: 12rem;
+  }
+
+  .final-line {
+    width: 90%;
+    line-height: 1.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .instruction,
+  .final-watch span {
+    animation: none;
+  }
+}

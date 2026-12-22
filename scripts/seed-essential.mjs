@@ -49,6 +49,46 @@ const TEMPLATE_SHELLS = {
     image: "https://picsum.photos/seed/care/800/600",
     order: 3,
   },
+  "forgotten-hotel": {
+    name: "Forgotten Hotel",
+    description:
+      "Cinematic hotel check-in. Rooms become projects; reservation desk is contact.",
+    image: "https://picsum.photos/seed/forgotten-hotel/800/600",
+    order: 20,
+  },
+  "orbital-07": {
+    name: "Orbital 07",
+    description:
+      "Space-station walkthrough. Modules map to projects; uplink is contact.",
+    image: "https://picsum.photos/seed/orbital-07/800/600",
+    order: 21,
+  },
+  "clockmakers-paradox": {
+    name: "Clockmaker's Paradox",
+    description: "Brass clock chamber. Time chapters become project beats.",
+    image: "https://picsum.photos/seed/clockmakers-paradox/800/600",
+    order: 22,
+  },
+  "archive-of-secrets": {
+    name: "Archive of Secrets",
+    description:
+      "Editorial scroll archive. Case files become projects and dossiers.",
+    image: "https://picsum.photos/seed/archive-of-secrets/800/600",
+    order: 23,
+  },
+  "museum-of-lost-futures": {
+    name: "Museum of Lost Futures",
+    description:
+      "Interactive museum atrium. Exhibits become projects and plaques.",
+    image: "https://picsum.photos/seed/museum-of-lost-futures/800/600",
+    order: 24,
+  },
+  "the-last-train": {
+    name: "The Last Train",
+    description: "Endless train journey. Carriages and stops map to projects.",
+    image: "https://picsum.photos/seed/the-last-train/800/600",
+    order: 25,
+  },
 };
 
 const PRICING_SEED = [
