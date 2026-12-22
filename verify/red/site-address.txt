@@ -1,0 +1,52 @@
+# made by 100x verify mutate
+# command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
+# defect: src/lib/slug-helpers.js:2 word: "dashboard" becomes "signup"
+# exit: 1
+# digest: efbef4f4787f4f9e
+FAIL  site-address. a planted defect made the check fail at src/lib/slug-helpers.js:2: word: "dashboard" becomes "signup" (exit 1)
+RUN  v4.1.12 <project>
+
+ ❯ |unit| test/unit/rules.test.js (9 tests | 2 failed) 59ms
+     × are cleaned up, and reserved or impossible names are refused 3ms
+     × never hand out a name we need ourselves, and allow up to 63 letters 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| test/unit/rules.test.js > site addresses > are cleaned up, and reserved or impossible names are refused
+AssertionError: dashboard: expected 'dashboard' to be null
+
+- Expected:
+null
+
++ Received:
+"dashboard"
+
+ ❯ test/unit/rules.test.js:56:155
+     54|     expect(normalizeSlug("  Jane Doe ")).toBe("janedoe");
+     55|     expect(normalizeSlug("jane-doe_1!")).toBe("jane-doe1");
+     56|     for (const bad of ["", null, 5, "-jane", "jane-", "a".repeat(64), …
+       |                                                                                                                                                           ^
+     57|   });
+     58|   it("never hand out a name we need ourselves, and allow up to 63 lett…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| test/unit/rules.test.js > site addresses > never hand out a name we need ourselves, and allow up to 63 letters
+AssertionError: dashboard: expected 'dashboard' to be null
+
+- Expected:
+null
+
++ Received:
+"dashboard"
+
+ ❯ test/unit/rules.test.js:60:75
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed | 1 expected fail (9)
+   Start at  20:19:40
+   Duration  1.55s (transform 244ms, setup 0ms, import 975ms, tests 59ms, environment 0ms)

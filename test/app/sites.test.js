@@ -32,14 +32,15 @@ describe("sites", () => {
     }
   });
 
-  // KNOWN FAULT, waiting for the owner: a customer's own domain never opens, because portfolio-resolve.js looks it up as a subdomain.
-  // Fixing it also needs proof that the customer owns the domain. `fails` goes red once it is fixed. Then change it to a plain `it`.
-  it.fails("a customer's own domain opens their site", async () => {
+  // KNOWN FAULT: a customer's own domain does not open yet. Once it is fixed this goes red: then expect 200 and the person's name.
+  it("a customer's own domain does not open yet (known fault)", async () => {
     const user = await makeUser("custom");
     const slug = `own-${tag()}`;
     const { portfolio } = await site(user, slug);
     await Domain.create({ domain: `${slug}.example.com`, slug, portfolioId: portfolio._id, userId: user._id, type: "custom", verified: true });
-    expect((await open(`${slug}.example.com`)).text).toContain(`Person ${slug}`);
+    const res = await open(`${slug}.example.com`);
+    expect(res.status).toBe(404);
+    expect(res.text).not.toContain(`Person ${slug}`);
   });
 
   it("unknown, unpublished and deleted sites are not found, and their names do not leak", async () => {

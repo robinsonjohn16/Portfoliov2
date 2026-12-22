@@ -3,3 +3,24 @@ ts	id	event	commit	hash	note	result
 2026-12-22T20:02:32Z	site-address	add	3a4294d	b47b929bcf9e94e4	A site name is only accepted when it is a valid, unreserved DNS label, and only hosts under our own domain are read as subdomains	unchecked
 2026-12-22T20:02:33Z	site-access	run	3a4294d	bc0a25b9068305e3	exit 0, 5.9 s	holds
 2026-12-22T20:02:39Z	site-address	run	3a4294d	b47b929bcf9e94e4	exit 0, 3.5 s	holds
+2026-12-22T20:09:18Z	site-access	amend	b58cbcd	bc0a25b9068305e3	was {"property":"A trial customer's site is live before the trial end date and not after it; a paying customer's site is live","covers":"src/lib/plans.js","command":"test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js","level":"sampled"} evidence: same check; installs the test tools when a fresh copy has none	unchecked
+2026-12-22T20:09:19Z	site-address	amend	b58cbcd	b47b929bcf9e94e4	was {"property":"A site name is only accepted when it is a valid, unreserved DNS label, and only hosts under our own domain are read as subdomains","covers":"src/lib/slug-helpers.js","command":"test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js","level":"sampled"} evidence: same check; installs the test tools when a fresh copy has none	unchecked
+2026-12-22T20:09:53Z	site-access	mutate	b58cbcd	bc0a25b9068305e3	killed 4, survived 4, invalid 0. 8 planted of 234 possible, seed 1. Report in verify/mutation/site-access.txt	killed 4 of 8
+2026-12-22T20:13:34Z	site-access	run	b58cbcd	bc0a25b9068305e3	exit 0, 10.2 s	holds
+2026-12-22T20:13:44Z	site-address	run	b58cbcd	b47b929bcf9e94e4	exit 0, 12.8 s	holds
+2026-12-22T20:14:47Z	site-address	mutate	b58cbcd	b47b929bcf9e94e4	killed 2, survived 8, invalid 0. 10 planted of 236 possible, seed 1. Report in verify/mutation/site-address.txt	killed 2 of 10
+2026-12-22T20:18:38Z	checkout-price	add	327f6bf	f02b53ae69c95e2a	Checkout creates an order only for a signed-in customer and a plan that exists, at that plan's agreed price	unchecked
+2026-12-22T20:18:39Z	site-access	run	327f6bf	bc0a25b9068305e3	exit 0, 3.7 s	holds
+2026-12-22T20:18:43Z	site-address	run	327f6bf	b47b929bcf9e94e4	exit 0, 3.3 s	holds
+2026-12-22T20:18:46Z	checkout-price	run	327f6bf	f02b53ae69c95e2a	exit 0, 2 s	holds
+2026-12-22T20:19:30Z	checkout-price	mutate	327f6bf	f02b53ae69c95e2a	killed 1, survived 7, invalid 0. 8 planted of 21 possible, seed 1. Report in verify/mutation/checkout-price.txt	killed 1 of 8
+2026-12-22T20:20:05Z	site-address	mutate	327f6bf	b47b929bcf9e94e4	killed 8, survived 0, invalid 0. 8 planted of 236 possible, seed 1. Report in verify/mutation/site-address.txt	killed 8 of 8
+2026-12-22T20:20:36Z	site-access	mutate	327f6bf	bc0a25b9068305e3	killed 8, survived 0, invalid 0. 8 planted of 234 possible, seed 1. Report in verify/mutation/site-access.txt	killed 8 of 8
+2026-12-22T20:20:48Z	site-access	run	327f6bf	bc0a25b9068305e3	exit 0, 3 s	holds
+2026-12-22T20:20:51Z	site-address	run	327f6bf	b47b929bcf9e94e4	exit 0, 2.5 s	holds
+2026-12-22T20:20:53Z	checkout-price	run	327f6bf	f02b53ae69c95e2a	exit 0, 2 s	holds
+2026-12-22T20:21:52Z	checkout-price	mutate	327f6bf	f02b53ae69c95e2a	killed 18, survived 3, invalid 0. 21 planted. Report in verify/mutation/checkout-price.txt	killed 18 of 21
+2026-12-22T20:27:33Z	site-access	run	38a6778	bc0a25b9068305e3	exit 0, 3.3 s	holds
+2026-12-22T20:27:36Z	site-address	run	38a6778	b47b929bcf9e94e4	exit 0, 3.3 s	holds
+2026-12-22T20:27:40Z	checkout-price	run	38a6778	f02b53ae69c95e2a	exit 0, 2.7 s	holds
+2026-12-22T20:29:13Z	site-access	mutate	38a6778	bc0a25b9068305e3	killed 19, survived 1, invalid 0. 20 planted of 42 possible, seed 1. Report in verify/mutation/site-access.txt	killed 19 of 20

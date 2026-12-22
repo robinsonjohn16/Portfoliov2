@@ -24,14 +24,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { bug: owner-check, file: 'src/app/api/portfolios/[id]/route.js', edit: 's/if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);//' }
-          - { bug: contact-inbox, file: 'src/app/api/portfolios/[id]/contact-form/submissions/route.js', edit: 's/if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);//' }
-          - { bug: admin-check, file: 'src/lib/api-helpers.js', edit: 's/user?.role !== "admin" ||/false ||/' }
-          - { bug: unsigned-payment, file: 'src/app/api/webhooks/razorpay/route.js', edit: 's/return a.length === b.length .*/return true;/' }
-          - { bug: browser-picks-plan, file: 'src/app/api/webhooks/razorpay/route.js', edit: 's/readPlanNotes(order?.notes)/readPlanNotes(paymentEntity.notes ?? order?.notes)/' }
-          - { bug: double-invoice, file: 'src/lib/payment-fulfilment.js', edit: 's/_id: *invoiceIdForPayment(paymentId),//' }
-          - { bug: subdomain-rule, file: 'src/proxy.js', edit: 's/return hostWithoutPort.slice(0, -(rootDomain.length + 1));/return hostWithoutPort;/' }
-          - { bug: dashboard-open, file: 'src/proxy.js', edit: 's/if (!token) {/if (false) {/' }
+          - { bug: owner-check, run: 'app', file: 'src/app/api/portfolios/[id]/route.js', edit: 's/if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);//' }
+          - { bug: contact-inbox, run: 'app', file: 'src/app/api/portfolios/[id]/contact-form/submissions/route.js', edit: 's/if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);//' }
+          - { bug: admin-check, run: 'app', file: 'src/lib/api-helpers.js', edit: 's/user?.role !== "admin" ||/false ||/' }
+          - { bug: unsigned-payment, run: 'app', file: 'src/app/api/webhooks/razorpay/route.js', edit: 's/return a.length === b.length .*/return true;/' }
+          - { bug: browser-picks-plan, run: 'app', file: 'src/app/api/webhooks/razorpay/route.js', edit: 's/readPlanNotes(order?.notes)/readPlanNotes(paymentEntity.notes ?? order?.notes)/' }
+          - { bug: double-invoice, run: 'app', file: 'src/lib/payment-fulfilment.js', edit: 's/_id: *invoiceIdForPayment(paymentId),//' }
+          - { bug: subdomain-rule, run: 'app', file: 'src/proxy.js', edit: 's/return hostWithoutPort.slice(0, -(rootDomain.length + 1));/return hostWithoutPort;/' }
+          - { bug: dashboard-open, run: 'app', file: 'src/proxy.js', edit: 's/if (!token) {/if (false) {/' }
+          - { bug: checkout-return, run: 'app', file: 'src/app/api/payments/razorpay/verify/route.js', edit: 's/: periodEndDate(period, paidAt);/: periodEndDate("12m", paidAt);/' }
+          - { bug: blank-3d-page, run: 'test/browser/templates.spec.mjs -g clockmakers', file: 'src/components/clockmakers-paradox/Scene.jsx', edit: '/space-grotesk/d' }
+          - { bug: wide-page, run: 'test/browser/templates.spec.mjs -g atelier', file: 'src/app/globals.css', edit: '$a body::after { content: ""; display: block; width: 3000px; height: 1px }' }
+          - { bug: signup-broken, run: 'test/browser/main-flow.spec.mjs -g build', file: 'src/app/api/auth/verify-email/route.js', edit: 's/return NextResponse.json({ success: true });/return NextResponse.json({ error: "x" }, { status: 400 });/' }
     services:
       mongo:
         image: mongo:7
@@ -47,17 +51,15 @@ jobs:
             package-lock.json
             test/package-lock.json
       - run: npm ci && npm ci --prefix test
-      - name: Rules and templates
-        if: always()
-        run: npm test
       - uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ hashFiles('package-lock.json') }}-
       - name: Plant
+        env: { EDIT: "${{ matrix.edit }}", FILE: "${{ matrix.file }}" }
         run: |
-          sed -i '${{ matrix.edit }}' '${{ matrix.file }}'
+          sed -i "$EDIT" "$FILE"
           if git diff --quiet src; then echo "bug not planted"; exit 1; fi
           git diff src
       - name: Build the app
@@ -67,5 +69,23 @@ jobs:
           npm run test:start > app.log 2>&1 &
           timeout 60 bash -c 'until curl -sf http://localhost:3105/api/pricing > /dev/null; do sleep 1; done'
       - name: Access, payments and sites
-        if: always()
+        if: matrix.run == 'app'
         run: npm run test:app
+      - name: Browser
+        if: matrix.run != 'app'
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          cd test && npx playwright install --with-deps --only-shell chromium && cd ..
+          npm run test:browser -- $RUN
+      - name: App log
+        if: failure()
+        run: tail -n 300 app.log
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report ${{ matrix.bug }}
+          path: test/report
+          if-no-files-found: ignore
+          retention-days: 7
+

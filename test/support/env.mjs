@@ -1,6 +1,6 @@
 /**
  * Settings for the test copy of the app. Every key here is made up: nothing in this file is a secret.
- * Port 3105, never 3000: on the owner's server 3000 is the live site.
+ * Port 3105, so it never clashes with a copy that is already running on 3000.
  */
 const PORT = 3105;
 export const FAKES_PORT = 3106;

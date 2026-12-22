@@ -3,6 +3,7 @@
  * node test/support/stack.mjs start   starts it, with a stand-in for Razorpay and a local mailbox
  */
 import { spawn } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -17,11 +18,20 @@ const run = (args, extra = {}) =>
   spawn(process.execPath, [next, ...args], { stdio: "inherit", env: { ...process.env, ...appEnv, ...extra } });
 
 if (process.argv[2] === "build") {
-  run(["build"]).on("exit", (code) => process.exit(code ?? 1));
+  // The build carries test settings, so it never replaces a normal build without asking.
+  const marker = ".next/test-build";
+  if (existsSync(".next/BUILD_ID") && !existsSync(marker)) {
+    console.error("A normal build is in .next. Delete that folder first: the tests put their own build there.");
+    process.exit(1);
+  }
+  run(["build"]).on("exit", (code) => {
+    if (code === 0) writeFileSync(marker, "Made by npm run test:build. Run npm run build before npm start.\n");
+    process.exit(code ?? 1);
+  });
 } else {
   startMailbox();
   startFakes();
-  // "-H localhost" as on the live server: with another name, subdomain requests take a different path inside Next.
+  // "-H localhost": with another name, subdomain requests take a different path inside Next.
   const app = run(["start", "-H", "localhost"], {
     NODE_OPTIONS: `--require ${JSON.stringify(path.resolve("test/support/offline.cjs"))}`,
   });

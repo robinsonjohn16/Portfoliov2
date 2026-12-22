@@ -30,8 +30,8 @@ const PUBLIC = {
   "GET /api/stats/creators": 200,
   "POST /api/portfolios/[id]/contact-form/submissions": 404,
 };
-/** NextAuth's own route. Every test that signs in goes through it. */
-const routes = findRoutes().filter((r) => !r.url.includes("[..."));
+/** All but NextAuth's own route, which every test that signs in goes through. */
+const routes = findRoutes().filter((r) => r.url !== "/api/auth/[...nextauth]");
 const isAdmin = (r) => r.url.startsWith("/api/admin/");
 const failures = (rows) => rows.filter(Boolean).join("\n");
 
@@ -107,6 +107,7 @@ describe("access to every API route", () => {
   });
 
   it("every route is covered, and no list here names a route that is gone", () => {
+    console.log(`${routes.length} routes tried: ${Object.keys(PUBLIC).length} public, ${routes.filter(isAdmin).length} admin, ${Object.keys(NAMED).length} with another customer's id`);
     expect(routes.length).toBeGreaterThanOrEqual(65);
     const keys = new Set(routes.map((r) => r.key));
     expect(failures([
@@ -163,7 +164,24 @@ describe("access to every API route", () => {
     expect(failures(bad)).toBe("");
   });
 
-  // Proves the test above means something: the very same requests work for the owner.
+  it("another customer's id in the body or the query changes nothing and shows nothing", async () => {
+    const thief = await customer("thief");
+    const ids = { userId: String(owner.user._id), id: String(owner.user._id), portfolioId: owner.portfolio };
+    const before = await records(owner);
+    const bad = [];
+    // Deleting their own account comes last: it ends the thief's login.
+    const signedInRoutes = routes.filter((r) => !isAdmin(r) && !(r.key in PUBLIC) && !r.url.includes("[")).sort((a, b) => a.url.includes("delete-account") - b.url.includes("delete-account"));
+    expect(signedInRoutes.length).toBeGreaterThanOrEqual(10);
+    for (const r of signedInRoutes) {
+      const { text } = await thief.browser.request(r.method, `${r.url}?${new URLSearchParams(ids)}`, r.method === "GET" ? undefined : ids);
+      if (text.includes(owner.tag)) bad.push(`${r.key} shows another customer's data`);
+    }
+    const after = await records(owner);
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (before[k] !== after[k]) bad.push(`${k} was changed through an id in the body or query`);
+    expect(failures(bad)).toBe("");
+  });
+
+  // Proves the tests above mean something: the very same requests work for the owner.
   it("the owner can do all of it", async () => {
     const bad = [];
     const keys = Object.keys(NAMED);
@@ -176,8 +194,8 @@ describe("access to every API route", () => {
   });
 
   it("a customer cannot make themselves admin, paid or verified through their own profile", async () => {
-    const extra = { name: "Still me", role: "admin", packageId: NO_ID, aiTokens: 9999, trialEndsAt: "2099-01-01", subscription: { status: "active" }, payment: { paidAt: "2026-01-01" } };
-    const pick = async () => User.findById(stranger.user._id).select("role packageId aiTokens trialEndsAt subscription payment").lean();
+    const extra = { name: "Still me", role: "admin", packageId: NO_ID, aiTokens: 9999, trialEndsAt: "2099-01-01", subscription: { status: "active" }, payment: { paidAt: "2026-01-01" }, emailVerified: "2020-01-01T00:00:00.000Z" };
+    const pick = async () => User.findById(stranger.user._id).select("role packageId aiTokens trialEndsAt subscription payment emailVerified").lean();
     const before = await pick();
     expect((await stranger.browser.request("PATCH", "/api/user/me", extra)).status).toBe(200);
     await stranger.browser.request("PATCH", `/api/portfolios/${stranger.portfolio}`, { title: "Mine", userId: String(owner.user._id) });

@@ -36,8 +36,9 @@ async function subscription(user, period, days, at = now()) {
   const p = await razorpay.put({ id: `pay_${t}`, order_id: `order_x${t}`, amount: 14900, currency: "INR", status: "captured", created_at: at });
   return { s, p };
 }
-const verify = (browser, { o, s, p }, signature) =>
+const verify = (browser, { o, s, p }, signature, claim = {}) =>
   browser.request("POST", "/api/payments/razorpay/verify", {
+    ...claim,
     razorpay_payment_id: p.id,
     ...(s ? { razorpay_subscription_id: s.id } : { razorpay_order_id: o.id }),
     razorpay_signature: signature ?? hmac(s ? `${p.id}|${s.id}` : `${o.id}|${p.id}`, appEnv.RAZORPAY_KEY_SECRET),
@@ -101,6 +102,31 @@ describe("payments", () => {
     const after = await load(user);
     expect(after.subscription.period).toBe("1m");
     expect(daysLeft(after)).toBeLessThanOrEqual(31);
+  });
+
+  it("returning from checkout gives the plan that was ordered, whatever the browser claims, and only once", async () => {
+    const user = await makeUser("returner");
+    const paid = await order(user, "1m", 14900, { notes: { period: "12m" } });
+    const browser = await signedIn(user);
+    const claim = { period: "12m", amount: 99900, planId: "other" };
+    expect((await verify(browser, paid, undefined, claim)).json).toMatchObject({ success: true, period: "1m" });
+    const after = await load(user);
+    expect(after.packageId.slug).toBe("paid");
+    expect(after.subscription.period).toBe("1m");
+    expect(daysLeft(after)).toBeLessThanOrEqual(31);
+    expect(daysLeft(after)).toBeGreaterThanOrEqual(28);
+    expect((await webhook("payment.captured", { payment: paid.p })).status).toBe(200);
+    expect((await verify(browser, paid, undefined, claim)).status).toBe(200);
+    expect((await load(user)).trialEndsAt).toEqual(after.trialEndsAt);
+    expect(await invoices(user)).toMatchObject([{ amount: 14900, period: "1m", status: "paid" }]);
+  });
+
+  it("an old one-time payment arriving late does not shorten a newer, longer plan", async () => {
+    const user = await makeUser("longer");
+    await webhook("payment.captured", { payment: (await order(user, "12m", 99900)).p });
+    const { trialEndsAt } = await load(user);
+    expect((await webhook("payment.captured", { payment: (await order(user, "1m", 14900, { at: now() - 40 * 86400 })).p })).status).toBe(200);
+    expect((await load(user)).trialEndsAt.getTime()).toBeGreaterThanOrEqual(trialEndsAt.getTime());
   });
 
   it("checkout refuses a wrong signature, someone else's payment and a failed payment", async () => {
