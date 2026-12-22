@@ -107,6 +107,7 @@ describe("access to every API route", () => {
   });
 
   it("every route is covered, and no list here names a route that is gone", () => {
+    console.log(`${routes.length} routes tried: ${Object.keys(PUBLIC).length} public, ${routes.filter(isAdmin).length} admin, ${Object.keys(NAMED).length} with another customer's id`);
     expect(routes.length).toBeGreaterThanOrEqual(65);
     const keys = new Set(routes.map((r) => r.key));
     expect(failures([
@@ -163,7 +164,24 @@ describe("access to every API route", () => {
     expect(failures(bad)).toBe("");
   });
 
-  // Proves the test above means something: the very same requests work for the owner.
+  it("another customer's id in the body or the query changes nothing and shows nothing", async () => {
+    const thief = await customer("thief");
+    const ids = { userId: String(owner.user._id), id: String(owner.user._id), portfolioId: owner.portfolio };
+    const before = await records(owner);
+    const bad = [];
+    // Deleting their own account comes last: it ends the thief's login.
+    const signedInRoutes = routes.filter((r) => !isAdmin(r) && !(r.key in PUBLIC) && !r.url.includes("[")).sort((a, b) => a.url.includes("delete-account") - b.url.includes("delete-account"));
+    expect(signedInRoutes.length).toBeGreaterThanOrEqual(10);
+    for (const r of signedInRoutes) {
+      const { text } = await thief.browser.request(r.method, `${r.url}?${new URLSearchParams(ids)}`, r.method === "GET" ? undefined : ids);
+      if (text.includes(owner.tag)) bad.push(`${r.key} shows another customer's data`);
+    }
+    const after = await records(owner);
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (before[k] !== after[k]) bad.push(`${k} was changed through an id in the body or query`);
+    expect(failures(bad)).toBe("");
+  });
+
+  // Proves the tests above mean something: the very same requests work for the owner.
   it("the owner can do all of it", async () => {
     const bad = [];
     const keys = Object.keys(NAMED);

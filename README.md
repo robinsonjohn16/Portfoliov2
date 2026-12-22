@@ -11,9 +11,9 @@ What is tested:
 - **Templates.** Every folder in `src/components/templates` against the template rules, then opened in a browser on a computer and a phone.
 - **The main journey** in a browser: build a site, sign up, see it live, sign in again.
 
-What is not tested: Google sign-in, real Razorpay, real email delivery, AI resume reading, logo lookups, analytics counting, most dashboard screens, a page whose outside files do not load (Clockmaker's Paradox breaks when the website with its 3D lighting is down), fully animated 3D scenes (they run with reduced motion), and whether a page looks good.
+What is not tested: Google sign-in, real Razorpay, real email delivery, AI resume reading, logo lookups, analytics counting, most dashboard screens, a page whose outside files do not load (some 3D templates load lighting or a font from another website), fully animated 3D scenes (they run with reduced motion), and whether a page looks good.
 
-Faults that existed before the tests are listed in `test/known-issues.json` (templates), in `eslint-suppressions.json` (lint), and in the test marked `it.fails` (custom domains do not open yet). They do not turn the tests red, but new ones do. Never add to these lists to get a green run.
+Faults that existed before the tests are listed in `test/known-issues.json` (templates), in `eslint-suppressions.json` (lint), and in the test marked "known fault" (custom domains do not open yet). They do not turn the tests red, but new ones do. Never add to these lists to get a green run. `verify/` records which small rule checks were proven to notice planted mistakes.
 
 On your own computer:
 

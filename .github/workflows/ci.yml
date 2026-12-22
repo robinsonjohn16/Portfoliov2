@@ -94,6 +94,11 @@ jobs:
     permissions:
       issues: write
     steps:
-      - run: gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main (${GITHUB_SHA:0:7})" --body "Last change by $GITHUB_ACTOR. Details - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - run: |
+          details="Last change by $GITHUB_ACTOR. Details - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # Still broken from before? Then add to that issue, so there is one issue and not one per push.
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author "app/github-actions" --json number,title --jq '[.[] | select(.title | startswith("Tests failed on main"))][0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Failed again at ${GITHUB_SHA:0:7}. $details"; exit; fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main (${GITHUB_SHA:0:7})" --body "$details"
         env:
           GH_TOKEN: ${{ github.token }}

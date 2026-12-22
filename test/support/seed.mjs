@@ -37,7 +37,7 @@ const names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirect
 for (const [i, name] of names.entries()) {
   const manifest = existsSync(`${dir}/${name}/manifest.json`) ? JSON.parse(readFileSync(`${dir}/${name}/manifest.json`, "utf8")) : {};
   const { defaultCustomization = {}, customizationFields = [], colorPresets = [], isDarkMode = false } = manifest;
-  const template = await Template.findOneAndUpdate({ machineName: name }, { $set: { name, order: i, defaultCustomization, customizationFields, colorPresets, isDarkMode } }, { upsert: true, new: true });
+  const template = await Template.findOneAndUpdate({ machineName: name }, { $set: { name, order: i, defaultCustomization, customizationFields, colorPresets, isDarkMode } }, { upsert: true, returnDocument: "after" });
   for (const [kind, fields] of [["full", full(name)], ["empty", { profile: { name: "Asha Verma" } }]]) {
     const { host } = await makeSite(user, `t${i}-${kind}-${run}`, { templateId: template._id, ...fields });
     sites.push({ name, kind, heavy: is3D(name), url: `http://${host}/` });
