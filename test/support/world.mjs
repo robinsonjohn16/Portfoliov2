@@ -40,7 +40,7 @@ export function visitor() {
       const packed = form ? new Response(body) : null;
       const req = http.request(
         {
-          host: "127.0.0.1",
+          host: "localhost",
           port: HOST.split(":")[1],
           method,
           path,

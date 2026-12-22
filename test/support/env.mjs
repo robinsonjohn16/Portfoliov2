@@ -6,7 +6,6 @@ const PORT = 3105;
 export const FAKES_PORT = 3106;
 export const SMTP_PORT = 3107;
 export const HOST = `localhost:${PORT}`;
-export const BASE = `http://127.0.0.1:${PORT}`;
 export const FAKES = `http://127.0.0.1:${FAKES_PORT}`;
 export const MONGO = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/portfolify_test";
 
