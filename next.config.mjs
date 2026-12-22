@@ -48,12 +48,12 @@ const nextConfig = {
   ],
 
   images: {
-    // Use a single-segment wildcard (*) for each protocol so Next.js can still
-    // run its image optimiser. The previous "**" glob is not a valid remotePattern
-    // value and causes the optimizer to be skipped entirely for external images.
+    // Only our own catalog art is resized here. Customers' images can come from
+    // anywhere, so templates load those with `unoptimized`. A wildcard would let
+    // any stranger use this server to fetch and resize images.
     remotePatterns: [
-      { protocol: "https", hostname: "*", pathname: "/**" },
-      { protocol: "http", hostname: "*", pathname: "/**" },
+      { protocol: "https", hostname: "images.unsplash.com", pathname: "/**" },
+      { protocol: "https", hostname: "picsum.photos", pathname: "/**" },
     ],
   },
 };

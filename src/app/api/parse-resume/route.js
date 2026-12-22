@@ -32,7 +32,7 @@ function getExtension(filename) {
   return i >= 0 ? filename.slice(i).toLowerCase() : "";
 }
 
-async function extractTextFromBuffer(buffer, extension, mimeType) {
+async function extractTextFromBuffer(buffer, extension, mimeType, visitor) {
   const ext = extension || "";
   if (ext === ".txt" || mimeType === "text/plain") {
     return buffer.toString("utf-8");
@@ -42,7 +42,7 @@ async function extractTextFromBuffer(buffer, extension, mimeType) {
   }
   if (ext === ".pdf" || mimeType === "application/pdf") {
     try {
-      return await extractDocumentText(buffer, "pdf");
+      return await extractDocumentText(buffer, "pdf", visitor);
     } catch (err) {
       if (err instanceof ExtractorBusyError) throw new ResumeReadError(BUSY_MESSAGE);
       console.warn("[parse-resume] PDF parse failed:", err?.message || err);
@@ -51,7 +51,7 @@ async function extractTextFromBuffer(buffer, extension, mimeType) {
   }
   if ([".doc", ".docx"].includes(ext) || mimeType?.includes("wordprocessingml") || mimeType === "application/msword") {
     try {
-      return await extractDocumentText(buffer, "docx");
+      return await extractDocumentText(buffer, "docx", visitor);
     } catch (err) {
       if (err instanceof ExtractorBusyError) throw new ResumeReadError(BUSY_MESSAGE);
       console.warn("[parse-resume] DOCX parse failed:", err?.message || err);
@@ -143,7 +143,7 @@ export async function POST(request) {
         }
         const buffer = Buffer.from(await file.arrayBuffer());
         const ext = getExtension(name);
-        fileText = await extractTextFromBuffer(buffer, ext, mime);
+        fileText = await extractTextFromBuffer(buffer, ext, mime, ip);
       }
     } else {
       const body = await request.json().catch(() => ({}));

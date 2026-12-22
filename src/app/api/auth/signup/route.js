@@ -68,7 +68,8 @@ export async function POST(request) {
     const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
-      if (!existingUser.emailVerified) {
+      // An admin account is never handed over by signing up again.
+      if (!existingUser.emailVerified && existingUser.role !== "admin") {
         // Re-issue a fresh code for the unverified account so the user can
         // continue. Take the password from this request: nobody has proved they
         // own the email yet, and keeping the first one would let a stranger

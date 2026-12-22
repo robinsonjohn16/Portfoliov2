@@ -163,6 +163,8 @@ export async function proxy(request, context) {
 
 export const config = {
   matcher: [
+    // Always: the pattern below skips any path that contains ".js", ".png" and so on.
+    "/api/:path*",
     /*
      * Skip Next internals and static asset extensions — especially fonts.
      * Subdomain traffic rewrites every other path to /portfolio/[slug]; if a

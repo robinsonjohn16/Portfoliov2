@@ -131,9 +131,11 @@ export async function POST(request, { params }) {
 
     const formData = await request.formData();
 
-    // Build data object and handle files
+    // Check the whole message first, write files after: a refused message must
+    // leave nothing on disk.
     const data = {};
     const files = [];
+    const pending = []; // { file, filename }
     let totalFileSizeBytes = 0;
 
     for (const field of form.fields) {
@@ -170,15 +172,10 @@ export async function POST(request, { params }) {
             );
           }
 
-          const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
-          await fs.mkdir(dir, { recursive: true });
-
           // field.id is free text saved by the owner — "../" must not reach the path
           const safeFieldId = String(field.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || "file";
           const filename = `${safeFieldId}-${crypto.randomUUID()}.${EXT_BY_MIME[file.type]}`;
-          const filepath = path.join(dir, filename);
-          const buffer = Buffer.from(await file.arrayBuffer());
-          await fs.writeFile(filepath, buffer);
+          pending.push({ file, filename });
 
           const url = `/uploads/contact-submissions/${id}/${filename}`;
           files.push({
@@ -208,13 +205,24 @@ export async function POST(request, { params }) {
       }
     }
 
-    const submission = await ContactSubmission.create({
-      portfolioId: id,
-      data,
-      files,
-      totalFileSizeBytes,
-      submitterIp: ip === "unknown" ? "" : ip,
-    });
+    const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
+    let submission;
+    try {
+      if (pending.length) await fs.mkdir(dir, { recursive: true });
+      for (const { file, filename } of pending) {
+        await fs.writeFile(path.join(dir, filename), Buffer.from(await file.arrayBuffer()));
+      }
+      submission = await ContactSubmission.create({
+        portfolioId: id,
+        data,
+        files,
+        totalFileSizeBytes,
+        submitterIp: ip === "unknown" ? "" : ip,
+      });
+    } catch (err) {
+      await Promise.all(pending.map(({ filename }) => fs.rm(path.join(dir, filename), { force: true })));
+      throw err;
+    }
 
     // Email notification — fire and forget, don't block response
     if (user?.email) {
