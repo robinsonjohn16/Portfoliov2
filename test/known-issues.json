@@ -15,6 +15,10 @@
     "lumen": {
       "error": "Minified React error #418",
       "why": "The page is drawn twice for visitors who asked for less motion, because the server does not know that setting."
+    },
+    "clockmakers-paradox": {
+      "nameMayBeHidden": true,
+      "why": "The name fades in about 7 seconds into a 3D intro, which takes minutes without a graphics card. The name must be in the page, but may not be visible yet."
     }
   }
 }

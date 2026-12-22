@@ -33,7 +33,10 @@ for (const { name, kind, heavy, url } of sites) {
       const response = await page.goto(url, { waitUntil: "load" });
       expect(response.status()).toBe(200);
       await expect(page).toHaveTitle(/Asha Verma/);
-      await expect.poll(() => page.evaluate(() => /asha/i.test(document.body.innerText)), { message: "the person's name shows on the page", timeout: 20_000 }).toBe(true);
+      // A 3D scene loads after the page. When it breaks, it takes the whole page with it.
+      if (heavy) await page.waitForTimeout(3000);
+      const text = known[name]?.nameMayBeHidden ? () => document.querySelector("main")?.textContent ?? "" : () => document.body.innerText;
+      await expect.poll(async () => /asha/i.test(await page.evaluate(text)), { message: "the person's name shows on the page", timeout: 20_000 }).toBe(true);
       // Down and back up, so parts that load on scroll are tried too.
       await page.evaluate(async () => {
         for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 12_000); y += 700) {
@@ -43,7 +46,7 @@ for (const { name, kind, heavy, url } of sites) {
         window.scrollTo({ top: 0, behavior: "instant" });
       });
       // A known fault excuses only its own error. Everything else is still checked.
-      expect(errors.filter((e) => !known[name] || !e.includes(known[name].error)), "script errors on the page").toEqual([]);
+      expect(errors.filter((e) => !known[name]?.error || !e.includes(known[name].error)), "script errors on the page").toEqual([]);
       const wide = await sideways(page);
       expect(wide, "the page scrolls sideways by this many pixels").toBeLessThanOrEqual(1);
       await context.close();
