@@ -7,7 +7,8 @@ import { Portfolio } from "@/models/portfolio.model";
 import { ContactSubmission } from "@/models/contact-submission.model";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
-import { getAuthenticatedUserId, apiError, checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { getAuthenticatedUserId, apiError, checkRateLimit, getClientIp, getRateLimitIp } from "@/lib/api-helpers";
+import { hasDiskSpace } from "@/lib/upload-limits";
 import { sendMail } from "@/lib/mailer";
 import { escapeHtml } from "@/lib/email-templates";
 
@@ -28,6 +29,8 @@ const EXT_BY_MIME = {
 };
 
 const MAX_FILE_SIZE_PER_FILE = 10 * 1024 * 1024; // 10 MB per single file
+const MAX_FILES_PER_MESSAGE = 10;
+const MAX_TEXT_PER_FIELD = 10_000;
 
 // GET /api/portfolios/[id]/contact-form/submissions — owner inbox
 export async function GET(request, { params }) {
@@ -84,7 +87,7 @@ export async function POST(request, { params }) {
   try {
     const { id } = await params;
     const ip = getClientIp(request.headers);
-    if (!checkRateLimit(`contact-form:${id}:${ip}`, 10)) {
+    if (!checkRateLimit(`contact-form:${id}:${getRateLimitIp(request.headers)}`, 10)) {
       return apiError("Too many submissions. Please try again in a minute.", 429);
     }
 
@@ -139,6 +142,13 @@ export async function POST(request, { params }) {
       if (field.type === "file") {
         const fileList = formData.getAll(field.id);
         const uploaded = [];
+        const attached = fileList.filter((f) => f && typeof f !== "string").length;
+        if (files.length + attached > MAX_FILES_PER_MESSAGE) {
+          return apiError(`Too many files. Max ${MAX_FILES_PER_MESSAGE} per message.`);
+        }
+        if (attached && !(await hasDiskSpace())) {
+          return apiError("Files can't be received right now. Please try again later.", 503);
+        }
 
         for (const file of fileList) {
           if (!file || typeof file === "string") continue;
@@ -191,6 +201,9 @@ export async function POST(request, { params }) {
         return apiError(`"${field.label}" is required.`);
       }
       if (raw !== null && raw !== undefined) {
+        if (raw.toString().length > MAX_TEXT_PER_FIELD) {
+          return apiError(`"${field.label}" is too long.`);
+        }
         data[field.id] = raw.toString().trim();
       }
     }

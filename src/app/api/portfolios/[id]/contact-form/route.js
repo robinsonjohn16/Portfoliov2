@@ -33,6 +33,7 @@ export async function PUT(request, { params }) {
     const { fields, isEnabled } = body;
 
     if (!Array.isArray(fields)) return apiError("fields must be an array.");
+    if (fields.length > 100) return apiError("A form can have up to 100 fields.");
 
     const VALID_TYPES = ["text", "email", "phone", "number", "date", "time", "url", "textarea", "select", "radio", "checkbox", "file"];
     for (const f of fields) {
