@@ -11,5 +11,14 @@
     "the-last-train": 30,
     "writer": 1
   },
-  "templatePages": {}
+  "templatePages": {
+    "clockmakers-paradox": {
+      "error": "Failed to fetch",
+      "why": "The 3D scene loads its lighting (Environment preset) from another website and the page breaks when that site does not answer."
+    },
+    "lumen": {
+      "error": "Minified React error #418",
+      "why": "The page is drawn twice for visitors who asked for less motion, because the server does not know that setting."
+    }
+  }
 }

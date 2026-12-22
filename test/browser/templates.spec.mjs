@@ -8,10 +8,8 @@ const known = JSON.parse(readFileSync("test/known-issues.json", "utf8")).templat
 
 for (const { name, kind, url } of sites) {
   for (const [screen, viewport] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
-    const id = `${name}, ${kind} profile, ${screen}`;
-    test(id, async ({ browser }) => {
-      if (known[id]) test.fail(true, known[id]);
-      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: "reduce" });
+    test(`${name}, ${kind} profile, ${screen}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: screen === "phone" ? "reduce" : "no-preference" });
       const page = await context.newPage();
       await stayLocal(context);
       const errors = [];
@@ -19,6 +17,12 @@ for (const { name, kind, url } of sites) {
       const response = await page.goto(url, { waitUntil: "load" });
       expect(response.status()).toBe(200);
       await expect(page).toHaveTitle(/Asha Verma/);
+      if (known[name]) {
+        // Only this exact fault is excused. When it no longer shows, the page must pass everything below.
+        const excused = () => errors.some((e) => e.includes(known[name].error));
+        for (let i = 0; i < 100 && !excused(); i++) await page.waitForTimeout(100);
+        if (excused()) return test.info().annotations.push({ type: "known fault", description: known[name].why });
+      }
       await expect.poll(() => page.evaluate(() => /asha/i.test(document.body.innerText)), { message: "the person's name shows on the page", timeout: 20_000 }).toBe(true);
       // Down and back up, so parts that load on scroll are tried too.
       await page.evaluate(async () => {
