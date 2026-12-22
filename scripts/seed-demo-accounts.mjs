@@ -7,6 +7,7 @@
  * Images: Dicebear avatars + Unsplash project/about photos (theme-matched).
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -39,7 +40,8 @@ const ROOT_DOMAIN = (
   .toLowerCase();
 const ROOT_HOST = ROOT_DOMAIN.split(":")[0];
 
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD || "Demo@12345";
+// This repo is public: a fixed password would let anyone into the demo sites.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD || crypto.randomBytes(12).toString("base64url");
 const SKIP_AI = process.env.SEED_DEMOS_SKIP_AI === "1";
 const ONLY = (process.env.SEED_DEMOS_ONLY || "")
   .split(",")
