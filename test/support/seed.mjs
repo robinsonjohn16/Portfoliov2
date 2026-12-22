@@ -1,4 +1,5 @@
 /** Puts one full and one almost empty site per template in the test database, and writes their addresses for the browser tests. */
+import { note } from "./note.mjs";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { connect, makeSite, makeUser, tag } from "./world.mjs";
@@ -44,5 +45,6 @@ for (const [i, name] of names.entries()) {
   }
 }
 writeFileSync("test/.sites.json", JSON.stringify(sites));
-console.log(`${names.length} templates, ${sites.length} sites. With a 3D scene: ${[...new Set(sites.filter((x) => x.heavy).map((x) => x.name))].join(", ")}`);
+const { templatePages, templateRules } = JSON.parse(readFileSync("test/known-issues.json", "utf8"));
+note(`${names.length} templates found, each with a full and an empty profile. Old faults still excused: ${Object.values(templatePages).filter((t) => t.error).length} on a page, ${Object.keys(templateRules).length} in the template rules`);
 await mongoose.disconnect();

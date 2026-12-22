@@ -9,12 +9,19 @@ import { User } from "../../src/models/user.model.js";
 
 const open = (host, path = "/", by = visitor()) => by.request("GET", path, undefined, { host });
 
+/** Says which address went wrong, and never prints the page itself. */
+function shows(res, text, where, yes = true) {
+  if (res.text.includes(text) === yes) return;
+  const title = res.text.match(/<title>([^<]*)/)?.[1] ?? "none";
+  throw new Error(`${where} should ${yes ? "" : "not "}show "${text}". It answered ${res.status}, page title: ${title}`);
+}
+
 describe("sites", () => {
   let templateId;
   const site = (user, slug, fields) => makeSite(user, slug, { templateId, ...fields });
   beforeAll(async () => {
     await connect();
-    templateId = (await Template.findOneAndUpdate({ machineName: "elegance" }, { $setOnInsert: { name: "Elegance" } }, { upsert: true, new: true }))._id;
+    templateId = (await Template.findOneAndUpdate({ machineName: "elegance" }, { $setOnInsert: { name: "Elegance" } }, { upsert: true, returnDocument: "after" }))._id;
   });
 
   it("each subdomain opens its own site, on every path", async () => {
@@ -26,8 +33,8 @@ describe("sites", () => {
       for (const path of ["/", "/projects", "/dashboard", "/api/user/me"]) {
         const res = await open(host, path);
         expect(res.status, host + path).toBe(200);
-        expect(res.text, host + path).toContain(`Person ${mine}`);
-        expect(res.text, host + path).not.toContain(`Person ${other}`);
+        shows(res, `Person ${mine}`, host + path);
+        shows(res, `Person ${other}`, host + path, false);
       }
     }
   });
@@ -40,7 +47,7 @@ describe("sites", () => {
     await Domain.create({ domain: `${slug}.example.com`, slug, portfolioId: portfolio._id, userId: user._id, type: "custom", verified: true });
     const res = await open(`${slug}.example.com`);
     expect(res.status).toBe(404);
-    expect(res.text).not.toContain(`Person ${slug}`);
+    shows(res, `Person ${slug}`, "the own domain", false);
   });
 
   it("unknown, unpublished and deleted sites are not found, and their names do not leak", async () => {
@@ -50,7 +57,7 @@ describe("sites", () => {
     for (const host of [`nobody-${tag()}.${HOST}`, `nobody-${tag()}.example.com`, draft.host, gone.host]) {
       const res = await open(host);
       expect(res.status, host).toBe(404);
-      expect(res.text, host).not.toContain("Person ");
+      shows(res, "Person ", host, false);
     }
   });
 
@@ -59,24 +66,24 @@ describe("sites", () => {
     const slug = `preview-${tag()}`;
     await site(owner, slug, { status: "draft" });
     const path = `/portfolio/${slug}?__preview=1`;
-    expect((await open(HOST, path, await signedIn(owner))).text).toContain(`Person ${slug}`);
-    for (const by of [visitor(), await signedIn(other)]) expect((await open(HOST, path, by)).text).not.toContain(`Person ${slug}`);
+    shows(await open(HOST, path, await signedIn(owner)), `Person ${slug}`, "the owner's preview");
+    for (const by of [visitor(), await signedIn(other)]) shows(await open(HOST, path, by), `Person ${slug}`, "a stranger's preview", false);
   });
 
   it("a site goes offline when the trial ends, and says so", async () => {
     const user = await makeUser("late", { trialEndsAt: new Date(Date.now() - DAY) });
     const { host } = await site(user, `late-${tag()}`, { projects: [{ title: "Hidden work" }] });
     const res = await open(host);
-    expect(res.text).toContain("Subscription needed");
-    expect(res.text).not.toContain("Hidden work");
+    shows(res, "Subscription needed", "an expired site");
+    shows(res, "Hidden work", "an expired site", false);
   });
 
   it("the page does not carry private data to visitors", async () => {
     const user = await makeUser("private");
     const { host } = await site(user, `private-${tag()}`, { resume: { mode: "none", uploadUrl: "/uploads/secret-cv.pdf" } });
-    const { text } = await open(host);
-    expect(text).toContain("Person private");
-    for (const secret of [String(user._id), user.email, "secret-cv.pdf"]) expect(text).not.toContain(secret);
+    const res = await open(host);
+    shows(res, "Person private", host);
+    for (const secret of [String(user._id), user.email, "secret-cv.pdf"]) shows(res, secret, host, false);
   });
 
   it("the main site sends /portfolio links to the subdomain, and the dashboard needs a sign-in", async () => {
@@ -102,7 +109,7 @@ describe("sites", () => {
       expect((await browser.request("POST", "/api/domains", { domain, portfolioId: String(mine.portfolio._id) })).status, domain).toBe(400);
     const fresh = `fresh-${tag()}`;
     expect((await rename(fresh)).status).toBe(200);
-    expect((await open(`${fresh}.${HOST}`)).text).toContain("Person mine");
+    shows(await open(`${fresh}.${HOST}`), "Person mine", "the renamed site");
     expect((await open(mine.host)).status).toBe(404);
   });
 

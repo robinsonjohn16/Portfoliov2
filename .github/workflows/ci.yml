@@ -1,4 +1,4 @@
-name: CI
+name: Tests
 
 on:
   push: # every branch, so problems show before a pull request
@@ -50,8 +50,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
-      - run: npm ci && npm ci --prefix test
-      - uses: actions/cache@v6
+      - name: Install
+        run: npm ci && npm ci --prefix test
+      - name: Reuse the last build
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -81,7 +83,11 @@ jobs:
       - name: App log
         if: failure()
         run: tail -n 300 app.log
-      - uses: actions/upload-artifact@v7
+      - name: Results on the run page
+        if: always()
+        run: node test/support/summary.mjs "${{ matrix.bug }}"
+      - name: Keep the browser report
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: report ${{ matrix.bug }}

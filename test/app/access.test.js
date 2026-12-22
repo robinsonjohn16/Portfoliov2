@@ -6,6 +6,7 @@
  */
 import mongoose from "mongoose";
 import { beforeAll, describe, expect, it } from "vitest";
+import { note } from "../support/note.mjs";
 import { findRoutes } from "../support/routes.mjs";
 import { DAY, NO_ID, connect, makeSite, makeUser, signedIn, tag, visitor } from "../support/world.mjs";
 import { User } from "../../src/models/user.model.js";
@@ -33,7 +34,11 @@ const PUBLIC = {
 /** All but NextAuth's own route, which every test that signs in goes through. */
 const routes = findRoutes().filter((r) => r.url !== "/api/auth/[...nextauth]");
 const isAdmin = (r) => r.url.startsWith("/api/admin/");
-const failures = (rows) => rows.filter(Boolean).join("\n");
+/** Fails with one plain line per fault, so the route is the first thing a person reads. */
+const noFaults = (rows) => {
+  const faults = rows.filter(Boolean);
+  if (faults.length) throw new Error(faults.join("\n"));
+};
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const upload = (type = "image/png", bytes = PNG, name = "a.png") => () => {
@@ -107,13 +112,13 @@ describe("access to every API route", () => {
   });
 
   it("every route is covered, and no list here names a route that is gone", () => {
-    console.log(`${routes.length} routes tried: ${Object.keys(PUBLIC).length} public, ${routes.filter(isAdmin).length} admin, ${Object.keys(NAMED).length} with another customer's id`);
+    note(`${routes.length} routes tried: ${Object.keys(PUBLIC).length} public, ${routes.filter(isAdmin).length} admin, ${Object.keys(NAMED).length} with another customer's id`);
     expect(routes.length).toBeGreaterThanOrEqual(65);
     const keys = new Set(routes.map((r) => r.key));
-    expect(failures([
+    noFaults([
       ...routes.filter((r) => r.url.includes("[") && !isAdmin(r) && !(r.key in PUBLIC) && !(r.key in NAMED)).map((r) => `${r.key} takes an id: add it to NAMED in test/app/access.test.js, so it is tried with another customer's id`),
       ...[...Object.keys(PUBLIC), ...Object.keys(NAMED)].filter((k) => !keys.has(k)).map((k) => `${k} no longer exists: remove it from test/app/access.test.js`),
-    ])).toBe("");
+    ]);
   });
 
   it("refuses everyone who is not signed in", async () => {
@@ -124,7 +129,7 @@ describe("access to every API route", () => {
       const expected = PUBLIC[r.key] ?? 401;
       return status !== expected && `${r.key} answered ${status} to a visitor, expected ${expected}`;
     }));
-    expect(failures(answers)).toBe("");
+    noFaults(answers);
   });
 
   it("refuses a customer on every admin route", async () => {
@@ -134,7 +139,7 @@ describe("access to every API route", () => {
       const { status } = await stranger.browser.request(r.method, r.url.replace(/\[\w+\]/g, String(owner.user._id)), r.method === "GET" ? undefined : {});
       return status !== 403 && `${r.key} answered ${status} to an ordinary customer, expected 403`;
     }));
-    expect(failures(answers)).toBe("");
+    noFaults(answers);
     expect(await User.findById(owner.user._id).lean()).toMatchObject({ role: "user", aiTokens: 50 });
   });
 
@@ -161,7 +166,7 @@ describe("access to every API route", () => {
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
       if (before[k] !== after[k]) bad.push(`${k} was ${!before[k] ? "added" : !after[k] ? "deleted" : "changed"} by another customer`);
     }
-    expect(failures(bad)).toBe("");
+    noFaults(bad);
   });
 
   it("another customer's id in the body or the query changes nothing and shows nothing", async () => {
@@ -178,7 +183,7 @@ describe("access to every API route", () => {
     }
     const after = await records(owner);
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (before[k] !== after[k]) bad.push(`${k} was changed through an id in the body or query`);
-    expect(failures(bad)).toBe("");
+    noFaults(bad);
   });
 
   // Proves the tests above mean something: the very same requests work for the owner.
@@ -190,7 +195,7 @@ describe("access to every API route", () => {
       const { status, text } = await send(who.browser, key, who);
       if (status >= 300) bad.push(`${key} answered ${status} to the owner: ${text.slice(0, 200)}`);
     }
-    expect(failures(bad)).toBe("");
+    noFaults(bad);
   });
 
   it("a customer cannot make themselves admin, paid or verified through their own profile", async () => {
