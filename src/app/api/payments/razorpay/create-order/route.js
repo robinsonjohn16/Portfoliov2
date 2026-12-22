@@ -16,11 +16,11 @@ export async function POST(req) {
 
     const { period = "1m" } = await req.json();
 
-    const amount = PLAN_PRICES[period];
-    if (!amount) {
+    if (!Object.hasOwn(PLAN_PRICES, period)) {
       return NextResponse.json({ error: "Invalid period" }, { status: 400 });
     }
 
+    const amount = PLAN_PRICES[period];
     const razorpay = getRazorpay();
 
     const order = await razorpay.orders.create({

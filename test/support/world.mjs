@@ -34,10 +34,11 @@ export function visitor() {
   const ip = `10.${process.pid % 250}.${Math.floor(++ips / 250)}.${ips % 250}`;
   const cookies = new Map();
 
-  function request(method, path, body, { host = HOST, headers = {} } = {}) {
+  async function request(method, path, body, { host = HOST, headers = {} } = {}) {
     const form = body instanceof FormData;
+    const packed = form ? new Response(body) : null;
+    const bytes = form ? Buffer.from(await packed.arrayBuffer()) : Buffer.from(body === undefined ? "" : typeof body === "string" ? body : JSON.stringify(body));
     return new Promise((resolve, reject) => {
-      const packed = form ? new Response(body) : null;
       const req = http.request(
         {
           host: "localhost",
@@ -50,6 +51,7 @@ export function visitor() {
             "user-agent": "Mozilla/5.0 (test)",
             cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join("; "),
             ...(form ? { "content-type": packed.headers.get("content-type") } : body !== undefined ? { "content-type": "application/json" } : {}),
+            ...(body !== undefined ? { "content-length": bytes.length } : {}),
             ...headers,
           },
         },
@@ -69,8 +71,7 @@ export function visitor() {
         }
       );
       req.on("error", reject);
-      if (form) packed.arrayBuffer().then((b) => req.end(Buffer.from(b)), reject);
-      else req.end(body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body));
+      req.end(bytes);
     });
   }
 
