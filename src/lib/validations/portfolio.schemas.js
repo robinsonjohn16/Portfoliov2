@@ -100,6 +100,7 @@ const educationSchema = z.object({
   location: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  currentlyStudying: z.boolean().optional(),
   period: z.string().optional(),
   grade: z.string().optional(),
   description: z.string().optional(),

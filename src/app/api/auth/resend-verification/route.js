@@ -5,6 +5,7 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { VerificationToken } from "@/models/verification-token.model";
 import { sendVerificationEmail } from "@/lib/emails";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 // One fresh code per 30 seconds — stops accidental double-click spam and
@@ -21,6 +22,16 @@ export async function POST(request) {
 
     if (!email) {
       return NextResponse.json({ error: "Email is required." }, { status: 400 });
+    }
+
+    if (
+      !checkRateLimit(`resend:${getClientIp(request.headers)}`, 20, 60 * 60 * 1000) ||
+      !checkRateLimit(`resend:${String(email).trim().toLowerCase()}`, 10, 60 * 60 * 1000)
+    ) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
     }
 
     await connectDB();

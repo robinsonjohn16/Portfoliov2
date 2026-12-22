@@ -155,6 +155,17 @@ export class TrainAudio {
     src.start(now);
   }
 
+  setMuted(muted) {
+    if (!this.ctx || !this.master) return;
+    this.enabled = !muted;
+    // setMotion() ramps the master gain back up on the next frame once unmuted.
+    if (muted) {
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(0, now, 0.05);
+    }
+  }
+
   dispose() {
     try {
       this.ctx?.close();

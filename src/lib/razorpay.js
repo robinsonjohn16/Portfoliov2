@@ -30,6 +30,23 @@ export function getRazorpay() {
   return _client;
 }
 
+const ENDED_SUBSCRIPTION = new Set(["cancelled", "completed", "expired"]);
+
+/**
+ * Cancel a recurring subscription. Throws when Razorpay did not cancel it, so
+ * callers never tell a user they are cancelled while they are still charged.
+ * A subscription that has already ended counts as success.
+ */
+export async function cancelRazorpaySubscription(subscriptionId, { atCycleEnd = false } = {}) {
+  const rzp = getRazorpay();
+  try {
+    await rzp.subscriptions.cancel(subscriptionId, atCycleEnd);
+  } catch (err) {
+    const sub = await rzp.subscriptions.fetch(subscriptionId).catch(() => null);
+    if (!sub || !ENDED_SUBSCRIPTION.has(sub.status)) throw err;
+  }
+}
+
 // Razorpay Plan IDs — one per period, created in the Razorpay dashboard under
 // Products → Subscriptions → Plans (billing cycle = the period's length),
 // then paste the IDs into .env matching the prices in src/lib/plans.js

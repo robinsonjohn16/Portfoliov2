@@ -115,11 +115,14 @@ function ServiceIconField({ form, onChange }) {
   );
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your services. Reload the page before making changes.";
+
 export default function ServicesPage({ editorOnly = false, editId = null }) {
   const { primaryPortfolio, loadingPortfolios } = useDashboard();
   const router = useRouter();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -134,6 +137,7 @@ export default function ServicesPage({ editorOnly = false, editId = null }) {
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
+    let loaded = false;
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/services`);
       if (res.ok) {
@@ -148,8 +152,12 @@ export default function ServicesPage({ editorOnly = false, editId = null }) {
             hidden: Boolean(e.hidden),
           }))
         );
+        loaded = true;
       }
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -157,13 +165,19 @@ export default function ServicesPage({ editorOnly = false, editId = null }) {
 
   useEffect(() => {
     if (!editId || editingId != null) return;
-    const entry = items.find((item) => String(item.id) === String(editId));
+    // Stored items have no id of their own, so edit links carry the list position
+    const entry =
+      items.find((item) => String(item.id) === String(editId)) ?? items[Number(editId)];
     if (!entry) return;
     setEditingId(entry.id);
     setForm({ ...emptyForm(), ...entry });
   }, [editId, editingId, items]);
 
   const persistItems = async (nextItems, { redirect = false } = {}) => {
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return false;
+    }
     setSaving(true);
     setMessage({ text: "", type: "" });
     try {
@@ -208,6 +222,10 @@ export default function ServicesPage({ editorOnly = false, editId = null }) {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (editId && editingId == null && !loadFailed) {
+      setMessage({ text: "This service couldn't be found. Go back to the list and open it again.", type: "error" });
+      return;
+    }
     let nextItems = items;
     if (editorOnly || form.title?.trim()) {
       if (hasErrors(validateService(form))) {
@@ -311,7 +329,7 @@ export default function ServicesPage({ editorOnly = false, editId = null }) {
                         </div>
                         <div className="flex items-center gap-2 border-t border-border/70 pt-3 dark:border-white/10">
                           <Link
-                            href={`/dashboard/portfolio/services/${entry.id}`}
+                            href={`/dashboard/portfolio/services/${index}`}
                             className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent-soft text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-white"
                           >
                             <Pencil className="h-3.5 w-3.5" /> Edit

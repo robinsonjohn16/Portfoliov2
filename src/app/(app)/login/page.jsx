@@ -40,10 +40,24 @@ function Alert({ type = "error", children }) {
   );
 }
 
+/** Only follow same-origin destinations — callbackUrl is attacker-controllable. */
+function safeCallbackPath(raw) {
+  const fallback = "/dashboard/overview";
+  if (!raw) return fallback;
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    // A path like //evil.com is an external URL to the router and next-auth
+    return `${url.pathname.replace(/^\/+/, "/")}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard/overview";
+  const callbackUrl = searchParams.get("callbackUrl");
   const errorParam = searchParams.get("error");
 
   const [loading, setLoading] = useState(false);
@@ -74,12 +88,13 @@ function LoginPage() {
     setPendingEmail("");
     setResendSuccess(false);
     setLoading(true);
+    const destination = safeCallbackPath(callbackUrl);
     try {
       const res = await signIn("credentials", {
         redirect: false,
         email,
         password,
-        callbackUrl,
+        callbackUrl: destination,
       });
       if (res?.error) {
         if (res.error === "EmailNotVerified") {
@@ -87,6 +102,8 @@ function LoginPage() {
           setPendingEmail(email);
         } else if (res.error === "AccountDisabled") {
           setFormError("Your account is currently disabled. Please contact support.");
+        } else if (res.error === "TooManyAttempts") {
+          setFormError("Too many attempts. Please try again later.");
         } else {
           setFormError("Invalid email or password.");
         }
@@ -95,13 +112,13 @@ function LoginPage() {
         try {
           const pr = await fetch("/api/portfolios");
           const pdata = pr.ok ? await pr.json() : null;
-          const list = pdata?.portfolios || [];
-          if (!list.length) {
+          // Failed lookup isn't "no portfolio"; /builder?pending=1 must keep its query
+          if (pdata && !pdata.portfolios?.length && !destination.startsWith("/builder")) {
             router.push("/builder?welcome=1");
             return;
           }
         } catch (_) {}
-        router.push(callbackUrl);
+        router.push(destination);
       }
     } catch {
       setFormError("Something went wrong. Please try again.");
@@ -113,7 +130,7 @@ function LoginPage() {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      await signIn("google", { callbackUrl });
+      await signIn("google", { callbackUrl: safeCallbackPath(callbackUrl) });
     } finally {
       setLoading(false);
     }
@@ -123,14 +140,19 @@ function LoginPage() {
     if (!pendingEmail || resendLoading) return;
     setResendLoading(true);
     try {
-      await fetch("/api/auth/resend-verification", {
+      const res = await fetch("/api/auth/resend-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: pendingEmail }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFormError(data.error || "Could not resend the email. Please try again.");
+        return;
+      }
       setResendSuccess(true);
     } catch {
-      // silent — don't reveal email existence
+      setFormError("Could not resend the email. Please try again.");
     } finally {
       setResendLoading(false);
     }
@@ -174,6 +196,16 @@ function LoginPage() {
             {resendSuccess && (
               <p className="mk-form-note" style={{ marginTop: 10, color: "var(--color-signal)", display: "flex", gap: 6, alignItems: "center" }}>
                 <CheckCircle2 className="h-3 w-3" /> Sent — check your inbox.
+              </p>
+            )}
+            {pendingEmail && (
+              <p className="mk-form-note" style={{ marginTop: 10 }}>
+                <Link
+                  href={`/verify-email?email=${encodeURIComponent(pendingEmail)}`}
+                  style={{ fontWeight: 600, color: "var(--color-signal)" }}
+                >
+                  Enter verification code
+                </Link>
               </p>
             )}
           </div>

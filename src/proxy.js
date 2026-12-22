@@ -19,6 +19,9 @@ const SKIP_PREFIXES = [
   "/uploads",   // portfolio media
 ];
 
+// Portfolio pages post their contact form to their own host.
+const CONTACT_SUBMIT_RE = /^\/api\/portfolios\/[a-f0-9]{24}\/contact-form\/submissions\/?$/i;
+
 export function extractSubdomain(host) {
   const rootDomain = MAIN_DOMAIN.split(":")[0];
   const hostWithoutPort = host.split(":")[0];
@@ -79,7 +82,9 @@ export async function proxy(request, context) {
     }
   }
 
-  if (isMainSite || shouldSkip) {
+  const isContactSubmit = request.method === "POST" && CONTACT_SUBMIT_RE.test(pathname);
+
+  if (isMainSite || shouldSkip || isContactSubmit) {
     // Dashboard (and nested routes) require a signed-in session (NextAuth JWT).
     if (isMainSite && !shouldSkip && pathname.startsWith("/dashboard")) {
       const secret = process.env.NEXTAUTH_SECRET;

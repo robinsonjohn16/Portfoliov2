@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { getRedis, ANALYTICS_QUEUE_KEY } from "@/lib/redis";
+import { checkRateLimit } from "@/lib/api-helpers";
 import {
   createVisitorKey,
   isAnalyticsEvent,
@@ -13,19 +14,6 @@ export const dynamic = "force-dynamic";
 
 const WINDOW_MS = 10_000;
 const MAX_EVENTS = 20;
-const limits = new Map();
-
-function allow(key) {
-  const now = Date.now();
-  const current = limits.get(key);
-  if (!current || now - current.startedAt > WINDOW_MS) {
-    limits.set(key, { startedAt: now, count: 1 });
-    return true;
-  }
-  if (current.count >= MAX_EVENTS) return false;
-  current.count += 1;
-  return true;
-}
 
 function requestIp(request) {
   return (
@@ -59,7 +47,7 @@ export async function POST(request) {
     if (!domain) return NextResponse.json({ error: "Invalid portfolio host." }, { status: 403 });
 
     const visitorKey = await createVisitorKey(requestIp(request), userAgent);
-    if (!allow(`${portfolioId}:${visitorKey}`)) {
+    if (!checkRateLimit(`collect:${portfolioId}:${visitorKey}`, MAX_EVENTS, WINDOW_MS)) {
       return NextResponse.json({ error: "Too many events." }, { status: 429 });
     }
 

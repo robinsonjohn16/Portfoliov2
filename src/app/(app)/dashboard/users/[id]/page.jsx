@@ -151,12 +151,21 @@ export default function DashboardUserManagementPage() {
     if (!id) return;
     setSaving(true);
     try {
-      const body = {
-        packageId: form.packageId || null,
-        trialEndsAt: form.trialEndsAt ? new Date(form.trialEndsAt).toISOString() : null,
-        role: form.role,
-        aiTokens: Math.max(0, Math.floor(Number(form.aiTokens)) || 0),
-      };
+      // Only send what changed: the date input drops the time of day, and this page may
+      // be older than a payment or token spend that happened while it was open.
+      const body = {};
+      if (form.packageId !== (profile.packageId || "")) body.packageId = form.packageId || null;
+      const savedTrialEnd = profile.trialEndsAt ? new Date(profile.trialEndsAt).toISOString().slice(0, 10) : "";
+      if (form.trialEndsAt !== savedTrialEnd) {
+        body.trialEndsAt = form.trialEndsAt ? new Date(form.trialEndsAt).toISOString() : null;
+      }
+      if (form.role !== (profile.role || "user")) body.role = form.role;
+      const aiTokens = Math.max(0, Math.floor(Number(form.aiTokens)) || 0);
+      if (aiTokens !== profile.aiTokens) body.aiTokens = aiTokens;
+      if (!Object.keys(body).length) {
+        showToast("No changes to save.", "info");
+        return;
+      }
       const res = await fetch(`/api/admin/users/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

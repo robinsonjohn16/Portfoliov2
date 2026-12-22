@@ -98,6 +98,9 @@ const userSchema = new mongoose.Schema(
       cancelAtPeriodEnd:  { type: Boolean, default: false },
     },
 
+    // Replaced subscriptions Razorpay has not confirmed as cancelled yet
+    subscriptionsToCancel: { type: [String], default: undefined },
+
     // Invoice / tax details (user-editable)
     billingInfo: {
       company: { type: String, default: "", trim: true, maxlength: 200 },

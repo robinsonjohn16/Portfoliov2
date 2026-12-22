@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { sendMail } from "@/lib/mailer";
 import { APP_CONFIG } from "@/lib/config";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
 
 const SUPPORT_EMAIL =
   process.env.SUPPORT_EMAIL ||
@@ -13,6 +14,11 @@ const SUPPORT_EMAIL =
  */
 export async function POST(request) {
   try {
+    // Public, and it emails an address the caller picks.
+    if (!checkRateLimit(`enquiry:${getClientIp(request.headers)}`, 5, 15 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many enquiries. Please try again later." }, { status: 429 });
+    }
+
     let body;
     try {
       body = await request.json();
@@ -24,7 +30,7 @@ export async function POST(request) {
     const seats = String(body.seats ?? "").trim().slice(0, 40);
     const need = String(body.need ?? "").trim().slice(0, 4000);
 
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    if (!email || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
       return NextResponse.json({ error: "Add a valid work email so we can reply." }, { status: 400 });
     }
 

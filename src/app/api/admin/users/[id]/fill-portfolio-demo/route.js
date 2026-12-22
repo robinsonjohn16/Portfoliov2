@@ -38,9 +38,12 @@ async function ensurePortfolioForUser(user) {
 
   await Domain.create({
     portfolioId: portfolio._id,
+    userId: user._id,
     type: "subdomain",
     slug,
     domain: `${slug}.${rootHost}`,
+    isPrimary: true,
+    verified: true,
   });
 
   return portfolio;

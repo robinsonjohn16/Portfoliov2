@@ -290,10 +290,8 @@ function BuilderPage() {
     );
   }, [selectedTemplate]);
 
-  // Hydrate from landing flow. Defer sessionStorage.removeItem so React Strict Mode's
-  // mount → effect → unmount → remount does not wipe the payload before the real mount runs.
+  // Hydrate from the landing flow, or from our own draft after a refresh / login redirect.
   useEffect(() => {
-    let removeTimer;
     try {
       const raw = window.sessionStorage.getItem(BUILDER_DATA_KEY);
       if (raw) {
@@ -321,7 +319,7 @@ function BuilderPage() {
             ...data.customization,
           }));
         }
-        if (Array.isArray(data.skills) && data.skills.length > 0) {
+        if (Array.isArray(data.skills) && (data.draft || data.skills.length > 0)) {
           setSkills(
             data.skills.map((s, idx) => ({
               id: s.id || String(Date.now()) + Math.random(),
@@ -334,7 +332,7 @@ function BuilderPage() {
             }))
           );
         }
-        if (Array.isArray(data.experience) && data.experience.length > 0) {
+        if (Array.isArray(data.experience) && (data.draft || data.experience.length > 0)) {
           setExperience(
             data.experience.map((e, idx) => ({
               id: e.id || String(Date.now()) + Math.random(),
@@ -352,7 +350,7 @@ function BuilderPage() {
             }))
           );
         }
-        if (Array.isArray(data.education) && data.education.length > 0) {
+        if (Array.isArray(data.education) && (data.draft || data.education.length > 0)) {
           setEducation(
             data.education.map((e, idx) => ({
               id: e.id || String(Date.now()) + Math.random(),
@@ -383,18 +381,39 @@ function BuilderPage() {
               : prev.customLinks,
           }));
         }
-        setShowTemplateChooser(true);
-        removeTimer = window.setTimeout(() => {
-          try {
-            window.sessionStorage.removeItem(BUILDER_DATA_KEY);
-          } catch (_) {}
-        }, 0);
+        setShowTemplateChooser(!data.draft);
       }
     } catch (_) {}
-    return () => {
-      if (removeTimer != null) window.clearTimeout(removeTimer);
-    };
   }, []);
+
+  // Auto-save the draft for this tab, in the shape the hydrate effect above reads
+  useEffect(() => {
+    if (publishedPortfolio) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(
+          BUILDER_DATA_KEY,
+          JSON.stringify({
+            draft: true,
+            fullName: profile.fullName,
+            professionalTitle: profile.professionalTitle,
+            email: profile.email,
+            phone: profile.phone,
+            location: profile.location,
+            aboutOrResume: about.bio,
+            subdomain,
+            templateId: selectedTemplateId,
+            customization,
+            skills,
+            experience,
+            education,
+            socialLinks,
+          })
+        );
+      } catch (_) {}
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [profile, about.bio, subdomain, selectedTemplateId, customization, skills, experience, education, socialLinks, publishedPortfolio]);
 
   // Build portfolio shape for template preview (matches template props)
   const previewPortfolio = useMemo(
@@ -488,7 +507,8 @@ function BuilderPage() {
 
   const handleAboutChange = (e) => {
     const { name, value } = e.target;
-    setAbout((prev) => ({ ...prev, [name]: value }));
+    // Templates render `summary`; it must follow the one text field shown here
+    setAbout((prev) => ({ ...prev, [name]: value, ...(name === "bio" ? { summary: value } : {}) }));
   };
 
   const getSubdomainSlug = () =>
@@ -611,6 +631,7 @@ function BuilderPage() {
         return;
       }
       localStorage.removeItem(PENDING_KEY);
+      sessionStorage.removeItem(BUILDER_DATA_KEY);
       setPublishedPortfolio(data.portfolio);
       setPublishLoading(false);
       setTimeout(() => router.push("/dashboard"), 1800);

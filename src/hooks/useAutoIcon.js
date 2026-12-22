@@ -15,14 +15,20 @@ export function useAutoIcon({ label, iconManual, onSuggest, enabled = true }) {
     const trimmed = String(label || "").trim();
     if (!trimmed || trimmed === lastLabelRef.current) return;
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
       const suggested = await suggestIconForLabel(trimmed);
+      // Label changed while looking up — onSuggest would write over newer typing
+      if (cancelled) return;
       if (suggested) {
         lastLabelRef.current = trimmed;
         onSuggest(suggested);
       }
     }, 450);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [label, iconManual, onSuggest, enabled]);
 }

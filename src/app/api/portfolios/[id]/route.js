@@ -128,9 +128,14 @@ export async function PATCH(request, { params }) {
       if (currentSlug) {
         staleCacheKeys.push(currentSlug, primaryDomain?.domain, `${currentSlug}.${rootHost}`);
       }
+      // Upsert: a portfolio restored without its subdomain has no record yet.
       await Domain.updateOne(
         { portfolioId: id, type: "subdomain" },
-        { $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug } }
+        {
+          $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug },
+          $setOnInsert: { userId: portfolio.userId, isPrimary: true, verified: true },
+        },
+        { upsert: true }
       );
     }
     delete body.slug;

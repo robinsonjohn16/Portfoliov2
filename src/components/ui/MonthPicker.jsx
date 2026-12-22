@@ -6,6 +6,16 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-r
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Imported résumés and the visual editor also store free text ("2020", "Jan 2020"). */
+function parseMonth(value) {
+  const [, year, month] = /^(\d{4})(?:-(\d{1,2}))?/.exec(value || "") || [];
+  const monthIdx = month ? parseInt(month) - 1 : null;
+  return {
+    year: year ? parseInt(year) : null,
+    monthIdx: MONTHS[monthIdx] ? monthIdx : null,
+  };
+}
+
 export function MonthPicker({
   value,
   onChange,
@@ -16,11 +26,8 @@ export function MonthPicker({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
   const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState(
-    value ? parseInt(value.split("-")[0]) : currentYear
-  );
-
-  const selectedMonth = value ? parseInt(value.split("-")[1]) - 1 : null;
+  const { year: valueYear, monthIdx: selectedMonth } = parseMonth(value);
+  const [selectedYear, setSelectedYear] = useState(valueYear ?? currentYear);
 
   useEffect(() => {
     const handler = (e) => {
@@ -34,8 +41,8 @@ export function MonthPicker({
 
   // Sync year display when value changes externally
   useEffect(() => {
-    if (value) setSelectedYear(parseInt(value.split("-")[0]));
-  }, [value]);
+    if (valueYear) setSelectedYear(valueYear);
+  }, [valueYear]);
 
   const handleMonthClick = (monthIdx) => {
     const monthStr = (monthIdx + 1).toString().padStart(2, "0");
@@ -43,7 +50,7 @@ export function MonthPicker({
     setIsOpen(false);
   };
 
-  const displayValue = value ? `${MONTHS[selectedMonth]} ${parseInt(value.split("-")[0])}` : "";
+  const displayValue = selectedMonth !== null ? `${MONTHS[selectedMonth]} ${valueYear}` : value || "";
 
   return (
     <div className={`relative w-full ${className}`} ref={containerRef}>
@@ -108,7 +115,7 @@ export function MonthPicker({
             <div className="grid grid-cols-3 gap-1.5">
               {MONTHS.map((month, idx) => {
                 const isSelected =
-                  selectedMonth === idx && parseInt(value?.split("-")[0]) === selectedYear;
+                  selectedMonth === idx && valueYear === selectedYear;
                 const isToday =
                   new Date().getMonth() === idx && new Date().getFullYear() === selectedYear;
                 return (

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import path from "path";
 import fs from "fs/promises";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
 import { processUploadedImage } from "@/lib/image-process";
+import { requireAdmin } from "@/lib/api-helpers";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const EXT_MAP = {
   "image/jpeg": "jpg",
@@ -11,13 +11,6 @@ const EXT_MAP = {
   "image/webp": "webp",
   "image/gif": "gif",
 };
-
-async function requireAdmin(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  if (token.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
-  return { ok: true };
-}
 
 function toSafeName(value = "") {
   return String(value)

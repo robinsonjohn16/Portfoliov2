@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage } from "@langchain/core/messages";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
 
 // Supported file extensions (LangChain-typical formats: PDF, DOCX, TXT, CSV)
 const SUPPORTED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt", ".csv"]);
@@ -12,33 +13,12 @@ const SUPPORTED_MIMES = new Set([
   "text/csv",
 ]);
 
-// In-memory throttle: IP -> { count, resetAt }
-const throttleMap = new Map();
 const LIMIT = 10;
 const WINDOW_MS = 60 * 1000;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-function getClientIp(request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "unknown";
-}
-
-function isRateLimited(ip) {
-  const now = Date.now();
-  const entry = throttleMap.get(ip);
-  if (!entry) {
-    throttleMap.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return false;
-  }
-  if (now >= entry.resetAt) {
-    entry.count = 1;
-    entry.resetAt = now + WINDOW_MS;
-    return false;
-  }
-  if (entry.count >= LIMIT) return true;
-  entry.count += 1;
-  return false;
-}
+/** An error whose message is written for the user; anything else stays in the logs. */
+class ResumeReadError extends Error {}
 
 function getExtension(filename) {
   if (!filename || typeof filename !== "string") return "";
@@ -62,7 +42,7 @@ async function extractTextFromBuffer(buffer, extension, mimeType) {
       return data?.text || "";
     } catch (err) {
       console.warn("[parse-resume] PDF parse failed:", err?.message || err);
-      throw new Error("This PDF couldn't be read (corrupt or unsupported). Try a different file or paste the text instead.");
+      throw new ResumeReadError("This PDF couldn't be read (corrupt or unsupported). Try a different file or paste the text instead.");
     }
   }
   if ([".doc", ".docx"].includes(ext) || mimeType?.includes("wordprocessingml") || mimeType === "application/msword") {
@@ -72,7 +52,7 @@ async function extractTextFromBuffer(buffer, extension, mimeType) {
       return result?.value || "";
     } catch (err) {
       console.warn("[parse-resume] DOCX parse failed:", err?.message || err);
-      throw new Error("This document couldn't be read. Try a different file or paste the text instead.");
+      throw new ResumeReadError("This document couldn't be read. Try a different file or paste the text instead.");
     }
   }
   return "";
@@ -123,8 +103,7 @@ Extract from the resume text; if a field is missing, use empty string or empty a
 
 export async function POST(request) {
   try {
-    const ip = getClientIp(request);
-    if (isRateLimited(ip)) {
+    if (!checkRateLimit(`parse-resume:${getClientIp(request.headers)}`, LIMIT, WINDOW_MS)) {
       return NextResponse.json(
         { error: "Too many requests. Please try again in a minute." },
         { status: 429 }
@@ -154,6 +133,9 @@ export async function POST(request) {
             },
             { status: 415 }
           );
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          return NextResponse.json({ error: "File too large. Maximum size is 10MB." }, { status: 413 });
         }
         const buffer = Buffer.from(await file.arrayBuffer());
         const ext = getExtension(name);
@@ -252,7 +234,12 @@ export async function POST(request) {
   } catch (e) {
     console.error("[parse-resume]", e);
     return NextResponse.json(
-      { error: e.message || "Invalid request or failed to parse. Please try again." },
+      {
+        error:
+          e instanceof ResumeReadError
+            ? e.message
+            : "Invalid request or failed to parse. Please try again.",
+      },
       { status: 400 }
     );
   }

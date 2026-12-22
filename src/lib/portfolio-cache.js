@@ -46,7 +46,8 @@ export async function getCachedPageData(identifiers) {
 
 /**
  * Persist full page data to Redis.
- * Stored under both domainDoc.domain and domainDoc.slug so either lookup hits cache.
+ * Stored under domainDoc.domain, plus the slug for subdomain records. A custom
+ * domain keeps the slug it was created with, which may belong to someone else now.
  */
 export async function setCachedPageData(domainDoc, portfolio, templateDoc) {
   const redis = getRedis();
@@ -58,7 +59,7 @@ export async function setCachedPageData(domainDoc, portfolio, templateDoc) {
   if (domainDoc?.domain) {
     pipeline.set(cacheKey(domainDoc.domain), payload, { ex: TTL });
   }
-  if (domainDoc?.slug && domainDoc.slug !== domainDoc.domain) {
+  if (domainDoc?.type === "subdomain" && domainDoc.slug && domainDoc.slug !== domainDoc.domain) {
     pipeline.set(cacheKey(domainDoc.slug), payload, { ex: TTL });
   }
 

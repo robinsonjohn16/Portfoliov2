@@ -291,5 +291,6 @@ export function buildPortfolioSchemaOrg(portfolio, pageUrl, logoUrl) {
 export function buildJsonLd(portfolio, pageUrl, logoUrl) {
   const graph = buildPortfolioSchemaOrg(portfolio, pageUrl, logoUrl);
   if (!graph.length) return null;
-  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
+  // Injected raw into a <script> tag — user text must not be able to close it.
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }

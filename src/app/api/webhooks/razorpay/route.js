@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { Invoice } from "@/models/invoice.model";
-import { PLAN_PRICES, PLAN_ID, planLabel, periodEndDate, generateInvoiceNumber } from "@/lib/razorpay";
+import { getRazorpay, PLAN_PRICES, periodEndDate } from "@/lib/razorpay";
+import { grantPaidAccess, createPaidInvoice, retryQueuedCancellations } from "@/lib/payment-fulfilment";
 import { sendPaymentConfirmationEmail } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
@@ -27,35 +29,44 @@ function verifySignature(rawBody, signature) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function buildAndSaveInvoice({ userId, payment, period, subscriptionId = null }) {
-  const user   = await User.findById(userId).select("name email").lean();
-  const amount = PLAN_PRICES[period] ?? 0;
+/** Notes set by our create-order / create-subscription routes, or null. */
+function readPlanNotes(notes) {
+  const userId = notes?.userId;
+  const period = notes?.period;
+  if (!mongoose.isValidObjectId(userId) || !PLAN_PRICES[period]) return null;
+  return { userId, period };
+}
 
-  const paymentId = payment?.id ?? payment?.entity?.id ?? null;
-  const orderId   = payment?.order_id ?? payment?.entity?.order_id ?? null;
-
-  // Deduplicate: don't create two invoices for the same payment
-  if (paymentId) {
-    const exists = await Invoice.exists({ razorpayPaymentId: paymentId });
-    if (exists) return null;
-  }
-
-  return Invoice.create({
+/** Grant access, then record the invoice and email it once per payment. */
+async function fulfilPayment({ userId, period, periodEnd, payment, subscription = null }) {
+  const paidAt = payment.created_at ? new Date(payment.created_at * 1000) : new Date();
+  const subscriptionId = subscription?.id ?? null;
+  const user = await grantPaidAccess({
     userId,
-    invoiceNumber:          generateInvoiceNumber(),
-    razorpayPaymentId:      paymentId,
-    razorpayOrderId:        orderId,
-    razorpaySubscriptionId: subscriptionId,
-    amount,
-    currency:    "INR",
-    planId:      PLAN_ID,
     period,
-    status:      "paid",
-    paidAt:      new Date(),
-    description: planLabel(period),
-    userName:    user?.name  ?? "",
-    userEmail:   user?.email ?? "",
+    periodEnd: periodEnd ?? periodEndDate(period, paidAt),
+    startedAt: subscription?.created_at ?? Math.floor(paidAt.getTime() / 1000),
+    paymentId: payment.id,
+    orderId:   payment.order_id ?? null,
+    subscriptionId,
+    paidAt,
   });
+  const invoice = await createPaidInvoice({
+    userId,
+    user,
+    period,
+    paymentId: payment.id,
+    orderId:   payment.order_id ?? null,
+    subscriptionId,
+    amount:    payment.amount,
+    currency:  payment.currency,
+    paidAt,
+  });
+  if (invoice) {
+    await sendPaymentConfirmationEmail(invoice).catch((e) =>
+      console.warn("[webhook/razorpay] Email failed:", e.message)
+    );
+  }
 }
 
 export async function POST(req) {
@@ -87,9 +98,15 @@ export async function POST(req) {
   try {
     await connectDB();
     await handleEvent(event);
+    // After the event, so an old subscription goes only once its replacement is
+    // paid. Failures stay queued rather than failing the webhook: Razorpay
+    // disables an endpoint that keeps returning errors.
+    await retryQueuedCancellations();
   } catch (err) {
     console.error("[webhook/razorpay] Handler error:", err);
-    // Always return 200 so Razorpay doesn't retry endlessly
+    // Ask Razorpay to retry (it gives up after 24h) — a 200 here would lose a
+    // paid upgrade for good. Every handler below is safe to run twice.
+    return NextResponse.json({ error: "Handler failed" }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });
@@ -103,30 +120,31 @@ async function handleEvent(event) {
 
     // ── One-time order payment captured ────────────────────────────────────────
     case "payment.captured": {
-      const notes  = paymentEntity.notes ?? {};
-      const userId = notes.userId;
-      const period = notes.period;
-
-      if (!userId || !period) {
+      // Payment notes can be set by the browser at checkout, so a 1-month order
+      // could claim 12 months. The order's own notes are written by our server.
+      if (!paymentEntity.id || !paymentEntity.order_id) break;
+      let order;
+      try {
+        order = await getRazorpay().orders.fetch(paymentEntity.order_id);
+      } catch (err) {
+        if (err?.statusCode === 400) {
+          console.log("[webhook/razorpay] payment.captured: unknown order");
+          break;
+        }
+        throw err;
+      }
+      // Subscription charges have an order without our notes; those are
+      // handled by subscription.charged.
+      const plan = readPlanNotes(order?.notes);
+      if (!plan) {
         console.log("[webhook/razorpay] payment.captured: missing notes fields");
         break;
       }
+      const { userId, period } = plan;
 
-      const periodEnd = periodEndDate(period);
-
-      await User.findByIdAndUpdate(userId, {
-        "subscription.status":           "active",
-        "subscription.planId":           PLAN_ID,
-        "subscription.period":           period,
-        "subscription.currentPeriodEnd": periodEnd,
-        trialEndsAt: periodEnd,
-      });
-
-      const invoice = await buildAndSaveInvoice({ userId, payment: paymentEntity, period });
-      if (invoice) {
-        await sendPaymentConfirmationEmail(invoice).catch((e) =>
-          console.warn("[webhook/razorpay] Email failed:", e.message)
-        );
+      // Already fulfilled — a redelivered event must not touch a newer plan.
+      if (!(await Invoice.exists({ razorpayPaymentId: paymentEntity.id }))) {
+        await fulfilPayment({ userId, period, payment: paymentEntity });
       }
       console.log(`[webhook/razorpay] payment.captured processed for user ${userId}`);
       break;
@@ -134,28 +152,30 @@ async function handleEvent(event) {
 
     // ── Subscription first activation ──────────────────────────────────────────
     case "subscription.activated": {
-      const sub    = subscriptionEntity;
-      const notes  = sub.notes ?? {};
-      const userId = notes.userId;
-      const period = notes.period;
+      const sub  = subscriptionEntity;
+      const plan = readPlanNotes(sub.notes);
 
-      if (!userId || !period) {
+      if (!plan) {
         console.log("[webhook/razorpay] subscription.activated: missing notes fields");
         break;
       }
+      const { userId, period } = plan;
 
-      const currentPeriodEnd = sub.current_end
-        ? new Date(sub.current_end * 1000)
-        : null;
+      // A redelivered activation must not undo a cancellation made since.
+      if (
+        await User.exists({
+          _id: userId,
+          "subscription.razorpaySubscriptionId": sub.id,
+          "subscription.status": "cancelled",
+        })
+      ) break;
 
-      await User.findByIdAndUpdate(userId, {
-        "subscription.razorpaySubscriptionId": sub.id,
-        "subscription.status":                 "active",
-        "subscription.planId":                 PLAN_ID,
-        "subscription.period":                 period,
-        "subscription.currentPeriodEnd":       currentPeriodEnd,
-        "subscription.cancelAtPeriodEnd":      false,
-        trialEndsAt: currentPeriodEnd,
+      await grantPaidAccess({
+        userId,
+        period,
+        periodEnd: sub.current_end ? new Date(sub.current_end * 1000) : null,
+        startedAt: sub.created_at ?? 0,
+        subscriptionId: sub.id,
       });
 
       console.log(`[webhook/razorpay] subscription.activated for user ${userId}`);
@@ -164,35 +184,23 @@ async function handleEvent(event) {
 
     // ── Recurring charge (renewal) ─────────────────────────────────────────────
     case "subscription.charged": {
-      const sub     = subscriptionEntity;
-      const payment = paymentEntity;
-      const notes   = sub.notes ?? {};
-      const userId  = notes.userId;
-      const period  = notes.period;
+      const sub  = subscriptionEntity;
+      const plan = readPlanNotes(sub.notes);
 
-      if (!userId || !period) {
+      if (!plan || !paymentEntity.id) {
         console.log("[webhook/razorpay] subscription.charged: missing notes fields");
         break;
       }
+      const { userId, period } = plan;
 
-      const currentPeriodEnd = sub.current_end
-        ? new Date(sub.current_end * 1000)
-        : null;
-
-      await User.findByIdAndUpdate(userId, {
-        "subscription.status":           "active",
-        "subscription.currentPeriodEnd": currentPeriodEnd,
-        "subscription.cancelAtPeriodEnd": false,
-        trialEndsAt: currentPeriodEnd,
-      });
-
-      const invoice = await buildAndSaveInvoice({
-        userId, payment, period, subscriptionId: sub.id,
-      });
-      if (invoice) {
-        await sendPaymentConfirmationEmail(invoice).catch((e) =>
-          console.warn("[webhook/razorpay] Email failed:", e.message)
-        );
+      if (!(await Invoice.exists({ razorpayPaymentId: paymentEntity.id }))) {
+        await fulfilPayment({
+          userId,
+          period,
+          periodEnd: sub.current_end ? new Date(sub.current_end * 1000) : null,
+          payment: paymentEntity,
+          subscription: sub,
+        });
       }
       console.log(`[webhook/razorpay] subscription.charged for user ${userId}`);
       break;
@@ -202,12 +210,19 @@ async function handleEvent(event) {
     case "subscription.cancelled": {
       const notes  = subscriptionEntity.notes ?? {};
       const userId = notes.userId;
-      if (!userId) break;
+      if (!mongoose.isValidObjectId(userId)) break;
 
-      await User.findByIdAndUpdate(userId, {
-        "subscription.status":            "cancelled",
-        "subscription.cancelAtPeriodEnd": true,
-      });
+      await User.updateOne({ _id: userId }, { $pull: { subscriptionsToCancel: subscriptionEntity.id } });
+
+      // Only the user's current subscription — an old one ending must not
+      // cancel the plan they have since moved to.
+      await User.findOneAndUpdate(
+        { _id: userId, "subscription.razorpaySubscriptionId": subscriptionEntity.id },
+        {
+          "subscription.status":            "cancelled",
+          "subscription.cancelAtPeriodEnd": true,
+        }
+      );
       console.log(`[webhook/razorpay] subscription.cancelled for user ${userId}`);
       break;
     }
@@ -216,9 +231,12 @@ async function handleEvent(event) {
     case "subscription.halted": {
       const notes  = subscriptionEntity.notes ?? {};
       const userId = notes.userId;
-      if (!userId) break;
+      if (!mongoose.isValidObjectId(userId)) break;
 
-      await User.findByIdAndUpdate(userId, { "subscription.status": "halted" });
+      await User.findOneAndUpdate(
+        { _id: userId, "subscription.razorpaySubscriptionId": subscriptionEntity.id },
+        { "subscription.status": "halted" }
+      );
       console.log(`[webhook/razorpay] subscription.halted for user ${userId}`);
       break;
     }

@@ -127,6 +127,9 @@ function useRotatingWord(words, intervalMs = 2200) {
 /* primitives                                                          */
 /* ------------------------------------------------------------------ */
 
+// `caseStudy` is a long-form textarea in the dashboard; only link it when it holds a URL.
+const isUrl = (value) => /^https?:\/\//i.test(String(value || "").trim());
+
 function SafeImage({ src, alt = "", fallback = null, className = "", ...props }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
@@ -815,7 +818,7 @@ function ProjectTile({ project, onOpenImage, big }) {
     project?.liveUrl && { href: project.liveUrl, label: "Live" },
     project?.githubUrl && { href: project.githubUrl, label: "Source" },
     project?.externalUrl && { href: project.externalUrl, label: "Link" },
-    project?.caseStudy && { href: project.caseStudy, label: "Case study" },
+    isUrl(project?.caseStudy) && { href: project.caseStudy, label: "Case study" },
     project?.videoUrl && { href: project.videoUrl, label: "Video" },
   ].filter(Boolean);
 

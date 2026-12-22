@@ -90,11 +90,18 @@ export default function LastTrain({ portfolio } = {}) {
   const touchY = useRef(null);
   const [showCanvas, setShowCanvas] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const soundEnabled = useTrainStore((s) => s.soundEnabled);
   const canvasProps = r3fCanvasProps({
     mobile,
     reducedMotion,
     extraGl: { toneMappingExposure: 1.25 },
   });
+
+  useEffect(() => {
+    trainAudio.setMuted(!soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => () => trainAudio.dispose(), []);
 
   useEffect(() => {
     const check = () => {

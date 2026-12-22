@@ -7,7 +7,7 @@
  * All app fields retained (logo, languages, achievements, etc.).
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User, Plus, X, MapPin, Mail, Phone, Globe, FileText, GraduationCap,
@@ -67,9 +67,12 @@ function eduPeriod(entry) {
   return `${entry.startDate || "—"} — ${entry.currentlyStudying ? "Present" : (entry.endDate || "—")}`;
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your profile. Reload the page before making changes.";
+
 export default function ProfilePage() {
   const { primaryPortfolio, loadingPortfolios, showToast, user } = useDashboard();
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -99,13 +102,19 @@ export default function ProfilePage() {
   const load = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
     const id = primaryPortfolio.id;
+    let loaded = false;
+    const readSection = async (section) => {
+      const res = await fetch(`/api/portfolios/${id}/sections/${section}`);
+      if (!res.ok) throw new Error(`Failed to load ${section}`);
+      return res.json();
+    };
     try {
       const [pr, ab, sk, ex, ed] = await Promise.all([
-        fetch(`/api/portfolios/${id}/sections/profile`).then((r) => (r.ok ? r.json() : {})),
-        fetch(`/api/portfolios/${id}/sections/about`).then((r) => (r.ok ? r.json() : {})),
-        fetch(`/api/portfolios/${id}/sections/skills`).then((r) => (r.ok ? r.json() : {})),
-        fetch(`/api/portfolios/${id}/sections/experience`).then((r) => (r.ok ? r.json() : {})),
-        fetch(`/api/portfolios/${id}/sections/education`).then((r) => (r.ok ? r.json() : {})),
+        readSection("profile"),
+        readSection("about"),
+        readSection("skills"),
+        readSection("experience"),
+        readSection("education"),
       ]);
       const raw = pr.profile || {};
       setProfile({
@@ -136,17 +145,25 @@ export default function ProfilePage() {
       setEducation((Array.isArray(ed.education) ? ed.education : []).map((e) => ({
         ...e, id: e._id || e.id || Date.now() + Math.random(),
       })));
+      loaded = true;
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
   useEffect(() => { load(); }, [load]);
 
+  // Prefill once — otherwise clearing the field to retype it puts the name straight back
+  const namePrefilledRef = useRef(false);
   useEffect(() => {
-    if (!loading && !profile.name && user?.name) {
+    if (loading || loadFailed || !user?.name || namePrefilledRef.current) return;
+    namePrefilledRef.current = true;
+    if (!profile.name) {
       setProfile((p) => ({ ...p, name: user.name, email: p.email || user.email || "" }));
     }
-  }, [loading, user, profile.name]);
+  }, [loading, loadFailed, user, profile.name]);
 
   const addSkill = () => {
     const name = skillDraft.trim();
@@ -198,6 +215,10 @@ export default function ProfilePage() {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     if (expOpen || eduOpen) {
       setMessage({ text: "Save or cancel the open form first.", type: "error" });
       return;
@@ -230,10 +251,10 @@ export default function ProfilePage() {
         })
         .filter((s) => s.name);
       const expPayload = experience.map(({ id: _i, ...r }) => r);
-      const eduPayload = education.map(({ id: _i, currentlyStudying, ...r }) => ({
+      const eduPayload = education.map(({ id: _i, ...r }) => ({
         ...r,
         institution: r.institution || r.school || "",
-        endDate: currentlyStudying ? "" : r.endDate,
+        endDate: r.currentlyStudying ? "" : r.endDate,
       }));
 
       const results = await Promise.all([

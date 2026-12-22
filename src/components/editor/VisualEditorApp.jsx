@@ -450,6 +450,21 @@ function EducationEditor({ education, onChange, portfolioId }) {
   );
 }
 
+/** Keeps the raw text while focused — re-deriving it from the parsed list eats commas and spaces. */
+function TechInput({ value, onChange }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <div onBlur={() => setDraft(null)}>
+      <DarkInput
+        icon={Code2}
+        value={draft ?? value}
+        onChange={(v) => { setDraft(v); onChange(v); }}
+        placeholder="React, Node.js (comma-separated)"
+      />
+    </div>
+  );
+}
+
 function ProjectsEditor({ projects, onChange, portfolioId }) {
   const add = () => onChange([...projects, { title: "", slug: "", description: "", thumbnail: "", technologies: [], liveUrl: "", githubUrl: "", featured: false, order: projects.length }]);
   const remove = (i) => onChange(projects.filter((_, idx) => idx !== i));
@@ -493,11 +508,9 @@ function ProjectsEditor({ projects, onChange, portfolioId }) {
             />
             <DarkInput icon={Layers} value={proj.title} onChange={(v) => update(i, "title", v)} placeholder="Project title" />
             <DarkTextarea value={proj.description} onChange={(v) => update(i, "description", v)} placeholder="Description…" rows={2} />
-            <DarkInput
-              icon={Code2}
+            <TechInput
               value={techLabel(proj.technologies)}
               onChange={(v) => update(i, "technologies", parseTechs(v, proj.technologies))}
-              placeholder="React, Node.js (comma-separated)"
             />
             {normalizeTechnologies(proj.technologies).length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
@@ -1177,6 +1190,19 @@ const TOP_TABS = [
 
 // ─── Main Edit Page ────────────────────────────────────────────────────────────
 
+// PATCH /api/portfolios/[id] ignores these — they only persist through the section route
+const SECTION_ONLY_KEYS = ["publications", "services", "seo"];
+
+/** Take the server copy, but keep anything edited since `baseline` was sent. */
+function mergeAfterSave(current, baseline, server) {
+  if (!current) return server;
+  const next = { ...server };
+  for (const key of Object.keys(current)) {
+    if (current[key] !== baseline[key]) next[key] = current[key];
+  }
+  return next;
+}
+
 export default function VisualEditorApp({ embedded = false } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1287,34 +1313,50 @@ export default function VisualEditorApp({ embedded = false } = {}) {
     [portfolio]
   );
 
+  const saveSectionOnlyKeys = useCallback(async () => {
+    for (const key of SECTION_ONLY_KEYS) {
+      if (portfolio[key] === undefined || portfolio[key] === savedPortfolio?.[key]) continue;
+      const res = await fetch(`/api/portfolios/${id}/sections/${key}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(portfolio[key]) });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return data.error || `Failed to save ${key}.`;
+      }
+    }
+    return null;
+  }, [id, portfolio, savedPortfolio]);
+
   // Save all
   const handleSave = useCallback(async () => {
     if (!portfolio || saving) return;
     setSaving(true);
     try {
+      const sectionError = await saveSectionOnlyKeys();
+      if (sectionError) { showToast(sectionError, "error"); return; }
       const payload = buildPortfolioPayload();
       const res = await fetch(`/api/portfolios/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json();
-      if (res.ok) { setPortfolio(data.portfolio); setSavedPortfolio(data.portfolio); showToast("Portfolio saved.", "success"); }
+      if (res.ok) { setPortfolio((p) => mergeAfterSave(p, portfolio, data.portfolio)); setSavedPortfolio(data.portfolio); showToast("Portfolio saved.", "success"); }
       else showToast(data.error || "Failed to save.", "error");
     } catch { showToast("Something went wrong.", "error"); } finally { setSaving(false); }
-  }, [buildPortfolioPayload, id, portfolio, saving, showToast]);
+  }, [buildPortfolioPayload, saveSectionOnlyKeys, id, portfolio, saving, showToast]);
 
   // Publish
   const handlePublish = useCallback(async () => {
     if (!portfolio || publishing) return;
     setPublishing(true);
     try {
+      const sectionError = await saveSectionOnlyKeys();
+      if (sectionError) { showToast(sectionError, "error"); return; }
       const payload = buildPortfolioPayload({ ...portfolio, status: "published" });
       const res = await fetch(`/api/portfolios/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json();
-      if (res.ok) { setPortfolio(data.portfolio); setSavedPortfolio(data.portfolio); showToast("Portfolio published!", "success"); }
+      if (res.ok) { setPortfolio((p) => mergeAfterSave(p, portfolio, data.portfolio)); setSavedPortfolio(data.portfolio); showToast("Portfolio published!", "success"); }
       else if (res.status === 402 || data.code === "TRIAL_EXPIRED") {
         showToast(data.error || "Your trial has ended. Upgrade to publish.", "error");
         router.push("/dashboard/pricing");
       } else showToast(data.error || "Failed to publish.", "error");
     } catch { showToast("Something went wrong.", "error"); } finally { setPublishing(false); }
-  }, [buildPortfolioPayload, id, portfolio, publishing, showToast, router]);
+  }, [buildPortfolioPayload, saveSectionOnlyKeys, id, portfolio, publishing, showToast, router]);
 
   // Request email confirmation to delete (actual delete happens via email link)
   const handleDelete = useCallback(async () => {
@@ -1349,8 +1391,9 @@ export default function VisualEditorApp({ embedded = false } = {}) {
         const achData = await achRes.json();
         if (!certRes.ok) { showToast(certData.error || "Failed to save certifications.", "error"); return; }
         if (!achRes.ok) { showToast(achData.error || "Failed to save achievements.", "error"); return; }
-        const next = achData.portfolio || certData.portfolio;
-        setPortfolio(next);
+        // The two saves race, so each response is only current for its own section
+        const next = { ...achData.portfolio, certifications: certData.portfolio.certifications };
+        setPortfolio((p) => mergeAfterSave(p, { ...savedPortfolio, certifications: portfolio.certifications, achievements: portfolio.achievements }, next));
         setSavedPortfolio(next);
         showToast("Section saved.", "success");
       } catch { showToast("Something went wrong.", "error"); }
@@ -1371,10 +1414,10 @@ export default function VisualEditorApp({ embedded = false } = {}) {
       const body = portfolio[sectionKey];
       const res = await fetch(`/api/portfolios/${id}/sections/${sectionKey}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
-      if (res.ok) { setPortfolio(data.portfolio); setSavedPortfolio(data.portfolio); showToast("Section saved.", "success"); }
+      if (res.ok) { setPortfolio((p) => mergeAfterSave(p, { ...savedPortfolio, [sectionKey]: body }, data.portfolio)); setSavedPortfolio(data.portfolio); showToast("Section saved.", "success"); }
       else showToast(data.error || "Failed to save section.", "error");
     } catch { showToast("Something went wrong.", "error"); } finally { setSavingSection(null); }
-  }, [id, portfolio, selectedSection, savingSection, showToast]);
+  }, [id, portfolio, savedPortfolio, selectedSection, savingSection, showToast]);
 
   // Avatar upload
   const handleAvatarUpload = useCallback(async file => {

@@ -137,6 +137,9 @@ function usePrefersReducedMotion() {
 /* primitives                                                          */
 /* ------------------------------------------------------------------ */
 
+// `caseStudy` is a long-form textarea in the dashboard; only link it when it holds a URL.
+const isUrl = (value) => /^https?:\/\//i.test(String(value || "").trim());
+
 function SafeImage({ src, alt = "", fallback = null, className = "", ...props }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
@@ -1038,7 +1041,7 @@ function ProjectCard({ project, onOpenImage }) {
     project?.liveUrl && { href: project.liveUrl, label: "live", icon: ExternalLink },
     project?.githubUrl && { href: project.githubUrl, label: "source", icon: ExternalLink },
     project?.externalUrl && { href: project.externalUrl, label: "link", icon: ExternalLink },
-    project?.caseStudy && { href: project.caseStudy, label: "case-study", icon: ExternalLink },
+    isUrl(project?.caseStudy) && { href: project.caseStudy, label: "case-study", icon: ExternalLink },
     project?.videoUrl && { href: project.videoUrl, label: "video", icon: Play },
   ].filter(Boolean);
 

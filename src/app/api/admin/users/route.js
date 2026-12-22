@@ -21,9 +21,10 @@ export async function GET(request) {
 
     const filter = {};
     if (q) {
+      const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { name: { $regex: q, $options: "i" } },
-        { email: { $regex: q, $options: "i" } },
+        { name: { $regex: pattern, $options: "i" } },
+        { email: { $regex: pattern, $options: "i" } },
       ];
     }
     if (roleFilter === "user" || roleFilter === "admin") filter.role = roleFilter;

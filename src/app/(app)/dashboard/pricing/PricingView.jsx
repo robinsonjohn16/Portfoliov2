@@ -22,14 +22,21 @@ const SUPPORT_EMAIL = `support@${APP_CONFIG.brandDomain || "portfolify.io"}`;
 
 // ─── Razorpay checkout ────────────────────────────────────────────────────────
 
+// Money may already be captured once Razorpay calls `handler`, so a failed
+// verify request must never read as "try again".
+const VERIFY_UNREACHABLE =
+  "Your payment went through but we couldn't confirm it yet. Please don't pay again — refresh in a minute or contact support.";
+
 function useRazorpay() {
   const loadScript = useCallback(() => {
     return new Promise((resolve) => {
-      if (document.getElementById("razorpay-script")) { resolve(true); return; }
+      if (window.Razorpay) { resolve(true); return; }
+      // A leftover tag without window.Razorpay failed or never finished — replace it
+      document.getElementById("razorpay-script")?.remove();
       const s = document.createElement("script");
       s.id = "razorpay-script";
       s.src = "https://checkout.razorpay.com/v1/checkout.js";
-      s.onload = () => resolve(true);
+      s.onload = () => resolve(Boolean(window.Razorpay));
       s.onerror = () => resolve(false);
       document.body.appendChild(s);
     });
@@ -56,24 +63,37 @@ function useRazorpay() {
         theme: { color: "#4f5fe0" },
         modal: { ondismiss: () => onDismiss?.() },
         handler: async (response) => {
-          const verify = await fetch("/api/payments/razorpay/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              razorpay_subscription_id: response.razorpay_subscription_id,
-              period,
-            }),
-          });
-          const result = await verify.json();
+          let verify;
+          let result;
+          try {
+            verify = await fetch("/api/payments/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                razorpay_subscription_id: response.razorpay_subscription_id,
+                period,
+              }),
+            });
+            result = await verify.json();
+          } catch {
+            onError?.(VERIFY_UNREACHABLE);
+            return;
+          }
           if (verify.ok) onSuccess?.(result);
-          else onError?.(result.error || "Subscription activation failed");
+          else onError?.(verify.status === 500 ? VERIFY_UNREACHABLE : result.error || "Subscription activation failed");
         },
       };
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", (resp) => onError?.(resp.error?.description || "Payment failed"));
       rzp.open();
+      return;
+    }
+
+    // Only 422 means "no recurring plan set up, sell it once"
+    if (subRes.status !== 422) {
+      onError?.(subData.error || "Could not start checkout. Please try again.");
       return;
     }
 
@@ -96,14 +116,21 @@ function useRazorpay() {
       theme: { color: "#4f5fe0" },
       modal: { ondismiss: () => onDismiss?.() },
       handler: async (response) => {
-        const verify = await fetch("/api/payments/razorpay/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...response, period }),
-        });
-        const result = await verify.json();
+        let verify;
+        let result;
+        try {
+          verify = await fetch("/api/payments/razorpay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...response, period }),
+          });
+          result = await verify.json();
+        } catch {
+          onError?.(VERIFY_UNREACHABLE);
+          return;
+        }
         if (verify.ok) onSuccess?.(result);
-        else onError?.(result.error || "Payment verification failed");
+        else onError?.(verify.status === 500 ? VERIFY_UNREACHABLE : result.error || "Payment verification failed");
       },
     };
     const rzp = new window.Razorpay(options);
@@ -123,7 +150,7 @@ const PERIOD_META = {
   "12m": { cta: "Subscribe", featured: true },
 };
 
-function PeriodCard({ period, isCurrent, onAction, loading }) {
+function PeriodCard({ period, isCurrent, onAction, loading, disabled }) {
   const price = PLAN_PRICES[period];
   const perMonth = perMonthPrice(period);
   const meta = PERIOD_META[period];
@@ -181,7 +208,7 @@ function PeriodCard({ period, isCurrent, onAction, loading }) {
       ) : (
         <button
           type="button"
-          disabled={loading}
+          disabled={disabled}
           onClick={() => onAction(period)}
           className={`w-full h-[46px] rounded-[14px] text-[13.5px] font-bold grid place-items-center mt-4 transition-opacity hover:opacity-90 disabled:opacity-50 ${
             featured ? "bg-white text-accent" : "builder-cta text-white"
@@ -230,8 +257,13 @@ export default function PricingView() {
     }
   }, [user?.email]);
 
+  // One-time plans lapse without a status change — let the same period be bought again
+  const lapsed =
+    !subscription?.razorpaySubscriptionId &&
+    subscription?.currentPeriodEnd &&
+    new Date(subscription.currentPeriodEnd) < new Date();
   const currentPeriod =
-    subscription?.status === "active" ? subscription?.period : null;
+    subscription?.status === "active" && !lapsed ? subscription?.period : null;
 
   const handlePlanAction = useCallback(async (period) => {
     setUpgrading(period);
@@ -308,6 +340,7 @@ export default function PricingView() {
             isCurrent={period === currentPeriod}
             onAction={handlePlanAction}
             loading={upgrading === period}
+            disabled={Boolean(upgrading)}
           />
         ))}
       </div>

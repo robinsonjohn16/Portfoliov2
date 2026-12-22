@@ -107,11 +107,14 @@ function NoPortfolioPrompt() {
   );
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your projects. Reload the page before making changes.";
+
 export default function ProjectsPage({ editorOnly = false, editId = null }) {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const router = useRouter();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -128,6 +131,7 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
+    let loaded = false;
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/projects`);
       if (res.ok) {
@@ -142,8 +146,12 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
             id: e._id || e.id || Date.now() + Math.random(),
           }))
         );
+        loaded = true;
       }
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -151,13 +159,19 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
 
   useEffect(() => {
     if (!editId || editingId != null) return;
-    const entry = items.find((item) => String(item.id) === String(editId));
+    // Stored items have no id of their own, so edit links carry the list position
+    const entry =
+      items.find((item) => String(item.id) === String(editId)) ?? items[Number(editId)];
     if (!entry) return;
     setEditingId(entry.id);
     setForm({ ...emptyForm(), ...entry, technologies: normalizeTechnologies(entry.technologies) });
   }, [editId, editingId, items]);
 
   const persistItems = async (nextItems, { redirect = false } = {}) => {
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return false;
+    }
     setSaving(true);
     setMessage({ text: "", type: "" });
     try {
@@ -201,6 +215,10 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (editId && editingId == null && !loadFailed) {
+      setMessage({ text: "This project couldn't be found. Go back to the list and open it again.", type: "error" });
+      return;
+    }
     let nextItems = items;
     if (editorOnly || form.title?.trim()) {
       if (hasErrors(validateProject(form))) {
@@ -230,8 +248,10 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
     setAddingTech(true);
     try {
       const icon = await suggestIconForLabel(v);
-      const technologies = normalizeTechnologies(form.technologies || []);
-      setF("technologies", [...technologies, { name: v, icon }]);
+      setForm((f) => ({
+        ...f,
+        technologies: [...normalizeTechnologies(f.technologies || []), { name: v, icon }],
+      }));
       setTechInput("");
     } finally {
       setAddingTech(false);
@@ -288,7 +308,7 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
           ) : (
             <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">
               <AnimatePresence initial={false}>
-                {items.map((entry) => {
+                {items.map((entry, index) => {
                   const status = projectStatus(entry);
                   const tags = cardTags(entry);
                   return (
@@ -342,7 +362,7 @@ export default function ProjectsPage({ editorOnly = false, editId = null }) {
                         ) : null}
                         <div className="flex items-center gap-2 border-t border-border/70 pt-3 dark:border-white/10">
                           <Link
-                            href={`/dashboard/portfolio/projects/${entry.id}`}
+                            href={`/dashboard/portfolio/projects/${index}`}
                             className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent-soft text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-white"
                           >
                             <Pencil className="h-3.5 w-3.5" /> Edit

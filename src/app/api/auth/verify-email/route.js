@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { VerificationToken } from "@/models/verification-token.model";
+import { checkRateLimit } from "@/lib/api-helpers";
 
 const MAX_ATTEMPTS = 5;
 
@@ -42,6 +43,14 @@ export async function POST(request) {
       });
     }
 
+    // Codes can be re-requested, so also cap guesses across codes.
+    if (!checkRateLimit(`verify-email:${user._id}`, 30, 60 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const record = await VerificationToken.findOne({ userId: user._id }).sort({
       _id: -1,
     });
@@ -61,7 +70,14 @@ export async function POST(request) {
       );
     }
 
-    if (record.attempts >= MAX_ATTEMPTS) {
+    // Count the attempt before comparing, atomically — parallel guesses must not
+    // all see the same counter.
+    const claimed = await VerificationToken.findOneAndUpdate(
+      { _id: record._id, attempts: { $lt: MAX_ATTEMPTS } },
+      { $inc: { attempts: 1 } },
+      { new: true }
+    );
+    if (!claimed) {
       await VerificationToken.deleteOne({ _id: record._id });
       return NextResponse.json(
         { error: "Too many incorrect attempts. Request a new code." },
@@ -71,9 +87,7 @@ export async function POST(request) {
 
     const match = await bcrypt.compare(cleanCode, record.codeHash);
     if (!match) {
-      record.attempts += 1;
-      await record.save();
-      const remaining = Math.max(0, MAX_ATTEMPTS - record.attempts);
+      const remaining = Math.max(0, MAX_ATTEMPTS - claimed.attempts);
       return NextResponse.json(
         {
           error:

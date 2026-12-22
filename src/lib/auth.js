@@ -6,6 +6,9 @@ import { User } from "@/models/user.model";
 import { Account } from "@/models/account.model";
 import { Package } from "@/models/package.model";
 import { getTrialDays } from "@/lib/sysconfig";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export const authOptions = {
   providers: [
@@ -23,14 +26,21 @@ export const authOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
+
+        const email = String(credentials.email).trim().toLowerCase();
+        const ip = getClientIp(req?.headers);
+        if (
+          !checkRateLimit(`login:${ip}`, 50, LOGIN_WINDOW_MS) ||
+          !checkRateLimit(`login:${ip}:${email}`, 10, LOGIN_WINDOW_MS)
+        ) {
+          throw new Error("TooManyAttempts");
+        }
 
         await connectDB();
 
-        const user = await User.findOne({
-          email: credentials.email.trim().toLowerCase(),
-        }).select("+password");
+        const user = await User.findOne({ email }).select("+password");
 
         if (!user || !user.password) return null;
 
@@ -92,9 +102,11 @@ export const authOptions = {
         if (!dbUser.isActive) return "/login?error=AccountDisabled";
 
         if (!dbUser.emailVerified) {
+          // Whoever set this password never proved they own the email, so it must
+          // not survive the real owner signing in with Google.
           await User.updateOne(
             { _id: dbUser._id },
-            { $set: { emailVerified: new Date(), image: user.image ?? dbUser.image } }
+            { $set: { emailVerified: new Date(), image: user.image ?? dbUser.image, password: null } }
           );
         }
 

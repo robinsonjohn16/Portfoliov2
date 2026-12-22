@@ -119,6 +119,7 @@ const educationSchema = new mongoose.Schema(
     location: { type: String, default: "" },
     startDate: { type: String, default: "" },
     endDate: { type: String, default: "" },
+    currentlyStudying: { type: Boolean, default: false },
     grade: { type: String, default: "" },
     description: { type: String, default: "" },
     order: { type: Number, default: 0 },

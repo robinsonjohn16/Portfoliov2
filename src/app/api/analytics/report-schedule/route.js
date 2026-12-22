@@ -5,6 +5,8 @@ import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import { sendMail } from "@/lib/mailer";
 import { APP_CONFIG } from "@/lib/config";
+import { escapeHtml } from "@/lib/email-templates";
+import { checkRateLimit } from "@/lib/api-helpers";
 
 function isPaidUser(user) {
   const pkg = user.packageId;
@@ -60,6 +62,10 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!checkRateLimit(`report-schedule:${session.user.id}`, 10, 60 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many changes. Please try again later." }, { status: 429 });
+    }
+
     let body;
     try {
       body = await request.json();
@@ -110,8 +116,8 @@ export async function PATCH(request) {
           to: email,
           subject: `${app} analytics reports — ${cadence}`,
           html: `
-            <p>Hi ${user.name || "there"},</p>
-            <p>Your portfolio analytics digest is set to <strong>${cadence}</strong> and will be sent to <strong>${email}</strong>.</p>
+            <p>Hi ${escapeHtml(user.name || "there")},</p>
+            <p>Your portfolio analytics digest is set to <strong>${cadence}</strong> and will be sent to <strong>${escapeHtml(email)}</strong>.</p>
             <p>You can change or turn this off anytime in Dashboard → Analytics.</p>
             <p>— ${app}</p>
           `,

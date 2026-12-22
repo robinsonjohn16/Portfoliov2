@@ -4,6 +4,15 @@ const brand = String(appName).replace(/\.io$/i, "");
 const logoUrl = `${appUrl}/brand/portfolify-logo-lockup.png`;
 const trialBannerUrl = `${appUrl}/email/trial-banner.png`;
 
+/** User-supplied text (names, titles, form answers) must be escaped before it enters an email. */
+export function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function baseLayout(content, { footerNote } = {}) {
   const footer =
     footerNote ||
@@ -64,7 +73,7 @@ export function paymentConfirmationTemplate({ invoice, appDomain }) {
 
   const content = `
     <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:700">Payment confirmed!</h2>
-    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${invoice.userName || "there"},</p>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${escapeHtml(invoice.userName || "there")},</p>
     <p style="margin:0 0 24px;color:#374151;font-size:15px;line-height:1.7">
       Your payment was successful. Thank you for subscribing to ${appName}!
     </p>
@@ -105,7 +114,7 @@ export function paymentConfirmationTemplate({ invoice, appDomain }) {
 export function verificationEmailTemplate({ name, code }) {
   const content = `
     <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:700">Verify your email</h2>
-    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${name || "there"},</p>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${escapeHtml(name || "there")},</p>
     <p style="margin:0 0 24px;color:#374151;font-size:15px;line-height:1.7">
       Thanks for signing up! Enter the verification code below to activate your account.
     </p>
@@ -134,10 +143,10 @@ export function verificationEmailTemplate({ name, code }) {
 export function portfolioDeleteConfirmTemplate({ name, portfolioTitle, confirmUrl }) {
   const content = `
     <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:700">Confirm portfolio deletion</h2>
-    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${name || "there"},</p>
+    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${escapeHtml(name || "there")},</p>
     <p style="margin:0 0 20px;color:#374151;font-size:15px;line-height:1.7">
       We received a request to permanently delete
-      <strong>${portfolioTitle || "your portfolio"}</strong>.
+      <strong>${escapeHtml(portfolioTitle || "your portfolio")}</strong>.
       This removes the site, content, and analytics for that portfolio.
       You can create a new portfolio anytime after deletion.
     </p>
@@ -177,7 +186,7 @@ export function trialExpiringTemplate({ name, daysLeft, trialEndsAt }) {
   const content = `
     <img src="${trialBannerUrl}" alt="" width="456" style="display:block;width:100%;max-width:456px;height:auto;border-radius:12px;margin:0 0 22px" />
     <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:700">Your free trial ends in ${days} day${days === 1 ? "" : "s"}</h2>
-    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${name || "there"},</p>
+    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${escapeHtml(name || "there")},</p>
     <p style="margin:0 0 18px;color:#374151;font-size:15px;line-height:1.7">
       Your ${brand} trial ends on <strong>${endLabel}</strong>.
       After that, publishing stays locked until you upgrade — and live sites are taken offline.
@@ -209,7 +218,7 @@ export function trialExpiredTemplate({ name }) {
   const content = `
     <img src="${trialBannerUrl}" alt="" width="456" style="display:block;width:100%;max-width:456px;height:auto;border-radius:12px;margin:0 0 22px" />
     <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:700">Your free trial has ended</h2>
-    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${name || "there"},</p>
+    <p style="margin:0 0 16px;color:#6b7280;font-size:15px;line-height:1.6">Hi ${escapeHtml(name || "there")},</p>
     <p style="margin:0 0 18px;color:#374151;font-size:15px;line-height:1.7">
       Your ${brand} trial is over. Live portfolios are taken offline, and you&apos;ll need a paid plan to publish again.
     </p>

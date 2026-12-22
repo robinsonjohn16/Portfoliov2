@@ -21,6 +21,9 @@ export function MultiImageUpload({
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const images = Array.isArray(value) ? value.filter(Boolean) : [];
+  // Uploads take seconds; the parent form may have changed by the time they finish
+  const latestRef = useRef({ images, onChange });
+  latestRef.current = { images, onChange };
 
   const handleFiles = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -28,17 +31,19 @@ export function MultiImageUpload({
 
     if (!portfolioId) {
       onError?.("Save your portfolio before uploading images.", "error");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
 
     const remaining = max - images.length;
     if (remaining <= 0) {
       onError?.(`Maximum ${max} images allowed.`, "error");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
 
     setUploading(true);
-    const next = [...images];
+    const uploaded = [];
 
     try {
       for (const file of files.slice(0, remaining)) {
@@ -50,12 +55,16 @@ export function MultiImageUpload({
         fd.append("file", file);
         fd.append("kind", kind);
         const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-image`, fd);
-        if (data?.url) next.push(data.url);
+        if (data?.url) uploaded.push(data.url);
       }
-      onChange?.(next);
     } catch (err) {
       onError?.(err?.response?.data?.error || "Upload failed.", "error");
     } finally {
+      // Keep the images that made it even if a later one failed
+      if (uploaded.length) {
+        const { images: current, onChange: notify } = latestRef.current;
+        notify?.([...current, ...uploaded].slice(0, max));
+      }
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
     }

@@ -24,6 +24,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { SavedMedia } from '@/components/ui/SavedMedia';
+import ContactFormRenderer from '@/components/ui/ContactFormRenderer';
 
 import { 
   TEMPLATE_DEFAULT_CUSTOMIZATION,
@@ -289,6 +290,8 @@ export function CreativeTemplateView({
         key="contact"
         profile={portfolio?.profile}
         socialLinks={portfolio?.socialLinks}
+        contactForm={portfolio?.contactForm}
+        portfolioId={portfolio?.id}
         merged={merged}
         heading={heading('contact', "Let's launch something exceptional.")}
       />
@@ -328,6 +331,12 @@ export function CreativeTemplateView({
           background-image: radial-gradient(rgba(0,0,0,0.03) 1px, transparent 1px);
           background-size: 24px 24px;
         }
+        #contact form button[type="submit"] { background-color: var(--primary) !important; }
+        #contact form input:focus, #contact form textarea:focus, #contact form select:focus {
+          border-color: var(--primary) !important;
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent) !important;
+        }
+        #contact form label svg { color: var(--primary) !important; }
         ${merged.glassmorphism ? `
           .glass-card {
             background-color: rgba(255, 255, 255, 0.4) !important;
@@ -582,16 +591,18 @@ function HeroBlock({ profile, projects = [], cardTransforms, scrollToSection, me
             )}
 
             <h1 className="text-[44px] sm:text-[54px] lg:text-[64px] font-medium leading-[1.05] tracking-tight max-w-2xl text-black">
-              {(profile.headline || "Design that sells. Edits that hook.").split(" ").map((word, i) => (
+              {(profile.headline || profile.name || "").split(" ").map((word, i) => (
                 <span key={i} className={`inline-block mr-3 select-none ${i < 2 ? 'dynamic-primary-text' : 'dynamic-text-muted'}`}>
                   {word}
                 </span>
               ))}
             </h1>
 
-            <p className="text-[18px] md:text-[20px] text-gray-600 leading-[1.45] max-w-lg font-sans">
-              {profile.tagline || "One creative, full pipeline, zero handoff chaos."}
-            </p>
+            {profile.tagline && (
+              <p className="text-[18px] md:text-[20px] text-gray-600 leading-[1.45] max-w-lg font-sans">
+                {profile.tagline}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-4 pt-2">
               <button 
@@ -619,7 +630,9 @@ function HeroBlock({ profile, projects = [], cardTransforms, scrollToSection, me
                   className="absolute w-[240px] h-[190px] sm:w-[320px] sm:h-[250px] bg-white rounded-2xl shadow-sm border border-gray-100 p-3 overflow-hidden pointer-events-auto flex flex-col justify-between left-[5%] bottom-[12%]"
                 >
                   <div className="w-full h-[78%] rounded-xl overflow-hidden relative">
-                    <Image src={stackProjects[3].thumbnail} alt={stackProjects[3].title} width={320} height={180} className="w-full h-full object-cover" unoptimized />
+                    {(stackProjects[3].thumbnail || stackProjects[3].images?.[0]) && (
+                      <Image src={stackProjects[3].thumbnail || stackProjects[3].images?.[0]} alt={stackProjects[3].title} width={320} height={180} className="w-full h-full object-cover" unoptimized />
+                    )}
                   </div>
                   <div className="flex justify-between items-center px-1">
                     <span className="text-[13px] font-bold text-gray-800 truncate">{stackProjects[3].title}</span>
@@ -634,7 +647,9 @@ function HeroBlock({ profile, projects = [], cardTransforms, scrollToSection, me
                   className="absolute w-[240px] h-[190px] sm:w-[320px] sm:h-[250px] bg-white rounded-2xl shadow-md border border-gray-100 p-3 overflow-hidden pointer-events-auto flex flex-col justify-between left-[15%] top-[10%]"
                 >
                   <div className="w-full h-[78%] rounded-xl overflow-hidden relative">
-                    <Image src={stackProjects[2].thumbnail} alt={stackProjects[2].title} width={320} height={180} className="w-full h-full object-cover" unoptimized />
+                    {(stackProjects[2].thumbnail || stackProjects[2].images?.[0]) && (
+                      <Image src={stackProjects[2].thumbnail || stackProjects[2].images?.[0]} alt={stackProjects[2].title} width={320} height={180} className="w-full h-full object-cover" unoptimized />
+                    )}
                   </div>
                   <div className="flex justify-between items-center px-1">
                     <span className="text-[13px] font-bold text-gray-800 truncate">{stackProjects[2].title}</span>
@@ -649,7 +664,9 @@ function HeroBlock({ profile, projects = [], cardTransforms, scrollToSection, me
                   className="absolute w-[260px] h-[210px] sm:w-[340px] sm:h-[280px] bg-white rounded-2xl shadow-lg border border-gray-100 p-3 overflow-hidden pointer-events-auto flex flex-col justify-between right-[5%] top-[8%]"
                 >
                   <div className="w-full h-[80%] rounded-xl overflow-hidden relative">
-                    <Image src={stackProjects[1].thumbnail} alt={stackProjects[1].title} width={340} height={210} className="w-full h-full object-cover" unoptimized />
+                    {(stackProjects[1].thumbnail || stackProjects[1].images?.[0]) && (
+                      <Image src={stackProjects[1].thumbnail || stackProjects[1].images?.[0]} alt={stackProjects[1].title} width={340} height={210} className="w-full h-full object-cover" unoptimized />
+                    )}
                   </div>
                   <div className="flex justify-between items-center px-1">
                     <span className="text-[14px] font-bold text-gray-800 truncate">{stackProjects[1].title}</span>
@@ -664,7 +681,9 @@ function HeroBlock({ profile, projects = [], cardTransforms, scrollToSection, me
                   className="absolute w-[260px] h-[210px] sm:w-[350px] sm:h-[280px] bg-white rounded-2xl shadow-2xl border border-gray-150 p-3.5 overflow-hidden pointer-events-auto flex flex-col justify-between right-[10%] bottom-[5%] z-20"
                 >
                   <div className="w-full h-[80%] rounded-xl overflow-hidden relative">
-                    <Image src={stackProjects[0].thumbnail} alt={stackProjects[0].title} width={350} height={224} className="w-full h-full object-cover" unoptimized />
+                    {(stackProjects[0].thumbnail || stackProjects[0].images?.[0]) && (
+                      <Image src={stackProjects[0].thumbnail || stackProjects[0].images?.[0]} alt={stackProjects[0].title} width={350} height={224} className="w-full h-full object-cover" unoptimized />
+                    )}
                   </div>
                   <div className="flex justify-between items-center px-1">
                     <span className="text-[14px] font-bold text-[var(--primary)] truncate">{stackProjects[0].title}</span>
@@ -754,14 +773,6 @@ function AboutBlock({ about, merged, heading = 'About Me' }) {
                   <p className="text-[32px] md:text-[40px] font-bold text-[var(--primary)] font-mono leading-none">{about.yearsOfExperience}+</p>
                   <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mt-1 font-mono">Years Experience</p>
                 </div>
-                <div>
-                  <p className="text-[32px] md:text-[40px] font-bold text-gray-900 font-mono leading-none">20+</p>
-                  <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mt-1 font-mono">Clients</p>
-                </div>
-                <div>
-                  <p className="text-[32px] md:text-[40px] font-bold text-gray-950 font-mono leading-none">100%</p>
-                  <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mt-1 font-mono">Delivery Rate</p>
-                </div>
               </div>
             )}
           </div>
@@ -793,9 +804,6 @@ function SkillsBlock({ skills = [], merged, heading = 'A high-performance stack 
             <h2 className="text-[36px] md:text-[46px] font-medium tracking-tight text-white leading-tight">
               {heading}
             </h2>
-            <p className="text-[14px] text-gray-400 leading-relaxed font-sans max-w-sm">
-              Blending custom geometric graphics with professional workflow pipelines.
-            </p>
           </div>
 
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -805,20 +813,22 @@ function SkillsBlock({ skills = [], merged, heading = 'A high-performance stack 
                 className="flex items-center gap-4 bg-white/5 border border-white/10 hover:border-white/20 rounded-[20px] p-4 transition-all duration-300"
               >
                 <span className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center font-bold text-[15px] font-mono text-[var(--primary)] shrink-0 border border-white/5">
-                  {skill.icon ? <SavedMedia value={skill.icon} label={skill.name} size={20} /> : skill.name.slice(0, 2)}
+                  {skill.icon ? <SavedMedia value={skill.icon} label={skill.name} size={20} /> : (skill.name || '').slice(0, 2)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <span className="text-[14px] font-bold text-white block leading-tight">
                     {skill.name}
                   </span>
                   <span className="text-[11px] font-medium text-gray-400 block mt-0.5 truncate font-sans">
-                    {skill.category || "Creative Software"}
+                    {skill.category || "General"}
                   </span>
-                  {skill.level && (
+                  {skill.level && (/^\d+(\.\d+)?%?$/.test(String(skill.level).trim()) ? (
                     <div className="w-full bg-white/10 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div className="bg-[var(--primary)] h-full" style={{ width: `${skill.level}%` }} />
+                      <div className="bg-[var(--primary)] h-full" style={{ width: `${Math.min(100, Math.max(0, parseFloat(skill.level)))}%` }} />
                     </div>
-                  )}
+                  ) : (
+                    <span className="text-[11px] font-medium text-[var(--primary)] block mt-0.5 font-sans">{skill.level}</span>
+                  ))}
                 </div>
               </div>
             ))}
@@ -831,9 +841,9 @@ function SkillsBlock({ skills = [], merged, heading = 'A high-performance stack 
 
 // 4. PROJECTS BLOCK
 function ProjectsBlock({ projects = [], merged, heading = 'Featured Work' }) {
+  const [activeTab, setActiveTab] = useState('all');
   if (projects.length === 0) return null;
 
-  const [activeTab, setActiveTab] = useState('all');
   const sortedProjects = [...projects].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const categories = ['all', ...Array.from(new Set(sortedProjects.map(p => p.category).filter(Boolean)))];
 
@@ -910,9 +920,14 @@ function ProjectsBlock({ projects = [], merged, heading = 'Featured Work' }) {
                       {project.title}
                     </h3>
                     {(project.liveUrl || project.externalUrl) && (
-                      <span className="text-[12px] font-semibold text-gray-500 flex items-center gap-1">
+                      <a
+                        href={project.liveUrl || project.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[12px] font-semibold text-gray-500 flex items-center gap-1"
+                      >
                         Visit <ExternalLink size={12} />
-                      </span>
+                      </a>
                     )}
                   </div>
                   <p className="text-[14px] text-gray-600 font-sans leading-relaxed line-clamp-2">
@@ -1003,7 +1018,8 @@ function PublicationsBlock({ publications = [], merged, heading = 'Publications'
 }
 
 // 6. SERVICES BLOCK
-function ServicesBlock({ services = [], merged, heading = 'Comprehensive creative packages.' }) {
+function ServicesBlock({ services: allServices = [], merged, heading = 'Comprehensive creative packages.' }) {
+  const services = allServices.filter((s) => !s?.hidden);
   if (services.length === 0) return null;
 
   const sortedServices = [...services].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -1047,7 +1063,7 @@ function ServicesBlock({ services = [], merged, heading = 'Comprehensive creativ
                   <div>
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono block">From</span>
                     <span className="text-[17px] font-bold text-gray-900 font-mono">
-                      ${service.price.toLocaleString()}
+                      {/^\d[\d.,]*$/.test(String(service.price).trim()) ? `$${service.price}` : service.price}
                       <span className="text-xs font-medium text-gray-400">/{service.priceUnit || "project"}</span>
                     </span>
                   </div>
@@ -1071,9 +1087,9 @@ function ServicesBlock({ services = [], merged, heading = 'Comprehensive creativ
 
 // 7. EXPERIENCE BLOCK
 function ExperienceBlock({ experience = [], merged, heading = 'Experience' }) {
+  const [openIndex, setOpenIndex] = useState(0);
   if (experience.length === 0) return null;
 
-  const [openIndex, setOpenIndex] = useState(0);
   const sortedExp = [...experience].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return (
@@ -1215,7 +1231,7 @@ function EducationBlock({ education = [], merged, heading = 'Education' }) {
                       {edu.institution}
                     </h3>
                     <p className="text-[13.5px] text-gray-600 font-medium">
-                      {edu.degree} in {edu.field}
+                      {[edu.degree, edu.field].filter(Boolean).join(' in ')}
                     </p>
                     {edu.location && (
                       <span className="text-[11px] text-gray-400 block mt-0.5">
@@ -1347,17 +1363,20 @@ function CredentialsBlock({ certifications = [], achievements = [], merged, head
 
 // 10. TESTIMONIALS BLOCK
 function TestimonialsBlock({ testimonials = [], merged, heading = 'Trusted by Creators & Brands' }) {
-  if (testimonials.length === 0) return null;
-
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [rawActiveIdx, setActiveIdx] = useState(0);
   const sortedTestimonials = [...testimonials].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   useEffect(() => {
+    if (sortedTestimonials.length === 0) return undefined;
     const interval = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % sortedTestimonials.length);
     }, 6000);
     return () => clearInterval(interval);
   }, [sortedTestimonials.length]);
+
+  if (sortedTestimonials.length === 0) return null;
+  // The list can shrink while the editor preview is open.
+  const activeIdx = rawActiveIdx % sortedTestimonials.length;
 
   return (
     <section 
@@ -1407,7 +1426,7 @@ function TestimonialsBlock({ testimonials = [], merged, heading = 'Trusted by Cr
                     {sortedTestimonials[activeIdx].name}
                   </cite>
                   <span className="text-[11px] font-medium text-gray-400 font-mono uppercase tracking-widest block mt-0.5">
-                    {sortedTestimonials[activeIdx].role} at {sortedTestimonials[activeIdx].company}
+                    {[sortedTestimonials[activeIdx].role, sortedTestimonials[activeIdx].company].filter(Boolean).join(' at ')}
                   </span>
                 </div>
               </div>
@@ -1431,9 +1450,10 @@ function TestimonialsBlock({ testimonials = [], merged, heading = 'Trusted by Cr
 }
 
 // 11. CONTACT BLOCK
-function ContactBlock({ profile, socialLinks = {}, merged, heading = "Let's launch something exceptional." }) {
+function ContactBlock({ profile, socialLinks = {}, contactForm, portfolioId, merged, heading = "Let's launch something exceptional." }) {
   if (!profile) return null;
 
+  const hasForm = Boolean(contactForm?.isEnabled && contactForm?.fields?.length);
   const socialKeys = Object.keys(socialLinks).filter(k => k !== 'customLinks' && socialLinks[k]);
   const hasSocials = socialKeys.length > 0 || (socialLinks.customLinks && socialLinks.customLinks.length > 0);
 
@@ -1455,10 +1475,6 @@ function ContactBlock({ profile, socialLinks = {}, merged, heading = "Let's laun
                 {heading}
               </h2>
             </div>
-
-            <p className="text-[15.5px] text-gray-600 leading-relaxed font-sans max-w-sm">
-              I handle design strategy, unboxing pakages, or retention editing. Drop your details here or email directly.
-            </p>
 
             <div className="flex flex-col gap-4">
               {profile.email && (
@@ -1513,31 +1529,11 @@ function ContactBlock({ profile, socialLinks = {}, merged, heading = "Let's laun
             )}
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-gray-150 rounded-[32px] p-6 md:p-10 shadow-sm relative overflow-hidden">
-            <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider font-mono">Name</label>
-                  <input type="text" placeholder="John Doe" className="w-full bg-gray-50 border border-gray-150 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-[var(--primary)] transition-all" />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider font-mono">Email</label>
-                  <input type="email" placeholder="john@example.com" className="w-full bg-gray-50 border border-gray-150 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-[var(--primary)] transition-all" />
-                </div>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider font-mono">Subject</label>
-                <input type="text" placeholder="Visual project discussion" className="w-full bg-gray-50 border border-gray-150 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-[var(--primary)] transition-all" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider font-mono">Message</label>
-                <textarea rows={4} placeholder="Let's build something exceptional..." className="w-full bg-gray-50 border border-gray-150 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-[var(--primary)] transition-all resize-none"></textarea>
-              </div>
-              <button type="submit" className="dynamic-primary-bg text-white font-bold text-[14.5px] py-4 rounded-xl cursor-pointer hover:opacity-90 active:scale-95 transition-all mt-2">
-                Send Message
-              </button>
-            </form>
-          </div>
+          {hasForm && (
+            <div className="lg:col-span-7 bg-white border border-gray-150 rounded-[32px] p-6 md:p-10 shadow-sm relative overflow-hidden">
+              <ContactFormRenderer portfolioId={portfolioId} contactForm={contactForm} />
+            </div>
+          )}
 
         </div>
       </div>

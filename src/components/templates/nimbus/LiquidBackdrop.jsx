@@ -340,5 +340,7 @@ export default function LiquidBackdrop({
     };
   }, [background, glow, primary, secondary, intensity]);
 
-  return <canvas ref={canvasRef} className="nb-liquid" aria-hidden />;
+  // Cleanup loses the GL context for good, so a palette change needs a fresh canvas.
+  const canvasKey = [background, glow, primary, secondary, intensity].join("|");
+  return <canvas key={canvasKey} ref={canvasRef} className="nb-liquid" aria-hidden />;
 }

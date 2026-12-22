@@ -1076,7 +1076,7 @@ function EnquiriesPanel({
 // ─── Main hub ─────────────────────────────────────────────────────────────────
 
 function ContactHub() {
-  const { primaryPortfolio, loadingPortfolios } = useDashboard();
+  const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -1207,7 +1207,10 @@ function ContactHub() {
   const handleSave = async (e) => {
     if (e) e.preventDefault();
     if (!portfolioId) return;
-    if (!linksLoaded && !formLoaded) return;
+    if (!linksLoaded || !formLoaded) {
+      setMessage({ text: "Couldn't load your contact settings. Reload the page before making changes.", type: "error" });
+      return;
+    }
 
     setSaving(true);
     setMessage({ text: "", type: "" });
@@ -1271,7 +1274,11 @@ function ContactHub() {
       return next;
     });
     setTotal((t) => t - 1);
-    await fetch(`/api/portfolios/${portfolioId}/contact-form/submissions/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/portfolios/${portfolioId}/contact-form/submissions/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      showToast?.("Couldn't delete that enquiry.", "error");
+      loadEnquiries(page).catch(() => {});
+    }
   };
 
   if (loadingPortfolios || loading) return <LoadingPage message="Loading contact…" />;

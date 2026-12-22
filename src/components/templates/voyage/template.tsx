@@ -2735,6 +2735,9 @@ const yearRange = (start, end, current) => {
 const galleryOf = (p) =>
   Array.from(new Set([p?.thumbnail, ...(Array.isArray(p?.images) ? p.images : [])].filter(Boolean)));
 
+// `caseStudy` is a long-form textarea in the dashboard; only link it when it holds a URL.
+const isUrl = (value) => /^https?:\/\//i.test(String(value || "").trim());
+
 const youtubeIdOf = (url) => {
   const m = String(url || "").match(
     /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i
@@ -3088,7 +3091,7 @@ function ProjectModal({ projects, index, onClose, onNav }) {
     { href: project.liveUrl, label: "view live ↗" },
     { href: project.githubUrl, label: "source ↗" },
     { href: project.externalUrl, label: "read more ↗" },
-    { href: project.caseStudy, label: "case study ↗" },
+    { href: isUrl(project.caseStudy) ? project.caseStudy : "", label: "case study ↗" },
   ].filter((l) => Boolean(l.href));
 
   const links = (
@@ -3686,7 +3689,7 @@ function ProjectsSR({ projects = [], heading }) {
                 {p?.title} link
               </a>
             ) : null}
-            {p?.caseStudy ? (
+            {isUrl(p?.caseStudy) ? (
               <a href={p.caseStudy} data-analytics-event="project_click" data-analytics-label={`${p?.title || "Project"} — case study`}>
                 {p?.title} case study
               </a>
@@ -4020,6 +4023,7 @@ export function VoyageTemplateView({
 
   const spine = { height: `${merged.journeyLength}vh`, position: "relative" };
   const showContactFab =
+    isSectionVisible(portfolio?.sectionVisibility, "contact") &&
     portfolio?.contactForm?.isEnabled && portfolio?.contactForm?.fields?.length > 0;
 
   /* All 11 live section ids. The visible rendering is the WebGL station; this

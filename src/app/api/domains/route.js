@@ -5,6 +5,15 @@ import { Domain } from "@/models/domain.model";
 import { Portfolio } from "@/models/portfolio.model";
 import { APP_CONFIG } from "@/lib/config";
 
+const HOSTNAME_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
+
+/** Our own hosts are never "custom": claiming one would hijack someone's subdomain. */
+function isOwnHost(hostname) {
+  return [APP_CONFIG.mainDomain, APP_CONFIG.rootDomain, APP_CONFIG.brandDomain]
+    .map((d) => d.split(":")[0])
+    .some((d) => hostname === d || hostname.endsWith(`.${d}`));
+}
+
 function dnsRecordsFor(domainName) {
   const host = APP_CONFIG.mainDomain.split(":")[0];
   return [
@@ -88,11 +97,14 @@ export async function POST(request) {
     }
 
     const { domain, portfolioId } = body;
-    if (!domain?.trim() || !portfolioId) {
+    if (typeof domain !== "string" || !domain.trim() || !portfolioId) {
       return NextResponse.json({ error: "domain and portfolioId are required." }, { status: 400 });
     }
 
     const normalizedDomain = domain.trim().toLowerCase();
+    if (!HOSTNAME_RE.test(normalizedDomain) || isOwnHost(normalizedDomain)) {
+      return NextResponse.json({ error: "Enter a valid domain you own, like example.com." }, { status: 400 });
+    }
 
     await connectDB();
 

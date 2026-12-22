@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
@@ -101,6 +101,7 @@ export default function AdminTemplateSetupPage() {
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState([]);
   const [selectedId, setSelectedId] = useState("");
+  const loadingIdRef = useRef("");
   const [displayName, setDisplayName] = useState("");
   const [machineName, setMachineName] = useState("");
   const [description, setDescription] = useState("");
@@ -150,6 +151,7 @@ export default function AdminTemplateSetupPage() {
   }
 
   async function selectTemplate(item) {
+    loadingIdRef.current = item.id;
     setSelectedId(item.id);
     setCreating(false);
     setMachineName(item.machineName);
@@ -163,6 +165,8 @@ export default function AdminTemplateSetupPage() {
 
     try {
       const full = await loadFullTemplate(item.id);
+      // Another template was opened meanwhile — its form must not get this manifest
+      if (loadingIdRef.current !== item.id) return;
       if (full) {
         const json = buildManifestFromTemplate(full);
         if (json) {
@@ -176,6 +180,7 @@ export default function AdminTemplateSetupPage() {
   }
 
   function startCreate() {
+    loadingIdRef.current = "";
     setCreating(true);
     setSelectedId("");
     setMachineName("");
@@ -303,12 +308,7 @@ export default function AdminTemplateSetupPage() {
         await loadStatus();
         const newId = data.template?._id;
         if (newId) {
-          const item = {
-            id: newId,
-            machineName: mn,
-            name: displayName.trim(),
-          };
-          await selectTemplate(item);
+          await selectTemplate({ ...meta, id: newId });
         }
         return;
       }

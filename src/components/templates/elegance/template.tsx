@@ -33,6 +33,8 @@ function formatDate(value?: string) {
   return parsed.toLocaleDateString("en-US", {
     month: "short",
     year: "numeric",
+    // "2024-03" parses as UTC midnight; format in UTC so it stays March everywhere.
+    timeZone: /^\d{4}(-\d{2}){0,2}$/.test(value.trim()) ? "UTC" : undefined,
   });
 }
 
@@ -274,7 +276,7 @@ export function EleganceTemplateView({
       --eg-leading: ${mergedCustomization.lineHeight || "1.6"};
       --eg-tracking: ${mergedCustomization.letterSpacing || "0"}em;
     }
-  `;
+  `.replace(/</g, "\\3c "); // injected raw below — a value must not be able to close the <style> tag
 
   /** Runs before paint so a stored dark preference never flashes light. */
   const noFlashScript = `(function(){try{var r=document.currentScript&&document.currentScript.parentElement;if(!r)return;var s=localStorage.getItem("eg-theme");if(s==="dark"||s==="light"){r.setAttribute("data-theme",s);return;}${
@@ -1096,7 +1098,7 @@ export function EleganceTemplateView({
       <footer className="eg-footer">
         <div className="eg-shell">
           <div className="eg-footer-cta">
-            <p className="eg-eyebrow">Available for work</p>
+            {profile?.availability ? <p className="eg-eyebrow">{profile.availability}</p> : null}
             <h2>Let&rsquo;s make something worth keeping.</h2>
             {profile?.email ? (
               <a href={`mailto:${profile.email}`} className="eg-footer-mail">

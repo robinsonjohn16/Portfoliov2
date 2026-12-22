@@ -1,24 +1,31 @@
 import { NextResponse } from "next/server";
 import path from "path";
 import fs from "fs/promises";
+import crypto from "crypto";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { ContactSubmission } from "@/models/contact-submission.model";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
-import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
+import { getAuthenticatedUserId, apiError, checkRateLimit, getClientIp } from "@/lib/api-helpers";
 import { sendMail } from "@/lib/mailer";
+import { escapeHtml } from "@/lib/email-templates";
 
 const FREE_STORAGE_LIMIT = 50 * 1024 * 1024; // 50 MB in bytes
 
-const ALLOWED_MIME_TYPES = [
-  "image/jpeg", "image/png", "image/webp", "image/gif",
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "text/plain",
-  "application/zip",
-];
+// The stored extension comes from here, never from the visitor's filename —
+// "x.html" sent as text/plain would otherwise be hosted on our domain as a page.
+const EXT_BY_MIME = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "text/plain": "txt",
+  "application/zip": "zip",
+};
 
 const MAX_FILE_SIZE_PER_FILE = 10 * 1024 * 1024; // 10 MB per single file
 
@@ -76,14 +83,19 @@ export async function GET(request, { params }) {
 export async function POST(request, { params }) {
   try {
     const { id } = await params;
+    const ip = getClientIp(request.headers);
+    if (!checkRateLimit(`contact-form:${id}:${ip}`, 10)) {
+      return apiError("Too many submissions. Please try again in a minute.", 429);
+    }
+
     await connectDB();
 
     const portfolio = await Portfolio.findById(id)
-      .select("userId contactForm")
+      .select("userId contactForm deletedAt")
       .populate({ path: "userId", select: "email packageId" })
       .lean();
 
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
 
     const form = portfolio.contactForm;
     if (!form?.isEnabled) return apiError("Contact form is not enabled.", 403);
@@ -130,7 +142,7 @@ export async function POST(request, { params }) {
 
         for (const file of fileList) {
           if (!file || typeof file === "string") continue;
-          if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+          if (!Object.hasOwn(EXT_BY_MIME, file.type)) {
             return apiError(`File type not allowed: ${file.type}`);
           }
           if (file.size > MAX_FILE_SIZE_PER_FILE) {
@@ -151,9 +163,9 @@ export async function POST(request, { params }) {
           const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
           await fs.mkdir(dir, { recursive: true });
 
-          const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
-          const safeExt = /^[a-z0-9]{1,10}$/.test(ext) ? ext : "bin";
-          const filename = `${field.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+          // field.id is free text saved by the owner — "../" must not reach the path
+          const safeFieldId = String(field.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || "file";
+          const filename = `${safeFieldId}-${crypto.randomUUID()}.${EXT_BY_MIME[file.type]}`;
           const filepath = path.join(dir, filename);
           const buffer = Buffer.from(await file.arrayBuffer());
           await fs.writeFile(filepath, buffer);
@@ -188,7 +200,7 @@ export async function POST(request, { params }) {
       data,
       files,
       totalFileSizeBytes,
-      submitterIp: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "",
+      submitterIp: ip === "unknown" ? "" : ip,
     });
 
     // Email notification — fire and forget, don't block response
@@ -216,7 +228,7 @@ async function getCurrentUsage(portfolioId) {
 async function sendContactNotificationEmail(toEmail, fields, data, portfolioId) {
   const rows = fields
     .filter((f) => f.type !== "file" && data[f.id] !== undefined)
-    .map((f) => `<tr><td style="padding:6px 12px;font-weight:600;color:#374151;">${f.label}</td><td style="padding:6px 12px;color:#111827;">${data[f.id] ?? ""}</td></tr>`)
+    .map((f) => `<tr><td style="padding:6px 12px;font-weight:600;color:#374151;">${escapeHtml(f.label)}</td><td style="padding:6px 12px;color:#111827;">${escapeHtml(data[f.id])}</td></tr>`)
     .join("");
 
   await sendMail({

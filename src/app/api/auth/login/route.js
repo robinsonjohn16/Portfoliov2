@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
 
 export async function POST(request) {
   try {
@@ -15,10 +16,17 @@ export async function POST(request) {
       );
     }
 
+    if (!checkRateLimit(`login:${getClientIp(request.headers)}`, 50, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     await connectDB();
 
     const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
-    if (!user) {
+    if (!user?.password) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }

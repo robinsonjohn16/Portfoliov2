@@ -181,8 +181,12 @@ export function PulseTemplateView({ portfolio, customization = {}, isDarkMode = 
   );
 }
 
-function HeroBlock({ profile, projects, scrollToSection, merged, containerRef }) {
-  if (!profile) return null;
+function HeroBlock(props) {
+  if (!props.profile) return null;
+  return <HeroContent {...props} />;
+}
+
+function HeroContent({ profile, projects, scrollToSection, merged, containerRef }) {
   const { scrollYProgress } = useScroll({ target: containerRef });
   const y = useTransform(scrollYProgress, [0, 1], [0, 300]);
   const opacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
@@ -350,7 +354,8 @@ function ProjectsBlock({ projects, merged, heading = 'Selected Works' }) {
   );
 }
 
-function ServicesBlock({ services, merged, heading = 'What I Do' }) {
+function ServicesBlock({ services: allServices, merged, heading = 'What I Do' }) {
+  const services = allServices?.filter((s) => !s?.hidden);
   if (!services || services.length === 0) return null;
   const sorted = [...services].sort((a,b) => (a.order??0) - (b.order??0));
   return (
@@ -426,7 +431,7 @@ function ExperienceBlock({ experience, merged, heading = 'Work History' }) {
                 </div>
                 <div className="flex flex-col sm:items-end w-full sm:w-auto">
                   <span className={`text-sm font-bold tracking-wider uppercase px-3 py-1 bg-[var(--bg)] border dynamic-card-border rounded inline-block whitespace-nowrap ${isPast ? 'dynamic-text-muted' : 'dynamic-primary-text shadow-[0_0_10px_var(--primary)_inset]'}`}>
-                    {exp.startDate ? exp.startDate.split('-')[0] : ''} {exp.endDate ? `- ${exp.endDate.split('-')[0]}` : (exp.currentlyWorking ? '- Upcoming' : '')}
+                    {exp.startDate ? exp.startDate.split('-')[0] : ''} {exp.endDate ? `- ${exp.endDate.split('-')[0]}` : (exp.currentlyWorking ? '- Present' : '')}
                   </span>
                   {exp.type && <span className="text-xs font-medium dynamic-text-muted uppercase tracking-widest mt-2">{exp.type}</span>}
                 </div>
@@ -629,7 +634,7 @@ function ContactBlock({ profile, socialLinks, contactForm, portfolioId, merged, 
           <div className="absolute bottom-0 left-0 w-full h-2 bg-gradient-to-r from-[var(--primary)] via-[var(--accent)] to-[var(--secondary)]" />
           
           <h2 className="text-4xl md:text-6xl font-black uppercase dynamic-text mb-6 drop-shadow-[0_0_10px_var(--primary)]">{heading}</h2>
-          <p className="dynamic-text-muted text-lg mb-10 max-w-2xl mx-auto">Available for freelance opportunities and full-time roles.</p>
+          {profile?.availability && <p className="dynamic-text-muted text-lg mb-10 max-w-2xl mx-auto">{profile.availability}</p>}
           
           <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-12 relative z-10">
             {profile?.email && (

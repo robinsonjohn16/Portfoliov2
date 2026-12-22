@@ -59,10 +59,13 @@ function Stars({ value, onChange }) {
   );
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your testimonials. Reload the page before making changes.";
+
 export default function TestimonialsPage() {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -76,6 +79,7 @@ export default function TestimonialsPage() {
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
+    let loaded = false;
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/testimonials`);
       if (res.ok) {
@@ -88,8 +92,12 @@ export default function TestimonialsPage() {
             rating: e.rating ?? 5,
           }))
         );
+        loaded = true;
       }
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -123,6 +131,10 @@ export default function TestimonialsPage() {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     let nextItems = items;
     if (form.name?.trim() || form.message?.trim()) {
       if (hasErrors(validateTestimonial(form))) {
@@ -133,7 +145,6 @@ export default function TestimonialsPage() {
       nextItems = editingId == null
         ? [...items, { ...form, id: Date.now() + Math.random() }]
         : items.map((x) => (x.id === editingId ? { ...form, id: editingId } : x));
-      setItems(nextItems);
     }
 
     const invalid = nextItems.find((item) => hasErrors(validateTestimonial(item)));
@@ -157,6 +168,7 @@ export default function TestimonialsPage() {
       });
       const data = await res.json();
       if (data?.success) {
+        setItems(nextItems);
         setMessage({ text: "Testimonials saved.", type: "success" });
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);

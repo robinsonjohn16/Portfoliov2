@@ -104,6 +104,8 @@ function DashedAdd({ label, onClick }) {
   );
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your credentials. Reload the page before making changes.";
+
 function CredentialsInner() {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const router = useRouter();
@@ -119,6 +121,7 @@ function CredentialsInner() {
   const [certs, setCerts] = useState([]);
   const [achs, setAchs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -134,6 +137,7 @@ function CredentialsInner() {
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
     const id = primaryPortfolio.id;
+    let loaded = false;
     try {
       const [cRes, aRes] = await Promise.all([
         fetch(`/api/portfolios/${id}/sections/certifications`),
@@ -151,7 +155,11 @@ function CredentialsInner() {
           ...emptyAch(), ...e, id: e._id || e.id || Date.now() + Math.random(),
         })));
       }
+      loaded = cRes.ok && aRes.ok;
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -213,13 +221,15 @@ function CredentialsInner() {
         ? (editingId == null ? [...achs, created] : achs.map((x) => (x.id === editingId ? created : x)))
         : achs,
     };
-    setCerts(next.certs);
-    setAchs(next.achs);
     return next;
   };
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     const next = applyOpenForm();
     if (!next) return;
 
@@ -255,6 +265,8 @@ function CredentialsInner() {
       ]);
       const payloads = await Promise.all(results.map((r) => r.json()));
       if (payloads.every((d) => d?.success)) {
+        setCerts(next.certs);
+        setAchs(next.achs);
         setMessage({ text: "Credentials saved.", type: "success" });
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);

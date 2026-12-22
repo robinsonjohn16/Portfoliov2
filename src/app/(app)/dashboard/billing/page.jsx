@@ -259,6 +259,10 @@ function BillingPageInner() {
   const trialEndsAt = billing?.trialEndsAt ?? ctxTrialEndsAt;
   const isActive =
     sub.status === "active" ||
+    // Cancelled plans keep access until the paid period ends
+    (sub.status === "cancelled" &&
+      sub.cancelAtPeriodEnd &&
+      new Date(sub.currentPeriodEnd ?? 0) > new Date()) ||
     (!sub.status && (pkg.slug === "paid" || !!payment.paidAt));
   const isTrial = pkg?.isTrial === true;
   const period = sub.period ?? payment.period ?? null;

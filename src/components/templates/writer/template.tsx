@@ -9,6 +9,7 @@ import { TEMPLATE_DEFAULT_CUSTOMIZATION } from './manifest';
 import { getPortfolioBrandAssets } from "@/lib/portfolio-brand-assets";
 import { getTemplateIcon } from '@/lib/template-icons';
 import { SavedMedia } from '@/components/ui/SavedMedia';
+import ContactFormRenderer from '@/components/ui/ContactFormRenderer';
 import Image from 'next/image';
 
 export function WriterTemplateView({
@@ -84,7 +85,8 @@ export function WriterTemplateView({
   const credentials = sortItems([...achievements, ...certifications]);
   const testimonials = sortItems(portfolio.testimonials);
   const publications = sortItems(portfolio.publications);
-  const services = sortItems(portfolio.services);
+  const services = sortItems(portfolio.services).filter((s) => !s?.hidden);
+  const contactForm = portfolio?.contactForm;
 
   // --- SUBCOMPONENTS ---
 
@@ -293,8 +295,6 @@ export function WriterTemplateView({
   };
 
   const Works = () => {
-    if (!projects.length) return null;
-    
     const mouseX = useMotionValue(0);
     const mouseY = useMotionValue(0);
     const smoothX = useSpring(mouseX, { damping: 25, stiffness: 200, mass: 0.5 });
@@ -310,6 +310,8 @@ export function WriterTemplateView({
       window.addEventListener("mousemove", handleMouseMove);
       return () => window.removeEventListener("mousemove", handleMouseMove);
     }, [mouseX, mouseY]);
+
+    if (!projects.length) return null;
 
     return (
       <section id="projects" data-section="projects" className="space-y-12 relative">
@@ -331,7 +333,7 @@ export function WriterTemplateView({
         >
           {projects.map((work: any, i: number) => (
             <motion.a
-              href={work.caseStudy ? `/projects/${work.slug || i}` : (work.liveUrl || work.externalUrl || work.githubUrl || '#')}
+              href={(/^https?:\/\//i.test(work.caseStudy || '') ? work.caseStudy : '') || work.liveUrl || work.externalUrl || work.githubUrl || undefined}
               key={work.title}
               onMouseEnter={() => setHoveredWork(work.title)}
               initial={{ opacity: 0, y: 20 }}
@@ -362,12 +364,12 @@ export function WriterTemplateView({
               <div className="flex items-center justify-between mt-2 flex-wrap gap-4">
                 <div className="flex items-center gap-4 flex-wrap">
                   <p className="font-sans text-xs uppercase tracking-[0.1em] opacity-60">
-                    {work.category || 'Category'} <span className="mx-2 opacity-50">/</span> {work.client || 'Client'}
+                    {work.category}{work.category && work.client ? <> <span className="mx-2 opacity-50">/</span> </> : null}{work.client}
                   </p>
                   
                   {((work.technologies?.length > 0) || (work.tags?.length > 0)) && (
                     <div className="flex gap-2 flex-wrap">
-                      {(work.technologies || work.tags || []).slice(0, 4).map((tech: any) => {
+                      {(work.technologies?.length ? work.technologies : work.tags || []).slice(0, 4).map((tech: any) => {
                         const name = typeof tech === 'string' ? tech : tech.name;
                         return (
                           <span key={name} className="px-2 py-0.5 border rounded-full text-[9px] uppercase tracking-wider opacity-60" style={{borderColor:'var(--tm-text)'}}>{name}</span>
@@ -379,9 +381,18 @@ export function WriterTemplateView({
                 
                 <div className="flex items-center gap-4">
                   {work.githubUrl && (
-                    <a href={work.githubUrl} target="_blank" rel="noreferrer" className="w-10 h-10 rounded-full border flex items-center justify-center hover:bg-[var(--tm-text)] hover:text-[var(--tm-bg)] transition-colors relative z-20" style={{ borderColor: `rgba(0,0,0,var(--tm-border-op))` }} onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      aria-label="GitHub"
+                      onClick={(e) => {
+                        // Nested inside the row link, so it cannot be an <a> itself.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (/^https?:\/\//i.test(work.githubUrl)) window.open(work.githubUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="w-10 h-10 rounded-full border flex items-center justify-center hover:bg-[var(--tm-text)] hover:text-[var(--tm-bg)] transition-colors relative z-20" style={{ borderColor: `rgba(0,0,0,var(--tm-border-op))` }}>
                       <Icon icon="mdi:github" className="w-4 h-4" />
-                    </a>
+                    </button>
                   )}
                   <div className="w-10 h-10 rounded-full border flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-500 transform group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:bg-[var(--tm-text)] group-hover:text-[var(--tm-bg)]" style={{ borderColor: `rgba(0,0,0,var(--tm-border-op))` }}>
                     <Icon icon="solar:arrow-right-up-linear" className="w-4 h-4" />
@@ -520,7 +531,7 @@ export function WriterTemplateView({
         <div className="flex flex-col">
           {publications.map((pub: any, i: number) => (
              <motion.a
-               href={pub.url || '#'}
+               href={pub.url || undefined}
                target="_blank"
                key={pub.title}
                initial={{ opacity: 0, y: 20 }}
@@ -650,7 +661,7 @@ export function WriterTemplateView({
             >
               <div className="md:col-span-3">
                 <span className="font-sans text-[10px] opacity-40 uppercase tracking-widest block">
-                  {item.period || `${item.startDate} — ${item.currentlyWorking ? 'Present' : item.endDate}`}
+                  {item.period || [item.startDate, item.currentlyWorking ? 'Present' : item.endDate].filter(Boolean).join(' — ')}
                 </span>
                 <span className="font-sans text-[10px] opacity-30 uppercase tracking-widest block mt-1 md:mt-2">
                   {item.location}
@@ -720,7 +731,7 @@ export function WriterTemplateView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 pt-4">
           {credentials.map((award: any, i: number) => (
             <motion.a
-              href={award.credentialUrl || award.url || '#'}
+              href={award.credentialUrl || award.url || undefined}
               target={award.credentialUrl || award.url ? "_blank" : undefined}
               key={award.title}
               initial={{ opacity: 0, y: 20 }}
@@ -846,7 +857,7 @@ export function WriterTemplateView({
             >
               <div className="md:col-span-3">
                 <span className="font-sans text-[10px] opacity-40 uppercase tracking-widest block">
-                  {item.period || `${item.startDate} — ${item.endDate}`}
+                  {item.period || [item.startDate, item.endDate].filter(Boolean).join(' — ')}
                 </span>
                 <span className="font-sans text-[10px] opacity-30 uppercase tracking-widest block mt-1 md:mt-2">
                   {item.location}
@@ -858,7 +869,7 @@ export function WriterTemplateView({
               
               <div className="md:col-span-9 border-b pb-12 group-last:border-0 group-last:pb-0" style={{ borderColor: `rgba(0,0,0,0.05)` }}>
                 <h3 className="text-2xl italic text-[var(--tm-text)] mb-2">
-                  {item.degree} in {item.field}
+                  {[item.degree, item.field].filter(Boolean).join(' in ')}
                 </h3>
                 <div className="flex gap-4 items-center mb-6">
                   <h4 className="font-sans text-xs uppercase tracking-wider opacity-60">
@@ -1004,31 +1015,39 @@ export function WriterTemplateView({
             viewport={{ once: true }}
             className="font-sans mt-8 text-lg opacity-60 max-w-md mx-auto"
           >
-            {profile.availability || "Open to new opportunities."}
+            {profile?.availability}
           </motion.p>
         </div>
         
-        <motion.a 
-          href={`mailto:${profile.email}`}
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          viewport={{ once: true }}
-          className="text-2xl md:text-4xl italic hover:opacity-50 transition-opacity border-b pb-2"
-          style={{ borderColor: `rgba(0,0,0,var(--tm-border-op))` }}
-        >
-          {profile.email}
-        </motion.a>
+        {profile?.email && (
+          <motion.a
+            href={`mailto:${profile.email}`}
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+            viewport={{ once: true }}
+            className="text-2xl md:text-4xl italic hover:opacity-50 transition-opacity border-b pb-2"
+            style={{ borderColor: `rgba(0,0,0,var(--tm-border-op))` }}
+          >
+            {profile.email}
+          </motion.a>
+        )}
+
+        {contactForm?.isEnabled && contactForm?.fields?.length > 0 && (
+          <div className="mt-16 w-full max-w-xl text-left font-sans">
+            <ContactFormRenderer portfolioId={portfolio?.id} contactForm={contactForm} />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col md:flex-row justify-between items-center gap-8 py-8 border-t font-sans text-[10px] uppercase tracking-widest opacity-40 font-bold" style={{ borderColor: `rgba(0,0,0,0.05)` }}>
         <div className="flex items-center gap-4">
-          <span>{profile.location}</span>
+          <span>{profile?.location}</span>
         </div>
         <div className="flex gap-6 md:gap-8 flex-wrap justify-center items-center">
-          {Object.entries(socialLinks).map(([platform, url]) => {
+          {Object.entries(socialLinks || {}).map(([platform, url]) => {
             if (platform === 'customLinks') {
-              return (url as any[]).map((link: any) => (
+              return (Array.isArray(url) ? url : []).map((link: any) => (
                 <a key={link.label} href={link.url} target="_blank" rel="noreferrer" className="hover:text-[var(--tm-text)] transition-colors flex items-center gap-2">
                   {link.icon && <SavedMedia value={link.icon} label={link.label} size={16} className="opacity-70" />}
                   {link.label}
@@ -1095,6 +1114,21 @@ export function WriterTemplateView({
           }
           .font-sans {
             font-family: var(--tm-font-sans);
+          }
+          #contact form input, #contact form textarea, #contact form select {
+            background-color: transparent !important;
+            border-color: color-mix(in srgb, var(--tm-text) 25%, transparent) !important;
+            color: var(--tm-text) !important;
+          }
+          #contact form label, #contact form label span { color: var(--tm-text) !important; }
+          #contact form label[class*="border-dashed"] {
+            background-color: transparent !important;
+            border-color: color-mix(in srgb, var(--tm-text) 25%, transparent) !important;
+          }
+          #contact form label svg { color: var(--tm-text) !important; }
+          #contact form button[type="submit"] {
+            background-color: var(--tm-text) !important;
+            color: var(--tm-bg) !important;
           }
         `}</style>
         

@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
+import { checkRateLimit } from "@/lib/api-helpers";
 
 async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -37,6 +38,10 @@ export async function POST(request) {
     }
     if (newPassword.length < 8) {
       return NextResponse.json({ error: "New password must be at least 8 characters." }, { status: 400 });
+    }
+
+    if (!checkRateLimit(`change-password:${userId}`, 10, 15 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
     }
 
     await connectDB();

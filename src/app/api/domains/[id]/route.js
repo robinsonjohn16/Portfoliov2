@@ -41,7 +41,7 @@ export async function PATCH(request, { params }) {
     const updateData = {};
     if (body.isPrimary !== undefined) updateData.isPrimary = body.isPrimary;
     if (body.redirectTo !== undefined) updateData.redirectTo = body.redirectTo;
-    if (body.verified !== undefined) updateData.verified = body.verified;
+    // `verified` is not accepted here: an owner can't vouch for their own domain.
 
     const updated = await Domain.findByIdAndUpdate(id, { $set: updateData }, { new: true }).lean();
 

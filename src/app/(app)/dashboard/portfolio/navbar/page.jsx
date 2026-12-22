@@ -581,6 +581,8 @@ function SectionVisibilityPanel({
   );
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your navigation settings. Reload the page before making changes.";
+
 export default function NavbarPage() {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const [portfolio, setPortfolio] = useState(null);
@@ -589,6 +591,7 @@ export default function NavbarPage() {
   const [sectionTitles, setSectionTitles] = useState({});
   const [sectionOrder, setSectionOrder] = useState(defaultSectionOrder);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -598,6 +601,7 @@ export default function NavbarPage() {
       setLoading(false);
       return;
     }
+    let loaded = false;
     try {
       const [fullRes, navRes, visRes, orderRes, titlesRes] = await Promise.all([
         fetch(`/api/portfolios/${primaryPortfolio.id}`),
@@ -643,7 +647,11 @@ export default function NavbarPage() {
           raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}
         );
       }
+      loaded = navRes.ok && visRes.ok && orderRes.ok && titlesRes.ok;
     } catch (_) {}
+    // Saving replaces the whole section, so defaults left by a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -750,6 +758,10 @@ export default function NavbarPage() {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     setSaving(true);
     setMessage({ text: "", type: "" });
     try {

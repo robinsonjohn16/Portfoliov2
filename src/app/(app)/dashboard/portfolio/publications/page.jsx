@@ -48,10 +48,13 @@ function FieldError({ msg }) {
   return <p className="mt-1 text-[11px] font-medium text-danger">{msg}</p>;
 }
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your publications. Reload the page before making changes.";
+
 export default function PublicationsPage() {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -65,6 +68,7 @@ export default function PublicationsPage() {
 
   const fetchData = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
+    let loaded = false;
     try {
       const res = await fetch(`/api/portfolios/${primaryPortfolio.id}/sections/publications`);
       if (res.ok) {
@@ -76,8 +80,12 @@ export default function PublicationsPage() {
             id: e._id || e.id || Date.now() + Math.random(),
           }))
         );
+        loaded = true;
       }
     } catch (_) {}
+    // Saving replaces the whole section, so an empty list from a failed load must not be saved
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -111,6 +119,10 @@ export default function PublicationsPage() {
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     let nextItems = items;
     if (form.title?.trim()) {
       if (hasErrors(validatePublication(form))) {
@@ -121,7 +133,6 @@ export default function PublicationsPage() {
       nextItems = editingId == null
         ? [...items, { ...form, id: Date.now() + Math.random() }]
         : items.map((x) => (x.id === editingId ? { ...form, id: editingId } : x));
-      setItems(nextItems);
     }
 
     const invalid = nextItems.find((item) => hasErrors(validatePublication(item)));
@@ -145,6 +156,7 @@ export default function PublicationsPage() {
       });
       const data = await res.json();
       if (data?.success) {
+        setItems(nextItems);
         setMessage({ text: "Publications saved.", type: "success" });
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);

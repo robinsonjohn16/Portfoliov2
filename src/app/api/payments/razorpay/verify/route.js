@@ -3,10 +3,10 @@ import { getServerSession } from "next-auth/next";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
-import { User } from "@/models/user.model";
-import { Package } from "@/models/package.model";
 import { Invoice } from "@/models/invoice.model";
-import { getRazorpay, PLAN_PRICES, PLAN_ID, planLabel, periodEndDate, generateInvoiceNumber } from "@/lib/razorpay";
+import { User } from "@/models/user.model";
+import { getRazorpay, PLAN_PRICES, PLAN_ID, periodEndDate } from "@/lib/razorpay";
+import { grantPaidAccess, createPaidInvoice, cancelReplacedSubscriptions } from "@/lib/payment-fulfilment";
 import { sendPaymentConfirmationEmail } from "@/lib/emails";
 
 export async function POST(req) {
@@ -48,84 +48,101 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
     }
 
-    // Resolve period from the Razorpay entity's notes (set server-side
-    // at creation time) — never trust the values the browser sends.
-    let period = null;
+    // Resolve period and payment time from Razorpay (the notes are set
+    // server-side at creation time) — never trust the values the browser sends.
+    let entity;
+    let payment;
     try {
       const rzp = getRazorpay();
-      const notes = razorpay_subscription_id
-        ? (await rzp.subscriptions.fetch(razorpay_subscription_id))?.notes
-        : (await rzp.orders.fetch(razorpay_order_id))?.notes;
-
-      if (notes?.userId && String(notes.userId) !== String(session.user.id)) {
-        return NextResponse.json({ error: "Payment does not belong to this user" }, { status: 403 });
-      }
-      period = notes?.period ?? null;
+      [entity, payment] = await Promise.all([
+        razorpay_subscription_id
+          ? rzp.subscriptions.fetch(razorpay_subscription_id)
+          : rzp.orders.fetch(razorpay_order_id),
+        rzp.payments.fetch(razorpay_payment_id),
+      ]);
     } catch (fetchErr) {
-      console.warn("[razorpay/verify] Could not fetch entity notes:", fetchErr?.message);
+      console.error(
+        "[razorpay/verify] Could not fetch payment:",
+        fetchErr?.error?.description ?? fetchErr?.message
+      );
+      return NextResponse.json(
+        { error: "We received your payment but could not confirm it yet. Your plan will activate shortly." },
+        { status: 502 }
+      );
     }
-    // Fallback for resilience only — period must still exist in PLAN_PRICES
-    period = period ?? body.period ?? null;
 
+    const notes = entity?.notes ?? {};
+    if (String(notes.userId ?? "") !== String(session.user.id)) {
+      return NextResponse.json({ error: "Payment does not belong to this user" }, { status: 403 });
+    }
+    const period = notes.period;
     if (!PLAN_PRICES[period]) {
       return NextResponse.json({ error: "Invalid period" }, { status: 400 });
     }
 
     await connectDB();
 
-    const pkg = await Package.findOne({ slug: "paid" }).lean();
-    const periodEnd = periodEndDate(period);
-
-    // Update user subscription
-    const update = {
-      packageId:    pkg?._id ?? null,
-      trialEndsAt:  periodEnd,
-      "payment.razorpayOrderId":   razorpay_order_id ?? null,
-      "payment.razorpayPaymentId": razorpay_payment_id,
-      "payment.planId":            PLAN_ID,
-      "payment.period":            period,
-      "payment.paidAt":            new Date(),
-      "subscription.status":             "active",
-      "subscription.planId":             PLAN_ID,
-      "subscription.period":             period,
-      "subscription.currentPeriodEnd":   periodEnd,
-      "subscription.cancelAtPeriodEnd":  false,
-      "trialEmails.expiringSentAt":       null,
-      "trialEmails.expiredSentAt":        null,
-    };
-    if (razorpay_subscription_id) {
-      update["subscription.razorpaySubscriptionId"] = razorpay_subscription_id;
+    // Already fulfilled (webhook got here first, or this request is a replay).
+    // Granting again would let one payment be re-sent to renew forever.
+    if (await Invoice.exists({ razorpayPaymentId: razorpay_payment_id })) {
+      return NextResponse.json({ success: true, plan: PLAN_ID, period });
     }
 
-    const updatedUser = await User.findByIdAndUpdate(session.user.id, update, { new: true })
-      .select("name email")
-      .lean();
+    if (payment.status === "failed" || payment.status === "refunded") {
+      return NextResponse.json({ error: "This payment was not completed" }, { status: 400 });
+    }
 
-    // Deduplicate: don't create two invoices for the same payment
-    const exists = await Invoice.exists({ razorpayPaymentId: razorpay_payment_id });
-    if (!exists) {
-      const amount = PLAN_PRICES[period] ?? 0;
-      const invoice = await Invoice.create({
-        userId:                 session.user.id,
-        invoiceNumber:          generateInvoiceNumber(),
-        razorpayPaymentId:      razorpay_payment_id,
-        razorpayOrderId:        razorpay_order_id ?? null,
-        razorpaySubscriptionId: razorpay_subscription_id ?? null,
-        amount,
-        currency:          "INR",
-        planId:            PLAN_ID,
-        period,
-        status:            "paid",
-        paidAt:            new Date(),
-        description:       planLabel(period),
-        userName:          updatedUser?.name  ?? session.user.name  ?? "",
-        userEmail:         updatedUser?.email ?? session.user.email ?? "",
-      });
+    // Not captured yet: don't swap out a running subscription for it. The webhook
+    // finishes the change once the money is captured.
+    if (payment.status !== "captured") {
+      const current = await User.findById(session.user.id).select("subscription").lean();
+      const currentId = current?.subscription?.razorpaySubscriptionId;
+      if (currentId && currentId !== razorpay_subscription_id) {
+        return NextResponse.json(
+          { error: "We received your payment but could not confirm it yet. Your plan will activate shortly." },
+          { status: 502 }
+        );
+      }
+    }
 
+    const paidAt = payment.created_at ? new Date(payment.created_at * 1000) : new Date();
+    const periodEnd =
+      razorpay_subscription_id && entity.current_end
+        ? new Date(entity.current_end * 1000)
+        : periodEndDate(period, paidAt);
+
+    const updatedUser = await grantPaidAccess({
+      userId:         session.user.id,
+      period,
+      periodEnd,
+      startedAt:      razorpay_subscription_id ? entity.created_at : payment.created_at,
+      paymentId:      razorpay_payment_id,
+      orderId:        razorpay_order_id ?? null,
+      subscriptionId: razorpay_subscription_id ?? null,
+      paidAt,
+    });
+
+    const invoice = await createPaidInvoice({
+      userId:         session.user.id,
+      user:           updatedUser ?? session.user,
+      period,
+      paymentId:      razorpay_payment_id,
+      orderId:        razorpay_order_id ?? null,
+      subscriptionId: razorpay_subscription_id ?? null,
+      amount:         payment.amount,
+      currency:       payment.currency,
+      paidAt,
+    });
+    if (invoice) {
       sendPaymentConfirmationEmail(invoice).catch((e) =>
         console.warn("[razorpay/verify] Email failed:", e.message)
       );
     }
+
+    // A failure stays queued on the user and must not fail this purchase.
+    await cancelReplacedSubscriptions(session.user.id).catch((e) =>
+      console.error("[razorpay/verify] Cancelling the old subscription failed:", e.message)
+    );
 
     return NextResponse.json({ success: true, plan: PLAN_ID, period });
   } catch (err) {

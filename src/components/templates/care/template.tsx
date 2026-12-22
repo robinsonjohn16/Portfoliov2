@@ -75,6 +75,9 @@ const growBar = {
   show: { scaleX: 1, transition: { duration: 0.9, delay: 0.15, ease } },
 };
 
+// `caseStudy` is a long-form textarea in the dashboard; only link it when it holds a URL.
+const isUrl = (value) => /^https?:\/\//i.test(String(value || "").trim());
+
 function SafeImage({ src, alt = "", fallbackClassName = "", className = "", ...props }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
@@ -769,7 +772,8 @@ export default CareTemplateView;
 /*  Sections                                                           */
 /* ------------------------------------------------------------------ */
 
-function HeroBlock({ profile, projects, about, testimonials, scrollToSection, merged }) {
+function HeroBlock(props) {
+  const { profile } = props;
   if (!profile) return null;
   const hasContent =
     profile.name ||
@@ -778,7 +782,10 @@ function HeroBlock({ profile, projects, about, testimonials, scrollToSection, me
     profile.avatar ||
     profile.availability;
   if (!hasContent) return null;
+  return <HeroContent {...props} />;
+}
 
+function HeroContent({ profile, projects, about, testimonials, scrollToSection, merged }) {
   const portrait = profile.avatar || projects?.[0]?.thumbnail;
   const years = about?.yearsOfExperience;
   const patientHint =
@@ -1427,9 +1434,9 @@ function ProjectsBlock({ projects, merged, heading }) {
                       </div>
                     ) : null}
                     <div className="mt-5 flex flex-wrap gap-3">
-                      {p.caseStudy || p.liveUrl || p.externalUrl ? (
+                      {(isUrl(p.caseStudy) && p.caseStudy) || p.liveUrl || p.externalUrl ? (
                         <a
-                          href={p.caseStudy || p.liveUrl || p.externalUrl}
+                          href={(isUrl(p.caseStudy) && p.caseStudy) || p.liveUrl || p.externalUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="care-focus care-pill inline-flex w-fit items-center gap-1.5 dynamic-primary-bg px-4 py-2 text-[11px] font-semibold text-white"

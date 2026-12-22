@@ -8,6 +8,8 @@ import { MessageBanner, SaveBar } from "../SectionPageLayout";
 import { dashBtnPrimary } from "@/components/dashboard/ui";
 import ModeCards from "./_components/ModeCards";
 
+const LOAD_FAILED_MESSAGE = "Couldn't load your resume settings. Reload the page before making changes.";
+
 export default function ResumePage() {
   const { primaryPortfolio, loadingPortfolios, showToast } = useDashboard();
   const [portfolio, setPortfolio] = useState(null);
@@ -15,6 +17,7 @@ export default function ResumePage() {
   const [uploadUrl, setUploadUrl] = useState("");
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -22,6 +25,7 @@ export default function ResumePage() {
   const load = useCallback(async () => {
     if (!primaryPortfolio?.id) { setLoading(false); return; }
     const id = primaryPortfolio.id;
+    let loaded = false;
     try {
       const [fullRes, resRes] = await Promise.all([
         fetch(`/api/portfolios/${id}`),
@@ -35,10 +39,14 @@ export default function ResumePage() {
         const d = await resRes.json();
         setMode(d.resume?.mode || "none");
         setUploadUrl(d.resume?.uploadUrl || "");
+        loaded = true;
       }
     } catch (_) {
       // keep defaults
     }
+    // Saving the defaults after a failed load would clear the stored resume
+    setLoadFailed(!loaded);
+    if (!loaded) setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
     setLoading(false);
   }, [primaryPortfolio?.id]);
 
@@ -47,6 +55,10 @@ export default function ResumePage() {
   const handleSave = async (e) => {
     e?.preventDefault?.();
     if (!primaryPortfolio?.id) return;
+    if (loadFailed) {
+      setMessage({ text: LOAD_FAILED_MESSAGE, type: "error" });
+      return;
+    }
     setSaving(true);
     setMessage({ text: "", type: "" });
     try {

@@ -11,6 +11,7 @@ import { getAuthenticatedUserId, apiError } from "@/lib/api-helpers";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { APP_CONFIG } from "@/lib/config";
 import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
+import { getPublishAccessForUserId } from "@/lib/trial";
 
 const SECTION_KEYS = [
   "profile", "about", "skills", "experience", "education", "projects",
@@ -41,7 +42,7 @@ export async function GET(request, { params }) {
     await connectDB();
 
     const portfolio = await Portfolio.findById(id).lean();
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
     if (sectionKey === "meta") {
@@ -100,13 +101,27 @@ export async function PATCH(request, { params }) {
     await connectDB();
 
     const portfolio = await Portfolio.findById(id);
-    if (!portfolio) return apiError("Portfolio not found.", 404);
+    if (!portfolio || portfolio.deletedAt) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
     const staleCacheKeys = [];
     const updateData = {};
 
     if (sectionKey === "meta") {
+      // Same gate as PATCH /api/portfolios/[id] — this route must not bypass it.
+      if (body.status != null && body.status !== portfolio.status) {
+        if (body.status !== "published") {
+          return apiError(
+            "Unpublishing is not available. Delete your portfolio if you want to take it offline permanently.",
+            400
+          );
+        }
+        const access = await getPublishAccessForUserId(userId);
+        if (!access.ok) {
+          return NextResponse.json({ error: access.reason, code: access.code }, { status: 402 });
+        }
+      }
+
       const subdomainDomain = await Domain.findOne({ portfolioId: id, type: "subdomain" }).lean();
       const currentSlug = subdomainDomain?.slug ?? "";
       const rootHost = APP_CONFIG.mainDomain.split(":")[0];
@@ -142,9 +157,14 @@ export async function PATCH(request, { params }) {
         if (currentSlug) {
           staleCacheKeys.push(currentSlug, subdomainDomain?.domain, `${currentSlug}.${rootHost}`);
         }
+        // Upsert: a portfolio restored without its subdomain has no record yet.
         await Domain.updateOne(
           { portfolioId: id, type: "subdomain" },
-          { $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug } }
+          {
+            $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug },
+            $setOnInsert: { userId: portfolio.userId, isPrimary: true, verified: true },
+          },
+          { upsert: true }
         );
       }
     } else if (SECTION_KEYS.includes(sectionKey)) {

@@ -4,6 +4,7 @@ import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
 import { Portfolio } from "@/models/portfolio.model";
 import { getTrialExpiringDays } from "@/lib/trial";
+import { retryQueuedCancellations } from "@/lib/payment-fulfilment";
 import { sendTrialExpiringEmail, sendTrialExpiredEmail } from "@/lib/emails";
 import { invalidatePortfolioCache } from "@/lib/portfolio-cache";
 import { Domain } from "@/models/domain.model";
@@ -25,6 +26,7 @@ function authorize(request) {
  * Daily job:
  * 1) Email trial users whose trial ends within TRIAL_EXPIRING_DAYS
  * 2) Email newly expired trial users + take their live portfolios offline (archived)
+ * Also retries cancelling Razorpay subscriptions that a plan change replaced.
  */
 async function runTrialCron(request) {
   if (!authorize(request)) {
@@ -32,6 +34,9 @@ async function runTrialCron(request) {
   }
 
   await connectDB();
+
+  // Replaced Razorpay subscriptions whose cancellation failed earlier.
+  await retryQueuedCancellations(100);
 
   const trialPkg = await Package.findOne({ slug: "trial" }).select("_id").lean();
   if (!trialPkg) {
@@ -97,13 +102,16 @@ async function runTrialCron(request) {
 
   for (const u of expiredUsers) {
     try {
-      await sendTrialExpiredEmail({ to: u.email, name: u.name });
-      await User.updateOne(
-        { _id: u._id },
-        { $set: { "trialEmails.expiredSentAt": now } },
-      );
-      summary.expiredEmailed += 1;
+      // They may have paid since the list was loaded.
+      const stillExpired = await User.exists({
+        _id: u._id,
+        packageId: trialPkg._id,
+        trialEndsAt: { $lte: now },
+      });
+      if (!stillExpired) continue;
 
+      // Unpublish before emailing: expiredSentAt stops retries, so a failure in
+      // between would otherwise leave the site live for good.
       const live = await Portfolio.find({
         userId: u._id,
         status: "published",
@@ -134,6 +142,13 @@ async function runTrialCron(request) {
           /* ignore cache miss */
         }
       }
+
+      await sendTrialExpiredEmail({ to: u.email, name: u.name });
+      await User.updateOne(
+        { _id: u._id },
+        { $set: { "trialEmails.expiredSentAt": now } },
+      );
+      summary.expiredEmailed += 1;
     } catch (err) {
       summary.errors.push({ userId: String(u._id), stage: "expired", message: err?.message });
     }

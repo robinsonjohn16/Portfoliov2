@@ -137,6 +137,10 @@ export class StationAudio {
       /* ignore */
     }
     this.ctx = null;
+    this.master = null;
+    this.fanGain = null;
+    this.nodes = [];
+    this.enabled = false;
   }
 }
 

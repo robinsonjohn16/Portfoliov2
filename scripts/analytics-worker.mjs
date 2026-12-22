@@ -130,7 +130,9 @@ async function processBatch(redis, events) {
     const vk = String(visitorKey || "").slice(0, 64);
     const device = detectDevice(userAgent);
     const browser = detectBrowser(userAgent);
-    const country = (cf_country || "").toUpperCase().slice(0, 2) || "XX";
+    // Becomes part of a Mongo field path, so only a plain code is allowed.
+    const cc = String(cf_country || "").toUpperCase();
+    const country = /^[A-Z0-9]{2}$/.test(cc) ? cc : "XX";
 
     rawDocs.push({
       portfolioId: new mongoose.Types.ObjectId(portfolioId),
@@ -188,41 +190,47 @@ async function processBatch(redis, events) {
       eventCounts,
       visitorKeys,
     } = agg;
-    const inc = { views };
-    for (const [path, count] of Object.entries(pageCounts)) {
-      inc["pageCounts." + encodeMapKey(path)] = count;
-    }
-    for (const [ref, count] of Object.entries(referrerCounts)) {
-      inc["referrerCounts." + encodeMapKey(ref)] = count;
-    }
-    for (const [device, count] of Object.entries(deviceCounts)) {
-      if (count > 0) inc[`deviceCounts.${device}`] = count;
-    }
-    for (const [cc, count] of Object.entries(countryCounts)) {
-      if (cc && count > 0) inc[`countryCounts.${cc}`] = count;
-    }
-    for (const [hr, count] of Object.entries(hourCounts)) {
-      if (count > 0) inc[`hourCounts.${hr}`] = count;
-    }
-    for (const [br, count] of Object.entries(browserCounts)) {
-      if (br && count > 0) inc[`browserCounts.${br}`] = count;
-    }
-    for (const [event, count] of Object.entries(eventCounts)) {
-      if (count > 0) inc[`eventCounts.${event}`] = count;
-    }
+    try {
+      const inc = { views };
+      for (const [path, count] of Object.entries(pageCounts)) {
+        inc["pageCounts." + encodeMapKey(path)] = count;
+      }
+      for (const [ref, count] of Object.entries(referrerCounts)) {
+        inc["referrerCounts." + encodeMapKey(ref)] = count;
+      }
+      for (const [device, count] of Object.entries(deviceCounts)) {
+        if (count > 0) inc[`deviceCounts.${device}`] = count;
+      }
+      for (const [cc, count] of Object.entries(countryCounts)) {
+        if (cc && count > 0) inc[`countryCounts.${cc}`] = count;
+      }
+      for (const [hr, count] of Object.entries(hourCounts)) {
+        if (count > 0) inc[`hourCounts.${hr}`] = count;
+      }
+      for (const [br, count] of Object.entries(browserCounts)) {
+        if (br && count > 0) inc[`browserCounts.${br}`] = count;
+      }
+      for (const [event, count] of Object.entries(eventCounts)) {
+        if (count > 0) inc[`eventCounts.${event}`] = count;
+      }
 
-    // A short-lived Redis set makes daily uniques O(batch), not O(all events today).
-    const uniqueKey = `analytics:unique:${portfolioId}:${date}`;
-    if (visitorKeys.size) {
-      await redis.sadd(uniqueKey, ...visitorKeys);
-      await redis.expire(uniqueKey, 172800);
+      // A short-lived Redis set makes daily uniques O(batch), not O(all events today).
+      const uniqueKey = `analytics:unique:${portfolioId}:${date}`;
+      if (visitorKeys.size) {
+        await redis.sadd(uniqueKey, ...visitorKeys);
+        await redis.expire(uniqueKey, 172800);
+      }
+      const uniqueVisitors = await redis.scard(uniqueKey);
+      await AnalyticsDaily.findOneAndUpdate(
+        { portfolioId: new mongoose.Types.ObjectId(portfolioId), date },
+        { $inc: inc, $set: { uniqueVisitors } },
+        { upsert: true }
+      );
+    } catch (err) {
+      // Raw events are already saved: rethrowing would requeue the batch and
+      // count every event in it again.
+      console.error(`Daily stats failed for ${portfolioId} ${date}:`, err.message);
     }
-    const uniqueVisitors = await redis.scard(uniqueKey);
-    await AnalyticsDaily.findOneAndUpdate(
-      { portfolioId: new mongoose.Types.ObjectId(portfolioId), date },
-      { $inc: inc, $set: { uniqueVisitors } },
-      { upsert: true }
-    );
   }
 }
 

@@ -229,6 +229,9 @@ export default function ArchiveOfSecrets({ portfolio } = {}) {
       else lenisRef.current.start();
     }
     document.documentElement.style.overflow = locked || !booted ? "hidden" : "";
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
   }, [caseOpen, secretOpen, lightbox, booted]);
 
   const playCurtain = useCallback((fn) => {

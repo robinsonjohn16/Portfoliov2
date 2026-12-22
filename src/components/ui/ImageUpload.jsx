@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { useToastOptional } from "@/components/ui/toast";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "@/lib/image-upload-limits";
 
 const ALLOWED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif,image/svg+xml";
@@ -45,8 +46,12 @@ export function ImageUpload({
   const [uploading, setUploading] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const lookupRequestRef = useRef(0);
+  const removedForRef = useRef("");
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const toast = useToastOptional();
+  // Callers without onError still need to see why an upload failed
+  const reportError = (msg) => (onError ? onError(msg, "error") : toast?.show(msg, "error"));
 
   const shapeClass = shape === "circle" ? "rounded-full" : "rounded-xl";
   const showLabel = label && label.toLowerCase() !== "upload";
@@ -54,6 +59,8 @@ export function ImageUpload({
   useEffect(() => {
     const company = autoLookupFrom?.trim();
     if (!company || value || uploading) return;
+    // The user removed the logo for this name — don't fetch it straight back
+    if (removedForRef.current === company) return;
 
     const requestId = ++lookupRequestRef.current;
     const timer = setTimeout(async () => {
@@ -88,12 +95,13 @@ export function ImageUpload({
     if (!file) return;
 
     if (file.size > MAX_UPLOAD_BYTES) {
-      onError?.(`Image must be under ${MAX_UPLOAD_SIZE_MB}MB.`, "error");
+      reportError(`Image must be under ${MAX_UPLOAD_SIZE_MB}MB.`);
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
     if (!portfolioId) {
-      onError?.("Save your portfolio before uploading images.", "error");
+      reportError("Save your portfolio before uploading images.");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
 
@@ -103,16 +111,16 @@ export function ImageUpload({
       fd.append("file", file);
       if (kind === "portfolio-logo") {
         const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-logo`, fd);
-        if (data?.url) onChange?.(data.url);
-        else onError?.("Upload failed.", "error");
+        if (data?.url) onChangeRef.current?.(data.url);
+        else reportError("Upload failed.");
       } else {
         fd.append("kind", kind);
         const { data } = await api.post(`/api/portfolios/${portfolioId}/upload-image`, fd);
-        if (data?.url) onChange?.(data.url);
-        else onError?.("Upload failed.", "error");
+        if (data?.url) onChangeRef.current?.(data.url);
+        else reportError("Upload failed.");
       }
     } catch (err) {
-      onError?.(err?.response?.data?.error || "Upload failed.", "error");
+      reportError(err?.response?.data?.error || "Upload failed.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -166,7 +174,10 @@ export function ImageUpload({
             {value && !uploading && !lookingUp && (
               <button
                 type="button"
-                onClick={() => onChange?.("")}
+                onClick={() => {
+                  removedForRef.current = autoLookupFrom?.trim() || "";
+                  onChange?.("");
+                }}
                 className="inline-flex min-h-9 items-center gap-1 text-[12px] font-medium text-muted hover:text-danger transition-colors"
               >
                 <X className="w-3 h-3" /> Remove

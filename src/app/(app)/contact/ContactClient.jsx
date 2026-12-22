@@ -44,6 +44,7 @@ const REACH = [
 export default function ContactClient() {
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -58,11 +59,29 @@ export default function ContactClient() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (!form.message.trim()) {
+      setError("Please write a message first.");
+      return;
+    }
+    setError("");
     setLoading(true);
-    // ponytail: no backend contact API yet — simulate success; wire to /api/contact when it exists
-    await new Promise((r) => setTimeout(r, 600));
-    setLoading(false);
-    setSent(true);
+    try {
+      const res = await fetch("/api/support/enquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.email,
+          need: `Contact page message\nName: ${form.name || "—"}\nTopic: ${form.topic}\n\n${form.message}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) setSent(true);
+      else setError(data.error || "Could not send your message. Please email us instead.");
+    } catch {
+      setError("Could not send your message. Please email us instead.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -194,6 +213,8 @@ export default function ContactClient() {
                 <p className="mk-form-note">
                   By sending, you agree we may email you about this request. No marketing spam.
                 </p>
+
+                {error && <p className="mk-form-note" role="alert">{error}</p>}
 
                 <button type="submit" className="btn btn-primary" disabled={loading}>
                   {loading ? "Sending…" : "Send message"}

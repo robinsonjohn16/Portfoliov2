@@ -7,6 +7,7 @@ import { Package } from "@/models/package.model";
 import { VerificationToken } from "@/models/verification-token.model";
 import { sendVerificationEmail } from "@/lib/emails";
 import { getTrialDays } from "@/lib/sysconfig";
+import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 
@@ -48,16 +49,31 @@ export async function POST(request) {
       );
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    if (
+      !checkRateLimit(`signup:${getClientIp(request.headers)}`, 20, CODE_TTL_MS) ||
+      !checkRateLimit(`signup:${normalizedEmail}`, 5, CODE_TTL_MS)
+    ) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again in a few minutes." },
+        { status: 429 }
+      );
+    }
+
     await connectDB();
 
-    const normalizedEmail = email.trim().toLowerCase();
     const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       if (!existingUser.emailVerified) {
         // Re-issue a fresh code for the unverified account so the user can
-        // continue. We do NOT overwrite their password — that path requires
-        // a separate "forgot password" flow.
+        // continue. Take the password from this request: nobody has proved they
+        // own the email yet, and keeping the first one would let a stranger
+        // pre-register an address and share the account once it is verified.
+        await User.updateOne(
+          { _id: existingUser._id, emailVerified: null },
+          { $set: { password: await bcrypt.hash(password, 10) } }
+        );
         try {
           await issueCode(existingUser);
         } catch (mailErr) {

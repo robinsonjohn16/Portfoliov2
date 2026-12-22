@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
-import { getRazorpay } from "@/lib/razorpay";
+import { cancelRazorpaySubscription } from "@/lib/razorpay";
+import { cancelReplacedSubscriptions } from "@/lib/payment-fulfilment";
 
 // GET — current subscription details
 export async function GET() {
@@ -54,14 +55,25 @@ export async function DELETE() {
 
     const subId = user.subscription?.razorpaySubscriptionId;
 
+    // Never say "cancelled" while a subscription they moved off is still charging.
+    if ((await cancelReplacedSubscriptions(session.user.id)).length) {
+      return NextResponse.json(
+        { error: "Could not cancel your subscription. Please try again or contact support." },
+        { status: 502 }
+      );
+    }
+
     if (subId) {
       // Cancel recurring Razorpay subscription at period end (cancel_at_cycle_end=1)
       try {
-        const rzp = getRazorpay();
-        await rzp.subscriptions.cancel(subId, true); // true = cancel_at_cycle_end
+        await cancelRazorpaySubscription(subId, { atCycleEnd: true });
       } catch (rzpErr) {
-        console.error("[billing/subscription DELETE] Razorpay cancel failed:", rzpErr?.message);
-        // Don't block — still mark cancelled locally
+        console.error("[billing/subscription DELETE] Razorpay cancel failed:", rzpErr?.error?.description ?? rzpErr?.message);
+        // Don't mark it cancelled locally — the card would keep being charged.
+        return NextResponse.json(
+          { error: "Could not cancel your subscription. Please try again or contact support." },
+          { status: 502 }
+        );
       }
 
       await User.findByIdAndUpdate(session.user.id, {

@@ -15,6 +15,7 @@ export function useDashboard() {
 
 export function DashboardProvider({ children }) {
   const { data: session, status: sessionStatus, update } = useSession();
+  const hasSession = Boolean(session);
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
@@ -62,12 +63,14 @@ export function DashboardProvider({ children }) {
   );
 
   const fetchPortfolios = useCallback(async () => {
-    if (!session) return;
-    setPortfoliosStatus("loading");
+    if (!hasSession) return;
+    // A refresh stays "ready": the shell unmounts the page (and its unsaved
+    // form edits) whenever this drops back to loading or error.
+    setPortfoliosStatus((prev) => (prev === "ready" ? prev : "loading"));
     try {
       const res = await fetch("/api/portfolios");
       if (!res.ok) {
-        setPortfoliosStatus("error");
+        setPortfoliosStatus((prev) => (prev === "ready" ? prev : "error"));
         return;
       }
       const data = await res.json();
@@ -84,12 +87,12 @@ export function DashboardProvider({ children }) {
       );
       setPortfoliosStatus("ready");
     } catch {
-      setPortfoliosStatus("error");
+      setPortfoliosStatus((prev) => (prev === "ready" ? prev : "error"));
     }
-  }, [session]);
+  }, [hasSession]);
 
   const fetchUserProfile = useCallback(async () => {
-    if (!session) return;
+    if (!hasSession) return;
     try {
       const res = await fetch("/api/user/me");
       if (res.ok) {
@@ -99,7 +102,7 @@ export function DashboardProvider({ children }) {
     } catch {
       setUserProfile(null);
     }
-  }, [session]);
+  }, [hasSession]);
 
   useEffect(() => {
     if (sessionStatus === "authenticated") {

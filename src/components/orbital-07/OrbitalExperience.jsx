@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import "./orbital.css";
-import { useOrbitalStore } from "./store";
+import { CHAPTERS, useOrbitalStore } from "./store";
 import { stationAudio } from "./audio";
 import {
   AdvancePrompt,
@@ -51,6 +51,8 @@ export default function OrbitalExperience({ portfolio } = {}) {
     stationAudio.setChapter(chapter);
   }, [chapter]);
 
+  useEffect(() => () => stationAudio.dispose(), []);
+
   // Intro cinematic sequence
   useEffect(() => {
     if (chapter !== "intro") return;
@@ -92,7 +94,7 @@ export default function OrbitalExperience({ portfolio } = {}) {
     await stationAudio.unlock();
     const scene = new URLSearchParams(window.location.search).get("scene");
     setShowWorld(true);
-    if (scene) {
+    if (scene && CHAPTERS.includes(scene)) {
       // Skip cinematic boot when jumping to a scene for debug/preview.
       useOrbitalStore.setState({ started: true, audioEnabled: true, fade: 0, chapter: scene, progress: 0 });
       return;
