@@ -1,4 +1,4 @@
-name: CI
+name: Tests
 
 on:
   push: # every branch, so problems show before a pull request
@@ -50,11 +50,13 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
-      - run: npm ci && npm ci --prefix test
+      - name: Install
+        run: npm ci && npm ci --prefix test
       - name: Rules and templates
         if: matrix.part == 'app'
         run: npm test
-      - uses: actions/cache@v6
+      - name: Reuse the last build
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -78,7 +80,11 @@ jobs:
       - name: App log
         if: failure()
         run: tail -n 300 app.log
-      - uses: actions/upload-artifact@v7
+      - name: Results on the run page
+        if: always()
+        run: node test/support/summary.mjs "${{ matrix.part }}"
+      - name: Keep the browser report
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: report ${{ matrix.part }}
@@ -86,19 +92,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # A red main, or one stopped by its time limit ("cancelled"), opens an issue assigned to the repository owner, so GitHub notifies them.
+  # A red main, or one stopped by its time limit ("cancelled"), opens an issue assigned to the repository owner,
+  # so GitHub notifies them. The next green main closes it.
   notify:
+    name: open or close the issue for main
     needs: [lint, test]
-    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       issues: write
+      actions: read
     steps:
-      - run: |
-          details="Last change by $GITHUB_ACTOR. Details - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          # Still broken from before? Then add to that issue, so there is one issue and not one per push.
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author "app/github-actions" --json number,title --jq '[.[] | select(.title | startswith("Tests failed on main"))][0].number // empty')
-          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Failed again at ${GITHUB_SHA:0:7}. $details"; exit; fi
-          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main (${GITHUB_SHA:0:7})" --body "$details"
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OK: ${{ needs.lint.result == 'success' && needs.test.result == 'success' }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          commit="${GITHUB_SHA:0:7}"
+          open=$(gh issue list --state open --author "app/github-actions" --json number,title --jq '[.[] | select(.title | startswith("Tests failed on main"))][0].number // empty')
+          if [ "$OK" = true ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "Green again at $commit."; fi
+            exit
+          fi
+          broken=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- " + .name + (if .conclusion == "failure" then "" else " (stopped, probably out of time)" end)')
+          printf 'Commit %s: %s\n\nWhat failed:\n%s\n\nThe page below says what broke:\n%s\n' "$commit" "$(head -n 1 <<< "$SUBJECT" | tr -d '@<>`')" "$broken" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file body.md; exit; fi
+          gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main ($commit)" --body-file body.md

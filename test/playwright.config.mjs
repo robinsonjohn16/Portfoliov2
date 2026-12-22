@@ -8,7 +8,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 1,
   timeout: 90_000,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "report" }]] : "list",
+  reporter: process.env.CI ? [["list"], ["github"], ["json", { outputFile: "results-json/browser.json" }], ["html", { open: "never", outputFolder: "report" }]] : "list",
   outputDir: "results",
   use: {
     baseURL: `http://${HOST}`,

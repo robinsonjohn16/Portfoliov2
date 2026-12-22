@@ -46,6 +46,7 @@ playwright-report/
 .playwright/
 test/report/
 test/results/
+test/results-json/
 test/.sites.json
 app.log
 

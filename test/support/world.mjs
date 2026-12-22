@@ -20,7 +20,12 @@ let ips = 0;
 
 export async function connect() {
   if (mongoose.connection.readyState === 1) return;
-  await mongoose.connect(MONGO);
+  await mongoose.connect(MONGO, { serverSelectionTimeoutMS: 5000 }).catch((e) => {
+    throw new Error(`No MongoDB on port 27017 (${e.message}). Start one first, see README.md`);
+  });
+  await fetch(`http://${HOST}/api/pricing`).catch(() => {
+    throw new Error("The test app is not running. Run: npm run test:build && npm run test:start");
+  });
   for (const [slug, isTrial] of [["trial", true], ["paid", false]]) {
     await Package.updateOne({ slug }, { $set: { name: slug, slug, isTrial } }, { upsert: true });
   }
