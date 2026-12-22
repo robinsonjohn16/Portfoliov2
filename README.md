@@ -18,7 +18,7 @@ What is not tested: Google sign-in, real Razorpay, real email delivery, AI resum
 Faults that existed before the tests are listed in `test/known-issues.json` (templates), in `eslint-suppressions.json` (lint), and in the test marked "known fault" (custom domains do not open yet). They do not turn the tests red, but new ones do. Never add to these lists to get a green run. `verify/` records which small rule checks were proven to notice planted mistakes.
 
 When a run is red:
-1. Open the run on GitHub. "What broke" lists each fault in plain lines.
+1. Sign in to GitHub and open the run. "What broke" lists each fault in plain lines.
 2. For a page fault, download "report browser" at the bottom of the run. It holds pictures.
 3. "Asked for outside addresses" means a page needs a file from another website. Put that file in `public/`.
 4. Fix it and push. The tests start again by themselves.
