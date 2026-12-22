@@ -1,0 +1,42 @@
+/** Puts one full and one almost empty site per template in the test database, and writes their addresses for the browser tests. */
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import mongoose from "mongoose";
+import { connect, makeSite, makeUser, tag } from "./world.mjs";
+import { Template } from "../../src/models/template.model.js";
+
+const dir = "src/components/templates";
+const photo = "/logo.png"; // any image: outside addresses are replaced in the browser
+const full = (name) => ({
+  title: `${name} site`,
+  profile: { name: "Asha Verma", headline: "Product Designer", tagline: "Calm tools for busy people", avatar: photo, location: "Pune, India", email: "asha@example.test", phone: "+91 00000 00000", website: "https://example.test", availability: "Open to work", languages: [{ name: "Hindi", level: "Native" }] },
+  about: { summary: "I design products people return to.", description: "Ten years across health, banking and travel.", aboutImage: photo, highlights: [{ text: "40 launches", icon: "Rocket" }], yearsOfExperience: 10 },
+  skills: ["Research", "Prototyping", "Design systems", "Accessibility"].map((s, order) => ({ name: s, level: "Expert", category: "Design", icon: "Star", order })),
+  projects: ["Harbour", "A project with a deliberately long title to test wrapping", "Lantern"].map((title, order) => ({ title, slug: `p${order}`, description: "What it was, why it mattered, what changed.", thumbnail: photo, images: [photo, photo], category: "App", client: "Client", role: "Lead", tags: ["ux"], technologies: [{ name: "Figma", icon: "" }], liveUrl: "example.test", githubUrl: "https://github.com/example", caseStudy: "The full story.", featured: order === 0, startDate: "2024", endDate: "2025", order })),
+  experience: [{ company: "Northwind", role: "Lead Designer", location: "Remote", type: "Full-time", description: "Led a team of six.", achievements: ["Doubled sign-ups"], startDate: "2021", currentlyWorking: true, order: 0 }],
+  education: [{ institution: "NID", degree: "B.Des", field: "Interaction", startDate: "2010", endDate: "2014", grade: "A", order: 0 }],
+  certifications: [{ title: "Accessibility", issuer: "IAAP", issueDate: "2023", credentialUrl: "https://example.test/c", order: 0 }],
+  achievements: [{ title: "Design award", organization: "Guild", date: "2024", description: "Gold", order: 0 }],
+  testimonials: [{ name: "Ravi", role: "CEO", company: "Harbour", message: "A joy to work with.", rating: 5, order: 0 }],
+  publications: [{ title: "On calm", publisher: "Journal", url: "https://example.test/p", date: "2024", order: 0 }],
+  services: [{ title: "Audit", description: "A week of findings.", price: "500", priceUnit: "INR", timeline: "1 week", ctaUrl: "https://example.test/book", icon: "Search", order: 0 }],
+  socialLinks: { github: "https://github.com/example", linkedin: "https://linkedin.com/in/example", customLinks: [{ label: "Blog", url: "https://example.test/blog", icon: "" }] },
+  contactForm: { isEnabled: true, fields: [{ id: "name", type: "text", label: "Your name", required: true, order: 0 }, { id: "email", type: "email", label: "Email", required: true, order: 1 }] },
+});
+
+await connect();
+const user = await makeUser("templates");
+const run = tag();
+const sites = [];
+const names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+for (const [i, name] of names.entries()) {
+  const manifest = existsSync(`${dir}/${name}/manifest.json`) ? JSON.parse(readFileSync(`${dir}/${name}/manifest.json`, "utf8")) : {};
+  const { defaultCustomization = {}, customizationFields = [], colorPresets = [], isDarkMode = false } = manifest;
+  const template = await Template.findOneAndUpdate({ machineName: name }, { $set: { name, order: i, defaultCustomization, customizationFields, colorPresets, isDarkMode } }, { upsert: true, new: true });
+  for (const [kind, fields] of [["full", full(name)], ["empty", { profile: { name: "Asha Verma" } }]]) {
+    const { host } = await makeSite(user, `t${i}-${kind}-${run}`, { templateId: template._id, ...fields });
+    sites.push({ name, kind, url: `http://${host}/` });
+  }
+}
+writeFileSync("test/.sites.json", JSON.stringify(sites));
+console.log(`${names.length} templates, ${sites.length} sites`);
+await mongoose.disconnect();

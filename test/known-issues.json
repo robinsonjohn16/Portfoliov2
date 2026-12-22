@@ -1,0 +1,15 @@
+{
+  "about": "Faults that were already there when these tests were added on 22 Dec 2026. The numbers may only go down.",
+  "templateRules": {
+    "archive-of-secrets": 30,
+    "clockmakers-paradox": 30,
+    "creative": 3,
+    "forgotten-hotel": 30,
+    "museum-of-lost-futures": 30,
+    "orbital-07": 30,
+    "pulse": 3,
+    "the-last-train": 30,
+    "writer": 1
+  },
+  "templatePages": {}
+}

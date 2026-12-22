@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push: # every branch, so problems show before a pull request
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The newest push of a branch wins. On main every change is tested.
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx eslint --quiet --suppress-all
+      - uses: actions/upload-artifact@v4
+        with: { name: lint-baseline, path: eslint-suppressions.json }
+
+  test:
+    # A pull request from this repository was already tested by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["127.0.0.1:27017:27017"]
+        options: --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'" --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            test/package-lock.json
+      - run: npm ci && npm ci --prefix test
+      - name: Rules and templates
+        run: npm test
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ hashFiles('package-lock.json') }}-
+      - name: Build the app
+        run: npm run test:build
+      - name: Start the app
+        run: |
+          npm run test:start > app.log 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://127.0.0.1:3105/api/pricing > /dev/null; do sleep 1; done'
+      - name: Access, payments and sites
+        run: npm run test:app
+      - name: Browser
+        run: |
+          cd test && npx playwright install --with-deps --only-shell chromium && cd ..
+          npm run test:browser
+      - name: App log
+        if: failure()
+        run: tail -n 300 app.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-report
+          path: test/report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # A red main opens an issue assigned to the repository owner, so GitHub notifies them.
+  notify:
+    needs: [lint, test]
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - run: gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main (${GITHUB_SHA:0:7})" --body "Last change by $GITHUB_ACTOR. Details - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}

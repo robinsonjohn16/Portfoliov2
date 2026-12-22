@@ -1,0 +1,61 @@
+/** The rules that decide money, access and addresses, checked without a database. */
+import { describe, expect, it } from "vitest";
+import { PERIODS, PLAN_PRICES, formatAmount, hasActiveAccess, periodEndDate, periodSavingsPercent } from "@/lib/plans";
+import { evaluatePublishAccess } from "@/lib/trial";
+import { normalizeSlug } from "@/lib/slug-helpers";
+import { extractSubdomain } from "@/proxy";
+
+const DAY = 24 * 60 * 60 * 1000;
+const ago = (days) => new Date(Date.now() - days * DAY);
+const ahead = (days) => new Date(Date.now() + days * DAY);
+const trial = { slug: "trial", isTrial: true };
+const paid = { slug: "paid", isTrial: false };
+
+describe("prices", () => {
+  it("are the agreed amounts. A price change must be made here too, on purpose", () => {
+    expect(PLAN_PRICES).toEqual({ "1m": 14900, "3m": 34900, "6m": 59900, "12m": 99900 });
+    expect(Object.keys(PLAN_PRICES)).toEqual(PERIODS);
+  });
+  it("show as rupees, and longer plans save more", () => {
+    expect(formatAmount(14900)).toBe("₹149.00");
+    expect(PERIODS.map(periodSavingsPercent)).toEqual([0, 22, 33, 44]);
+  });
+  it("buy the number of months on the label", () => {
+    const from = new Date("2026-01-15T10:00:00Z");
+    expect(PERIODS.map((p) => periodEndDate(p, from).toISOString().slice(0, 10))).toEqual(["2026-02-15", "2026-04-15", "2026-07-15", "2027-01-15"]);
+    expect(from.toISOString()).toBe("2026-01-15T10:00:00.000Z");
+  });
+});
+
+describe("whether a customer's site is live", () => {
+  it("follows the trial date", () => {
+    expect(hasActiveAccess({ package: trial, trialEndsAt: ahead(1) })).toBe(true);
+    expect(hasActiveAccess({ package: trial, trialEndsAt: ago(1) })).toBe(false);
+    expect(evaluatePublishAccess({ trialEndsAt: ahead(1) }, trial).code).toBe("TRIAL");
+    expect(evaluatePublishAccess({ trialEndsAt: ago(1) }, trial)).toMatchObject({ ok: false, code: "TRIAL_EXPIRED" });
+    expect(evaluatePublishAccess(null).ok).toBe(false);
+  });
+  it("stays on for a paying customer", () => {
+    const user = { subscription: { status: "active", planId: "pro", currentPeriodEnd: ahead(20) }, payment: { paidAt: ago(10), planId: "pro" }, trialEndsAt: ahead(20) };
+    expect(hasActiveAccess({ package: paid, ...user })).toBe(true);
+    expect(evaluatePublishAccess(user, paid).ok).toBe(true);
+  });
+  // KNOWN FAULT, waiting for the owner: nothing reads the end date of a paid plan, so one payment lasts forever.
+  // `fails` keeps this green while the fault exists and goes red once it is fixed. Then change it to a plain `it`.
+  it.fails("ends for a customer whose paid month ended 60 days ago", () => {
+    const user = { subscription: { status: "active", planId: "pro", period: "1m", currentPeriodEnd: ago(60) }, payment: { paidAt: ago(90), planId: "pro" }, trialEndsAt: ago(60) };
+    expect(hasActiveAccess({ package: paid, ...user })).toBe(false);
+  });
+});
+
+describe("site addresses", () => {
+  it("are cleaned up, and reserved or impossible names are refused", () => {
+    expect(normalizeSlug("  Jane Doe ")).toBe("janedoe");
+    expect(normalizeSlug("jane-doe_1!")).toBe("jane-doe1");
+    for (const bad of ["", null, 5, "-jane", "jane-", "a".repeat(64), "admin", "API", "www", "dashboard", "!!!"]) expect(normalizeSlug(bad), String(bad)).toBeNull();
+  });
+  it("are read from the host name, and look-alike hosts are not ours", () => {
+    expect(extractSubdomain("jane.localhost:3000")).toBe("jane");
+    for (const host of ["localhost:3000", "janelocalhost", "jane.example.com", "localhost.example.com"]) expect(extractSubdomain(host), host).toBeNull();
+  });
+});
