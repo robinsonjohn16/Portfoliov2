@@ -46,6 +46,20 @@ function normalizeLinks(item, keys) {
   return next;
 }
 
+const LINK_KEY =
+  /(?:url|href|link|website|logo|avatar|image|thumbnail)$|^(?:github|linkedin|twitter|instagram|youtube|dribbble|behance|medium)$/i;
+// Browsers skip control characters and spaces inside the scheme, so allow for them.
+const SCRIPT_URL = new RegExp(
+  `^[\\u0000-\\u0020]*(?:${["javascript:", "vbscript:", "data:text/"]
+    .map((scheme) => [...scheme].join("[\\u0000-\\u0020]*"))
+    .join("|")})`,
+  "i"
+);
+
+/** Some templates open links with location.href, where a javascript: URL would run. */
+const dropScriptLinks = (key, value) =>
+  typeof value === "string" && LINK_KEY.test(key) && SCRIPT_URL.test(value) ? "" : value;
+
 const normalizeList = (list, keys) =>
   Array.isArray(list) ? list.map((item) => normalizeLinks(item, keys)) : list;
 
@@ -172,7 +186,7 @@ export default async function PortfolioPage({ params, searchParams }) {
   );
   const isDarkMode = Boolean(templateDoc?.isDarkMode);
 
-  const data = JSON.parse(JSON.stringify(portfolio));
+  const data = JSON.parse(JSON.stringify(portfolio), dropScriptLinks);
   // Templates historically use both shapes. Normalize once at the render boundary.
   data.id = data.id || data._id;
   // Derived, not persisted — resume.mode drives what "Download CV" points at;
