@@ -1,0 +1,406 @@
+{
+  "doctor_portfolio.jsx": {
+    "react/no-unescaped-entities": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/builder/page.jsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 7
+    }
+  },
+  "src/app/(app)/confirm-delete-portfolio/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/DashboardContext.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/dashboard/admin/checker/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/admin/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/admin/portfolios/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/admin/settings/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/admin/templates/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/analytics/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/customize/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/editor/page.jsx": {
+    "@next/next/no-html-link-for-pages": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/layout.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/dashboard/overview/page.jsx": {
+    "react-hooks/purity": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/SectionPageLayout.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/certifications/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/contact/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/navbar/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/profile/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/projects/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/purity": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/publications/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/resume/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/services/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/dashboard/portfolio/testimonials/page.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/pricing/PricingView.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/templates/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/dashboard/users/[id]/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/dashboard/users/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/verify-email/page.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/preview/page.jsx": {
+    "react-hooks/static-components": {
+      "count": 1
+    }
+  },
+  "src/components/SiteLayout.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/editor/VisualEditorApp.jsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/forgotten-hotel/CameraDirector.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    }
+  },
+  "src/components/forgotten-hotel/World.jsx": {
+    "react-hooks/purity": {
+      "count": 3
+    }
+  },
+  "src/components/forgotten-hotel/primitives.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    },
+    "react-hooks/purity": {
+      "count": 6
+    }
+  },
+  "src/components/landing/GlassMarketingShell.jsx": {
+    "@next/next/no-html-link-for-pages": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/landing/HomePageClient.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "src/components/landing/HowItWorks.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/landing/MkGlassSelect.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/museum-of-lost-futures/Architecture.jsx": {
+    "react-hooks/purity": {
+      "count": 6
+    }
+  },
+  "src/components/museum-of-lost-futures/CameraDirector.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    }
+  },
+  "src/components/museum-of-lost-futures/Exhibits.jsx": {
+    "react-hooks/purity": {
+      "count": 3
+    }
+  },
+  "src/components/museum-of-lost-futures/MuseumExperience.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/orbital-07/OrbitalExperience.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/orbital-07/world/StationWorld.jsx": {
+    "react-hooks/immutability": {
+      "count": 4
+    }
+  },
+  "src/components/orbital-07/world/environments.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    },
+    "react-hooks/purity": {
+      "count": 3
+    }
+  },
+  "src/components/orbital-07/world/props.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    },
+    "react-hooks/purity": {
+      "count": 15
+    }
+  },
+  "src/components/orbital-07/world/space.jsx": {
+    "react-hooks/purity": {
+      "count": 13
+    }
+  },
+  "src/components/templates/care/template.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/templates/creative/template.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/templates/elegance/ThemeToggle.client.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/templates/lumen/Scene.client.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/templates/lumen/template.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/templates/pulse/template.tsx": {
+    "react/no-unescaped-entities": {
+      "count": 3
+    }
+  },
+  "src/components/templates/reel/template.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/templates/terminal/template.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/jsx-no-comment-textnodes": {
+      "count": 2
+    }
+  },
+  "src/components/templates/voyage/template.tsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    },
+    "react-hooks/purity": {
+      "count": 11
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "src/components/templates/writer/template.tsx": {
+    "react-hooks/static-components": {
+      "count": 14
+    },
+    "react/no-unescaped-entities": {
+      "count": 4
+    }
+  },
+  "src/components/the-last-train/CameraDirector.jsx": {
+    "react-hooks/immutability": {
+      "count": 2
+    }
+  },
+  "src/components/ui/GlassTooltip.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/GlassTour.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/ui/IconPicker.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/ImageUpload.jsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/ui/MonthPicker.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/MultiImageUpload.jsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/ui/WelcomePopup.jsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  }
+}

@@ -19,13 +19,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx eslint --quiet --suppress-all
-      - uses: actions/upload-artifact@v4
-        with: { name: lint-baseline, path: eslint-suppressions.json }
+      - run: npm run lint -- --quiet --pass-on-unpruned-suppressions
 
   test:
     # A pull request from this repository was already tested by its push.
@@ -38,8 +36,8 @@ jobs:
         ports: ["127.0.0.1:27017:27017"]
         options: --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'" --health-interval 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,7 +47,7 @@ jobs:
       - run: npm ci && npm ci --prefix test
       - name: Rules and templates
         run: npm test
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -59,7 +57,7 @@ jobs:
       - name: Start the app
         run: |
           npm run test:start > app.log 2>&1 &
-          timeout 60 bash -c 'until curl -sf http://127.0.0.1:3105/api/pricing > /dev/null; do sleep 1; done'
+          timeout 60 bash -c 'until curl -sf http://localhost:3105/api/pricing > /dev/null; do sleep 1; done'
       - name: Access, payments and sites
         run: npm run test:app
       - name: Browser
@@ -69,7 +67,7 @@ jobs:
       - name: App log
         if: failure()
         run: tail -n 300 app.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-report

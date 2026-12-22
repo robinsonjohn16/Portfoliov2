@@ -5,7 +5,7 @@ import { connect, makeSite, makeUser, tag } from "./world.mjs";
 import { Template } from "../../src/models/template.model.js";
 
 const dir = "src/components/templates";
-const photo = "/logo.png"; // any image: outside addresses are replaced in the browser
+const photo = "/robot.png"; // any picture that ships with the app
 const full = (name) => ({
   title: `${name} site`,
   profile: { name: "Asha Verma", headline: "Product Designer", tagline: "Calm tools for busy people", avatar: photo, location: "Pune, India", email: "asha@example.test", phone: "+91 00000 00000", website: "https://example.test", availability: "Open to work", languages: [{ name: "Hindi", level: "Native" }] },

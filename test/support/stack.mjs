@@ -21,7 +21,8 @@ if (process.argv[2] === "build") {
 } else {
   startMailbox();
   startFakes();
-  const app = run(["start", "-H", "127.0.0.1"], {
+  // "-H localhost" as on the live server: with another name, subdomain requests take a different path inside Next.
+  const app = run(["start", "-H", "localhost"], {
     NODE_OPTIONS: `--require ${JSON.stringify(path.resolve("test/support/offline.cjs"))}`,
   });
   app.on("exit", (code) => process.exit(code ?? 1));
