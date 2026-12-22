@@ -26,6 +26,9 @@ export function buildPortfolioMetadata(portfolio, pageUrl, protocol, effectiveHo
     ? `${protocol}://${effectiveHost}${ogImageUrl}`
     : ogImageUrl;
 
+  // "Unlisted" and "private" sites stay reachable by link but out of search results.
+  const listed = (portfolio.visibility ?? "public") === "public";
+
   return {
     metadataBase: new URL(`${protocol}://${effectiveHost}`),
 
@@ -73,9 +76,9 @@ export function buildPortfolioMetadata(portfolio, pageUrl, protocol, effectiveHo
 
     // ── Robots ───────────────────────────────────────────────────
     robots: {
-      index: true,
-      follow: true,
-      googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large" },
+      index: listed,
+      follow: listed,
+      googleBot: { index: listed, follow: listed, "max-snippet": -1, "max-image-preview": "large" },
     },
 
     // ── Canonical ────────────────────────────────────────────────

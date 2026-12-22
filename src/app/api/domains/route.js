@@ -112,8 +112,12 @@ export async function POST(request) {
     const subdomainDomain = await Domain.findOne({ portfolioId, type: "subdomain" }).select("slug").lean();
     const portfolioSlug = subdomainDomain?.slug ?? "";
 
-    // Check if domain is already taken
-    const existing = await Domain.findOne({ domain: normalizedDomain });
+    // Taken when someone proved they own it, or by this account. An unproven claim
+    // by a stranger must not lock the real owner out.
+    const existing = await Domain.findOne({
+      domain: normalizedDomain,
+      $or: [{ verified: true }, { userId }],
+    });
     if (existing) {
       return NextResponse.json({ error: "This domain is already connected." }, { status: 409 });
     }
