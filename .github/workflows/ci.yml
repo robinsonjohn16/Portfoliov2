@@ -29,7 +29,13 @@ jobs:
     # A pull request from this repository was already tested by its push.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
+    name: test (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each part gets its own machine and its own database. More templates later: add a browser part and raise the 3 below.
+        part: [app, browser 1, browser 2, browser 3]
     services:
       mongo:
         image: mongo:7
@@ -46,6 +52,7 @@ jobs:
             test/package-lock.json
       - run: npm ci && npm ci --prefix test
       - name: Rules and templates
+        if: matrix.part == 'app'
         run: npm test
       - uses: actions/cache@v6
         with:
@@ -59,18 +66,22 @@ jobs:
           npm run test:start > app.log 2>&1 &
           timeout 60 bash -c 'until curl -sf http://localhost:3105/api/pricing > /dev/null; do sleep 1; done'
       - name: Access, payments and sites
+        if: matrix.part == 'app'
         run: npm run test:app
       - name: Browser
+        if: matrix.part != 'app'
+        env:
+          PART: ${{ matrix.part }}
         run: |
           cd test && npx playwright install --with-deps --only-shell chromium && cd ..
-          npm run test:browser
+          npm run test:browser -- --shard="${PART#browser }/3"
       - name: App log
         if: failure()
         run: tail -n 300 app.log
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-report
+          name: report ${{ matrix.part }}
           path: test/report
           if-no-files-found: ignore
           retention-days: 7

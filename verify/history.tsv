@@ -1,0 +1,5 @@
+ts	id	event	commit	hash	note	result
+2026-12-22T20:02:31Z	site-access	add	3a4294d	bc0a25b9068305e3	A trial customer's site is live before the trial end date and not after it; a paying customer's site is live	unchecked
+2026-12-22T20:02:32Z	site-address	add	3a4294d	b47b929bcf9e94e4	A site name is only accepted when it is a valid, unreserved DNS label, and only hosts under our own domain are read as subdomains	unchecked
+2026-12-22T20:02:33Z	site-access	run	3a4294d	bc0a25b9068305e3	exit 0, 5.9 s	holds
+2026-12-22T20:02:39Z	site-address	run	3a4294d	b47b929bcf9e94e4	exit 0, 3.5 s	holds

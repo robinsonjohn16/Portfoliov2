@@ -6,8 +6,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0, // a flaky test should be fixed, not hidden
   fullyParallel: true,
-  workers: process.env.CI ? 4 : 1,
-  timeout: 60_000,
+  workers: process.env.CI ? 2 : 1,
+  timeout: 90_000,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "report" }]] : "list",
   outputDir: "results",
   use: {

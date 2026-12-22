@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { FAKES, appEnv } from "../support/env.mjs";
 import { DAY, connect, mailTo, makeUser, signedIn, tag, until, visitor } from "../support/world.mjs";
 import { User } from "../../src/models/user.model.js";
-import { Invoice } from "../../src/models/invoice.model.js";
+import { Invoice } from "@/models/invoice.model";
+import { createPaidInvoice } from "@/lib/payment-fulfilment";
 
 const now = () => Math.floor(Date.now() / 1000);
 const hmac = (text, secret) => createHmac("sha256", secret).update(text).digest("hex");
@@ -83,6 +84,14 @@ describe("payments", () => {
     expect(await invoices(user)).toHaveLength(1);
     expect((await load(user)).trialEndsAt).toEqual(after.trialEndsAt);
     expect(await mailTo(user.email)).toHaveLength(1);
+  });
+
+  it("the database itself refuses a second invoice when two messages race", async () => {
+    const user = await makeUser("racer");
+    const paymentId = `pay_${tag()}`;
+    const made = await Promise.all(Array.from({ length: 10 }, () => createPaidInvoice({ userId: user._id, user, period: "1m", paymentId, amount: 14900 })));
+    expect(made.filter(Boolean)).toHaveLength(1);
+    expect(await invoices(user)).toHaveLength(1);
   });
 
   it("the plan comes from our order, not from what the browser wrote on the payment", async () => {

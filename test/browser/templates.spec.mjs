@@ -1,4 +1,7 @@
-/** Opens every template found in the source, with a full and an almost empty profile, on a computer and a phone. */
+/**
+ * Opens every template found in the source, with a full and an almost empty profile, on a computer and a phone.
+ * The phone runs all animations. The computer asks for less motion: large 3D scenes are too slow without a graphics card.
+ */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { stayLocal } from "./local.mjs";
@@ -9,7 +12,7 @@ const known = JSON.parse(readFileSync("test/known-issues.json", "utf8")).templat
 for (const { name, kind, url } of sites) {
   for (const [screen, viewport] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     test(`${name}, ${kind} profile, ${screen}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: screen === "phone" ? "reduce" : "no-preference" });
+      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: screen === "phone" ? "no-preference" : "reduce" });
       const page = await context.newPage();
       await stayLocal(context);
       const errors = [];
@@ -20,7 +23,7 @@ for (const { name, kind, url } of sites) {
       if (known[name]) {
         // Only this exact fault is excused. When it no longer shows, the page must pass everything below.
         const excused = () => errors.some((e) => e.includes(known[name].error));
-        for (let i = 0; i < 100 && !excused(); i++) await page.waitForTimeout(100);
+        for (let i = 0; i < 80 && !excused(); i++) await page.waitForTimeout(500);
         if (excused()) return test.info().annotations.push({ type: "known fault", description: known[name].why });
       }
       await expect.poll(() => page.evaluate(() => /asha/i.test(document.body.innerText)), { message: "the person's name shows on the page", timeout: 20_000 }).toBe(true);
