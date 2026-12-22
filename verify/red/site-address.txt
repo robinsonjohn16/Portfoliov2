@@ -1,0 +1,37 @@
+# made by 100x verify mutate
+# command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
+# defect: src/lib/slug-helpers.js:2 word: "dashboard" becomes "signup"
+# exit: 1
+# digest: f1103a742e7ef765
+FAIL  site-address. a planted defect made the check fail at src/lib/slug-helpers.js:2: word: "dashboard" becomes "signup" (exit 1)
+RUN  v4.1.12 <project>
+
+ ❯ |unit| test/unit/rules.test.js (8 tests | 1 failed) 87ms
+     × are cleaned up, and reserved or impossible names are refused 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| test/unit/rules.test.js > site addresses > are cleaned up, and reserved or impossible names are refused
+AssertionError: dashboard: expected 'dashboard' to be null
+
+- Expected:
+null
+
++ Received:
+"dashboard"
+
+ ❯ test/unit/rules.test.js:56:155
+     54|     expect(normalizeSlug("  Jane Doe ")).toBe("janedoe");
+     55|     expect(normalizeSlug("jane-doe_1!")).toBe("jane-doe1");
+     56|     for (const bad of ["", null, 5, "-jane", "jane-", "a".repeat(64), …
+       |                                                                                                                                                           ^
+     57|   });
+     58|   it("are read from the host name, and look-alike hosts are not ours",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed | 1 expected fail (8)
+   Start at  20:14:07
+   Duration  2.68s (transform 451ms, setup 0ms, import 1.51s, tests 87ms, environment 0ms)

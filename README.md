@@ -2,7 +2,7 @@
 
 ## Automatic tests
 
-Every push runs the tests on GitHub (`.github/workflows/ci.yml`, about 4 minutes). When `main` fails, GitHub opens an issue for the repository owner. Do not merge a branch with a red cross.
+Every push runs the tests on GitHub (`.github/workflows/ci.yml`, about 4 minutes, free for a public repository). When `main` fails, GitHub opens an issue for the repository owner. Do not merge a branch with a red cross.
 
 What is tested:
 - **Access.** Every API route is found in the source and tried without a login, as an ordinary customer and as another customer. A new route that takes an id fails until it is added to `test/app/access.test.js`.

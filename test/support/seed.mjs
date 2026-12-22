@@ -23,6 +23,12 @@ const full = (name) => ({
   contactForm: { isEnabled: true, fields: [{ id: "name", type: "text", label: "Your name", required: true, order: 0 }, { id: "email", type: "email", label: "Email", required: true, order: 1 }] },
 });
 
+/** True when the template draws a 3D scene, in its own folder or in the shared folder of the same name. */
+const is3D = (name) =>
+  [`${dir}/${name}`, `src/components/${name}`].filter(existsSync).some((folder) =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((f) => /\.[jt]sx?$/.test(f)).some((f) => /from ["'](three|@react-three\/)/.test(readFileSync(`${folder}/${f}`, "utf8")))
+  );
+
 await connect();
 const user = await makeUser("templates");
 const run = tag();
@@ -34,9 +40,9 @@ for (const [i, name] of names.entries()) {
   const template = await Template.findOneAndUpdate({ machineName: name }, { $set: { name, order: i, defaultCustomization, customizationFields, colorPresets, isDarkMode } }, { upsert: true, new: true });
   for (const [kind, fields] of [["full", full(name)], ["empty", { profile: { name: "Asha Verma" } }]]) {
     const { host } = await makeSite(user, `t${i}-${kind}-${run}`, { templateId: template._id, ...fields });
-    sites.push({ name, kind, url: `http://${host}/` });
+    sites.push({ name, kind, heavy: is3D(name), url: `http://${host}/` });
   }
 }
 writeFileSync("test/.sites.json", JSON.stringify(sites));
-console.log(`${names.length} templates, ${sites.length} sites`);
+console.log(`${names.length} templates, ${sites.length} sites. With a 3D scene: ${[...new Set(sites.filter((x) => x.heavy).map((x) => x.name))].join(", ")}`);
 await mongoose.disconnect();

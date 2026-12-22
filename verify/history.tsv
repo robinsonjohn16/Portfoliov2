@@ -3,3 +3,9 @@ ts	id	event	commit	hash	note	result
 2026-12-22T20:02:32Z	site-address	add	3a4294d	b47b929bcf9e94e4	A site name is only accepted when it is a valid, unreserved DNS label, and only hosts under our own domain are read as subdomains	unchecked
 2026-12-22T20:02:33Z	site-access	run	3a4294d	bc0a25b9068305e3	exit 0, 5.9 s	holds
 2026-12-22T20:02:39Z	site-address	run	3a4294d	b47b929bcf9e94e4	exit 0, 3.5 s	holds
+2026-12-22T20:09:18Z	site-access	amend	b58cbcd	bc0a25b9068305e3	was {"property":"A trial customer's site is live before the trial end date and not after it; a paying customer's site is live","covers":"src/lib/plans.js","command":"test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js","level":"sampled"} evidence: same check; installs the test tools when a fresh copy has none	unchecked
+2026-12-22T20:09:19Z	site-address	amend	b58cbcd	b47b929bcf9e94e4	was {"property":"A site name is only accepted when it is a valid, unreserved DNS label, and only hosts under our own domain are read as subdomains","covers":"src/lib/slug-helpers.js","command":"test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js","level":"sampled"} evidence: same check; installs the test tools when a fresh copy has none	unchecked
+2026-12-22T20:09:53Z	site-access	mutate	b58cbcd	bc0a25b9068305e3	killed 4, survived 4, invalid 0. 8 planted of 234 possible, seed 1. Report in verify/mutation/site-access.txt	killed 4 of 8
+2026-12-22T20:13:34Z	site-access	run	b58cbcd	bc0a25b9068305e3	exit 0, 10.2 s	holds
+2026-12-22T20:13:44Z	site-address	run	b58cbcd	b47b929bcf9e94e4	exit 0, 12.8 s	holds
+2026-12-22T20:14:47Z	site-address	mutate	b58cbcd	b47b929bcf9e94e4	killed 2, survived 8, invalid 0. 10 planted of 236 possible, seed 1. Report in verify/mutation/site-address.txt	killed 2 of 10

@@ -1,6 +1,6 @@
 /**
  * Opens every template found in the source, with a full and an almost empty profile, on a computer and a phone.
- * The phone runs all animations. The computer asks for less motion: large 3D scenes are too slow without a graphics card.
+ * 3D scenes are asked for less motion, because fully animated they are too slow without a graphics card.
  */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
@@ -9,10 +9,10 @@ import { stayLocal } from "./local.mjs";
 const sites = JSON.parse(readFileSync("test/.sites.json", "utf8"));
 const known = JSON.parse(readFileSync("test/known-issues.json", "utf8")).templatePages;
 
-for (const { name, kind, url } of sites) {
+for (const { name, kind, heavy, url } of sites) {
   for (const [screen, viewport] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     test(`${name}, ${kind} profile, ${screen}`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: screen === "phone" ? "no-preference" : "reduce" });
+      const context = await browser.newContext({ viewport, isMobile: screen === "phone", hasTouch: screen === "phone", reducedMotion: heavy ? "reduce" : "no-preference" });
       const page = await context.newPage();
       await stayLocal(context);
       const errors = [];

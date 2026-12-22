@@ -1,6 +1,6 @@
 /** The rules that decide money, access and addresses, checked without a database. */
 import { describe, expect, it } from "vitest";
-import { PERIODS, PLAN_PRICES, formatAmount, hasActiveAccess, periodEndDate, periodSavingsPercent } from "@/lib/plans";
+import { PERIODS, PERIOD_LABELS, PLAN_PRICES, formatAmount, hasActiveAccess, periodEndDate, periodSavingsPercent } from "@/lib/plans";
 import { evaluatePublishAccess } from "@/lib/trial";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { extractSubdomain } from "@/proxy";
@@ -21,6 +21,7 @@ describe("prices", () => {
     expect(PERIODS.map(periodSavingsPercent)).toEqual([0, 22, 33, 44]);
   });
   it("buy the number of months on the label", () => {
+    expect(PERIODS.map((p) => PERIOD_LABELS[p])).toEqual(["1 month", "3 months", "6 months", "12 months"]);
     const from = new Date("2026-01-15T10:00:00Z");
     expect(PERIODS.map((p) => periodEndDate(p, from).toISOString().slice(0, 10))).toEqual(["2026-02-15", "2026-04-15", "2026-07-15", "2027-01-15"]);
     expect(from.toISOString()).toBe("2026-01-15T10:00:00.000Z");
