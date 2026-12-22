@@ -10,6 +10,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { getPublishAccessForUserId } from "@/lib/trial";
 import { activePortfolioFilter } from "@/lib/portfolio-soft-delete";
+import { isSubdomainContested } from "@/lib/claim-subdomain";
 
 function isValidObjectId(v) {
   return v && typeof v === "string" && v.length === 24 && /^[a-f0-9]{24}$/i.test(v);
@@ -200,6 +201,29 @@ export async function POST(request) {
       isPrimary: true,
       verified: true,
     });
+
+    // Parallel requests can all pass the checks above, so look again now that this
+    // one is stored, and undo it if another got in.
+    const secondSite = await Portfolio.exists({
+      userId,
+      ...activePortfolioFilter,
+      _id: { $ne: portfolio._id },
+    });
+    const contested = !secondSite && (await isSubdomainContested(domainStr, portfolio._id));
+    if (secondSite || contested) {
+      await Domain.deleteMany({ portfolioId: portfolio._id });
+      await Portfolio.deleteOne({ _id: portfolio._id });
+      return NextResponse.json(
+        secondSite
+          ? {
+              error: "You already have a portfolio. Edit your existing one instead of creating a new one.",
+              code: "PORTFOLIO_EXISTS",
+              portfolioId: secondSite._id.toString(),
+            }
+          : { error: "That subdomain is already taken. Try another name.", code: "SLUG_TAKEN" },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

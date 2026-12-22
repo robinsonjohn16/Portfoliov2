@@ -12,6 +12,7 @@ import { normalizeSlug } from "@/lib/slug-helpers";
 import { APP_CONFIG } from "@/lib/config";
 import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
 import { getPublishAccessForUserId } from "@/lib/trial";
+import { claimSubdomain } from "@/lib/claim-subdomain";
 
 const SECTION_KEYS = [
   "profile", "about", "skills", "experience", "education", "projects",
@@ -157,15 +158,14 @@ export async function PATCH(request, { params }) {
         if (currentSlug) {
           staleCacheKeys.push(currentSlug, subdomainDomain?.domain, `${currentSlug}.${rootHost}`);
         }
-        // Upsert: a portfolio restored without its subdomain has no record yet.
-        await Domain.updateOne(
-          { portfolioId: id, type: "subdomain" },
-          {
-            $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug },
-            $setOnInsert: { userId: portfolio.userId, isPrimary: true, verified: true },
-          },
-          { upsert: true }
-        );
+        const claimed = await claimSubdomain({
+          portfolioId: id,
+          userId: portfolio.userId,
+          slug: newSlug,
+          rootHost,
+          current: subdomainDomain,
+        });
+        if (!claimed) return apiError("A portfolio with this URL slug already exists.", 409);
       }
     } else if (SECTION_KEYS.includes(sectionKey)) {
       if (sectionKey === "customization") {
