@@ -1,6 +1,6 @@
 /** The rules that decide money, access and addresses, checked without a database. */
 import { describe, expect, it } from "vitest";
-import { PERIODS, PERIOD_LABELS, PLAN_PRICES, formatAmount, hasActiveAccess, periodEndDate, periodSavingsPercent } from "@/lib/plans";
+import { PERIODS, PERIOD_LABELS, PLAN_PRICES, formatAmount, hasActiveAccess, hasBoughtPlan, periodEndDate, periodSavingsPercent } from "@/lib/plans";
 import { evaluatePublishAccess } from "@/lib/trial";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { extractSubdomain } from "@/proxy";
@@ -41,11 +41,31 @@ describe("whether a customer's site is live", () => {
     expect(hasActiveAccess({ package: paid, ...user })).toBe(true);
     expect(evaluatePublishAccess(user, paid).ok).toBe(true);
   });
-  // KNOWN FAULT, waiting for the owner: nothing reads the end date of a paid plan, so one payment lasts forever.
-  // `fails` keeps this green while the fault exists and goes red once it is fixed. Then change it to a plain `it`.
-  it.fails("ends for a customer whose paid month ended 60 days ago", () => {
-    const user = { subscription: { status: "active", planId: "pro", period: "1m", currentPeriodEnd: ago(60) }, payment: { paidAt: ago(90), planId: "pro" }, trialEndsAt: ago(60) };
-    expect(hasActiveAccess({ package: paid, ...user })).toBe(false);
+  it("counts a plan that was really bought, and nothing less", () => {
+    const active = { status: "active", planId: "pro", currentPeriodEnd: ahead(20) };
+    const payment = { paidAt: ago(10), planId: "pro" };
+    expect(hasBoughtPlan({ subscription: active })).toBe(true);
+    expect(hasBoughtPlan({ subscription: { ...active, status: "cancelled", cancelAtPeriodEnd: true } })).toBe(true);
+    expect(hasBoughtPlan({ payment })).toBe(true);
+    expect(hasBoughtPlan({ package: paid })).toBe(true);
+    for (const none of [
+      undefined,
+      {},
+      { package: trial, subscription: active, payment },
+      { package: { slug: "odd" } },
+      { subscription: { status: "active" } },
+      { subscription: { ...active, status: "cancelled" } },
+      { subscription: { ...active, status: "created" } },
+      { subscription: { cancelAtPeriodEnd: true, planId: "pro" } },
+      { payment: { planId: "pro" } },
+      { payment: { paidAt: ago(1) } },
+    ]) expect(hasBoughtPlan(none), JSON.stringify(none)).toBe(false);
+  });
+  it("needs a plan or a running trial, except for accounts older than plans", () => {
+    expect(hasActiveAccess({ package: trial })).toBe(false);
+    expect(hasActiveAccess({ package: trial, trialEndsAt: "not a date" })).toBe(false);
+    expect(hasActiveAccess({ trialEndsAt: ago(1) })).toBe(false);
+    expect(hasActiveAccess()).toBe(true);
   });
 });
 

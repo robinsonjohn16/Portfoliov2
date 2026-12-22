@@ -1,92 +1,37 @@
 # made by 100x verify mutate
 # command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
-# defect: src/lib/plans.js:13 word: "1m" becomes "6m"
+# defect: src/lib/plans.js:98 compare: === becomes !==
 # exit: 1
-# digest: 61caf0976cd2c16d
-FAIL  site-access. a planted defect made the check fail at src/lib/plans.js:13: word: "1m" becomes "6m" (exit 1)
+# digest: f76acd278387e580
+FAIL  site-access. a planted defect made the check fail at src/lib/plans.js:98: compare: === becomes !== (exit 1)
 RUN  v4.1.12 <project>
 
- ❯ |unit| test/unit/rules.test.js (9 tests | 3 failed) 114ms
-     × are the agreed amounts. A price change must be made here too, on purpose 26ms
-     × show as rupees, and longer plans save more 45ms
-     × buy the number of months on the label 5ms
+ ❯ |unit| test/unit/rules.test.js (10 tests | 1 failed) 75ms
+     × counts a plan that was really bought, and nothing less 26ms
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 
- FAIL  |unit| test/unit/rules.test.js > prices > are the agreed amounts. A price change must be made here too, on purpose
-AssertionError: expected [ '1m', '3m', '6m', '12m' ] to deeply equal [ '6m', '3m', '6m', '12m' ]
+ FAIL  |unit| test/unit/rules.test.js > whether a customer's site is live > counts a plan that was really bought, and nothing less
+AssertionError: expected false to be true // Object.is equality
 
 - Expected
 + Received
 
-  [
--   "6m",
-+   "1m",
-    "3m",
-    "6m",
-    "12m",
-  ]
+- true
++ false
 
- ❯ test/unit/rules.test.js:17:38
-     15|   it("are the agreed amounts. A price change must be made here too, on…
-     16|     expect(PLAN_PRICES).toEqual({ "1m": 14900, "3m": 34900, "6m": 5990…
-     17|     expect(Object.keys(PLAN_PRICES)).toEqual(PERIODS);
-       |                                      ^
-     18|   });
-     19|   it("show as rupees, and longer plans save more", () => {
+ ❯ test/unit/rules.test.js:47:53
+     45|     const active = { status: "active", planId: "pro", currentPeriodEnd…
+     46|     const payment = { paidAt: ago(10), planId: "pro" };
+     47|     expect(hasBoughtPlan({ subscription: active })).toBe(true);
+       |                                                     ^
+     48|     expect(hasBoughtPlan({ subscription: { ...active, status: "cancell…
+     49|     expect(hasBoughtPlan({ payment })).toBe(true);
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
-
- FAIL  |unit| test/unit/rules.test.js > prices > show as rupees, and longer plans save more
-AssertionError: expected [ 33, 22, 33, 44 ] to deeply equal [ +0, 22, 33, 44 ]
-
-- Expected
-+ Received
-
-  [
--   0,
-+   33,
-    22,
-    33,
-    44,
-  ]
-
- ❯ test/unit/rules.test.js:21:47
-     19|   it("show as rupees, and longer plans save more", () => {
-     20|     expect(formatAmount(14900)).toBe("₹149.00");
-     21|     expect(PERIODS.map(periodSavingsPercent)).toEqual([0, 22, 33, 44]);
-       |                                               ^
-     22|   });
-     23|   it("buy the number of months on the label", () => {
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
-
- FAIL  |unit| test/unit/rules.test.js > prices > buy the number of months on the label
-AssertionError: expected [ '6 months', '3 months', …(2) ] to deeply equal [ '1 month', '3 months', …(2) ]
-
-- Expected
-+ Received
-
-  [
--   "1 month",
-+   "6 months",
-    "3 months",
-    "6 months",
-    "12 months",
-  ]
-
- ❯ test/unit/rules.test.js:24:50
-     22|   });
-     23|   it("buy the number of months on the label", () => {
-     24|     expect(PERIODS.map((p) => PERIOD_LABELS[p])).toEqual(["1 month", "…
-       |                                                  ^
-     25|     const from = new Date("2026-01-15T10:00:00Z");
-     26|     expect(PERIODS.map((p) => periodEndDate(p, from).toISOString().sli…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 
 
  Test Files  1 failed (1)
-      Tests  3 failed | 5 passed | 1 expected fail (9)
-   Start at  20:20:13
-   Duration  1.94s (transform 267ms, setup 0ms, import 1.04s, tests 114ms, environment 2ms)
+      Tests  1 failed | 9 passed (10)
+   Start at  20:27:51
+   Duration  1.89s (transform 201ms, setup 0ms, import 999ms, tests 75ms, environment 0ms)

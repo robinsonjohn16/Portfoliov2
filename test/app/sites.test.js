@@ -32,8 +32,7 @@ describe("sites", () => {
     }
   });
 
-  // KNOWN FAULT, waiting for the owner: a customer's own domain never opens, because portfolio-resolve.js looks it up as a subdomain.
-  // Fixing it also needs proof that the customer owns the domain. `fails` goes red once it is fixed. Then change it to a plain `it`.
+  // KNOWN FAULT: a customer's own domain does not open yet. `fails` goes red once it is fixed. Then change it to a plain `it`.
   it.fails("a customer's own domain opens their site", async () => {
     const user = await makeUser("custom");
     const slug = `own-${tag()}`;

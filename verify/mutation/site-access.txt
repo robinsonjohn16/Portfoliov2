@@ -1,11 +1,16 @@
 $ (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
 mutate site-access
-files src/lib/plans.js
-planted 8 of 234 possible edits (sampled, seed 1, at most 8).
-killed    8. The check failed on a planted defect.
-survived  0. The check passed with the defect in place.
+files src/lib/plans.js (lines 97 to 136)
+planted 20 of 42 possible edits (sampled, seed 1, at most 20).
+killed    19. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     8 of 8 caught of the defects that ran, 100%.
+score     19 of 20 caught of the defects that ran, 95%.
+
+survivors. Each is a defect the check did not notice.
+  src/lib/plans.js:118  boolean: false becomes true
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
 What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
 A count is about the defects planted and says nothing about the ones that were not.
@@ -13,11 +18,23 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    src/lib/plans.js:13  word: "1m" becomes "6m". exit 1
-  killed    src/lib/plans.js:13  word: "3m" becomes "en-IN". exit 1
-  killed    src/lib/plans.js:13  word: "12m" becomes "INR". exit 1
-  killed    src/lib/plans.js:16  word: "3m" becomes "1m". exit 1
-  killed    src/lib/plans.js:16  word: "3m" becomes "6m". exit 1
-  killed    src/lib/plans.js:16  word: "6m" becomes "pro". exit 1
-  killed    src/lib/plans.js:16  word: "12m" becomes "3m". exit 1
-  killed    src/lib/plans.js:55  number: 100 becomes 101. exit 1
+  killed    src/lib/plans.js:98  compare: === becomes !==. exit 1
+  killed    src/lib/plans.js:98  boolean: true becomes false. exit 1
+  killed    src/lib/plans.js:101  condition: (status === "active" || (status === "cancelled" && subscription?.cancelAtPeriodEnd)) &&... becomes true. exit 1
+  killed    src/lib/plans.js:102  operand: delete (status === "active" || (status === "cancelled" && subscription?.cancelAtPeriodEnd)) &&. exit 1
+  killed    src/lib/plans.js:102  operand: delete && subscription?.planId. exit 1
+  killed    src/lib/plans.js:102  word: "cancelled" becomes "active". exit 1
+  killed    src/lib/plans.js:105  boolean: true becomes false. exit 1
+  killed    src/lib/plans.js:108  condition: payment?.paidAt && payment?.planId becomes false. exit 1
+  killed    src/lib/plans.js:108  operand: delete payment?.paidAt &&. exit 1
+  killed    src/lib/plans.js:108  operand: delete && payment?.planId. exit 1
+  killed    src/lib/plans.js:111  condition: pkg && pkg.isTrial === false becomes true. exit 1
+  killed    src/lib/plans.js:111  condition: pkg && pkg.isTrial === false becomes false. exit 1
+  killed    src/lib/plans.js:111  compare: === becomes !==. exit 1
+  killed    src/lib/plans.js:111  boolean: true becomes false. exit 1
+  killed    src/lib/plans.js:113  boolean: false becomes true. exit 1
+  survived  src/lib/plans.js:118  boolean: false becomes true
+  killed    src/lib/plans.js:128  condition: hasBoughtPlan({ package: pkg, subscription, payment }) becomes true. exit 1
+  killed    src/lib/plans.js:128  boolean: true becomes false. exit 1
+  killed    src/lib/plans.js:130  condition: trialEndsAt becomes false. exit 1
+  killed    src/lib/plans.js:132  logic: && becomes ||. exit 1

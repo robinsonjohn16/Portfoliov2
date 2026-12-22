@@ -86,10 +86,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # A red main opens an issue assigned to the repository owner, so GitHub notifies them.
+  # A red main, or one stopped by its time limit ("cancelled"), opens an issue assigned to the repository owner, so GitHub notifies them.
   notify:
     needs: [lint, test]
-    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(needs.*.result, 'failure')
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-24.04
     permissions:
       issues: write

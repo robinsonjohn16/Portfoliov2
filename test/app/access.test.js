@@ -30,8 +30,8 @@ const PUBLIC = {
   "GET /api/stats/creators": 200,
   "POST /api/portfolios/[id]/contact-form/submissions": 404,
 };
-/** NextAuth's own route. Every test that signs in goes through it. */
-const routes = findRoutes().filter((r) => !r.url.includes("[..."));
+/** All but NextAuth's own route, which every test that signs in goes through. */
+const routes = findRoutes().filter((r) => r.url !== "/api/auth/[...nextauth]");
 const isAdmin = (r) => r.url.startsWith("/api/admin/");
 const failures = (rows) => rows.filter(Boolean).join("\n");
 
@@ -176,8 +176,8 @@ describe("access to every API route", () => {
   });
 
   it("a customer cannot make themselves admin, paid or verified through their own profile", async () => {
-    const extra = { name: "Still me", role: "admin", packageId: NO_ID, aiTokens: 9999, trialEndsAt: "2099-01-01", subscription: { status: "active" }, payment: { paidAt: "2026-01-01" } };
-    const pick = async () => User.findById(stranger.user._id).select("role packageId aiTokens trialEndsAt subscription payment").lean();
+    const extra = { name: "Still me", role: "admin", packageId: NO_ID, aiTokens: 9999, trialEndsAt: "2099-01-01", subscription: { status: "active" }, payment: { paidAt: "2026-01-01" }, emailVerified: "2020-01-01T00:00:00.000Z" };
+    const pick = async () => User.findById(stranger.user._id).select("role packageId aiTokens trialEndsAt subscription payment emailVerified").lean();
     const before = await pick();
     expect((await stranger.browser.request("PATCH", "/api/user/me", extra)).status).toBe(200);
     await stranger.browser.request("PATCH", `/api/portfolios/${stranger.portfolio}`, { title: "Mine", userId: String(owner.user._id) });
