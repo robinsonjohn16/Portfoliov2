@@ -104,7 +104,9 @@ const ownSrc = fs.readFileSync(files.template, "utf8");
 const kitFile = path.join(root, "src", "components", "template-kit", "index.tsx");
 const usesKit = /from ["']@\/components\/template-kit["']/.test(ownSrc);
 const src = usesKit
-  ? ownSrc.replace(/<Sec id="([a-z]+)"/g, '<Sec id="$1" data-section="$1"') + fs.readFileSync(kitFile, "utf8")
+  ? `${ownSrc}${fs.readFileSync(kitFile, "utf8")}`
+      .replace(/<Sec id="([a-z]+)"/g, '<Sec id="$1" data-section="$1"')
+      .replace(/make\("([a-z]+)"/g, '$& id="$1" data-section="$1"')
   : ownSrc;
 const pageSrc = files.page ? fs.readFileSync(files.page, "utf8") : "";
 const previewSrc = files.preview ? fs.readFileSync(files.preview, "utf8") : "";

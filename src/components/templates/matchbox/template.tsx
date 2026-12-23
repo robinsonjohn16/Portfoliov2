@@ -35,7 +35,7 @@ const CSS = `
 .matchbox .medal svg{position:absolute;inset:0;width:100%;height:100%}
 .matchbox .medal .face{position:absolute;inset:17%;border-radius:50%;overflow:hidden;background:var(--cardBackground);display:grid;place-items:center;font-size:7rem;color:var(--primary);border:5px solid var(--text)}
 .matchbox .medal img{width:100%;height:100%;object-fit:cover;filter:contrast(1.12) saturate(1.2)}
-.matchbox .side{font-weight:600;font-size:clamp(1.05rem,1.35vw,1.3rem);line-height:1.35;color:var(--text)}
+.matchbox .side{background:var(--cardBackground);border:3px solid var(--text);box-shadow:inset 0 0 0 5px var(--cardBackground),inset 0 0 0 7px var(--primary);padding:1.5rem 1.3rem;font-weight:600;font-size:clamp(1.05rem,1.35vw,1.3rem);line-height:1.35;color:var(--text)}
 .matchbox .side .disp{font-size:clamp(1.5rem,2.3vw,2.3rem);line-height:1.08;margin-bottom:.6rem}
 .matchbox .side .cta{display:inline-block;margin-top:.8rem}
 .matchbox .band{grid-column:1/-1;background:var(--secondary);color:var(--cardBackground);padding:.55rem 1.2rem;font-weight:600;display:flex;flex-wrap:wrap;justify-content:center;gap:.1rem 2.2rem;margin:0 calc(-1*clamp(1rem,2.4vw,2.2rem)) calc(-1*clamp(1rem,2.4vw,2.2rem))}
@@ -64,6 +64,7 @@ const CSS = `
 .matchbox .sec-about h2{color:var(--accent)}
 .matchbox .sec-about .g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:3rem 5rem;align-items:start}
 .matchbox .sec-about img{width:100%;aspect-ratio:4/5;object-fit:cover;border:12px solid var(--accent);outline:3px solid var(--text);filter:contrast(1.1) saturate(1.15)}
+.matchbox .seal{--c:var(--primary);--k:var(--accent);aspect-ratio:1;border:12px solid var(--accent);outline:3px solid var(--text);animation:none}
 .matchbox .say{font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.18;margin-bottom:1.5rem}
 .matchbox .copy{display:grid;gap:1rem;max-width:58ch;margin-bottom:1.6rem}
 .matchbox .yrs b{font-family:var(--display),serif;font-weight:400;font-size:3rem;color:var(--accent);line-height:1.2}
@@ -79,6 +80,8 @@ const CSS = `
 .matchbox .stick.hot .flame{animation:matchbox-flame 1.1s ease-in-out infinite alternate}
 @keyframes matchbox-flame{to{transform:scale(.93,1.08) skewX(3deg)}}
 .matchbox .packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1.6rem}
+.matchbox .packs .packs{gap:0}
+.matchbox .trio{background:var(--accent)}
 .matchbox .packs>*{background:var(--cardBackground);border:3px solid var(--text);box-shadow:inset 0 0 0 6px var(--cardBackground),inset 0 0 0 9px var(--primary);padding:2rem 1.8rem}
 .matchbox .packs>:nth-child(3n+2){box-shadow:inset 0 0 0 6px var(--cardBackground),inset 0 0 0 9px var(--secondary)}
 .matchbox .packs>:nth-child(3n){box-shadow:inset 0 0 0 6px var(--cardBackground),inset 0 0 0 9px var(--accent)}
@@ -174,7 +177,7 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
             <div className="copy">{d.paragraphs.map((x, i) => <p key={i}>{x}</p>)}</div>
             <Highlights d={d} /><Years d={d} /><Languages d={d} />
           </div>
-          <Pic src={d.photo} alt={d.name} />
+          {d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : <div className="seal"><Motif n={2} /></div>}
         </div>
       </Sec>
     ) : null,

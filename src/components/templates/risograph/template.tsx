@@ -19,6 +19,7 @@ const CSS = `
 .risograph .sec-hero{min-height:max(100svh,40rem);padding:0;overflow:hidden;isolation:isolate}
 .risograph .shapes{position:absolute;inset:0;width:100%;height:100%}
 .risograph .ht{position:absolute;isolation:isolate;mix-blend-mode:multiply;overflow:hidden;background:#fff}
+.risograph .ht{-webkit-mask:radial-gradient(ellipse 62% 66% at 50% 42%,#000 72%,#0000 100%);mask:radial-gradient(ellipse 62% 66% at 50% 42%,#000 72%,#0000 100%)}
 .risograph .ht .dots{position:absolute;inset:0;background:#fff;filter:contrast(14);overflow:hidden}
 .risograph .ht img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;filter:grayscale(1) brightness(.98) contrast(1.05) blur(.6px)}
 .risograph .ht .dots::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle,#000 0,#fff 72%) 0 0/7px 7px;mix-blend-mode:screen;opacity:.62;transform:rotate(22deg)}
@@ -63,7 +64,12 @@ const CSS = `
 .risograph .blob .lvl,.risograph .blob small{color:#111;font-weight:500;font-size:.85rem;justify-content:center}
 .risograph .jobs{display:grid;gap:2.6rem}
 .risograph .job{display:grid;grid-template-columns:minmax(8rem,17rem) 1fr;gap:.6rem 3rem}
-.risograph .job time{font-family:var(--display),sans-serif;font-size:clamp(1.5rem,2.6vw,2.3rem);line-height:1;color:var(--primary)}
+.risograph .job time{font-weight:800;letter-spacing:-.03em;font-size:clamp(1.6rem,2.8vw,2.5rem);line-height:1;color:var(--primary)}
+.risograph .trio>.mini:nth-child(3n+1)>.row>*{background:var(--accent)}
+.risograph .trio>.mini:nth-child(3n+2)>.row>*{background:color-mix(in srgb,var(--primary) 60%,var(--background))}
+.risograph .trio>.mini:nth-child(3n)>.row>*{background:color-mix(in srgb,var(--secondary) 26%,var(--background))}
+.risograph .trio .row{--textSecondary:var(--text);gap:0}
+.risograph .trio .row>*{padding:1.6rem;border-radius:1.8rem;margin-bottom:-.7rem;mix-blend-mode:multiply}
 .risograph .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:2.6rem 3rem}
 .risograph .sec-services{background:var(--accent);--textSecondary:var(--text)}
 .risograph .sec-services h2{text-shadow:none;color:var(--secondary)}
@@ -111,7 +117,7 @@ export function RisographTemplateView({ portfolio, customization, previewViewpor
     hero: (
       <Sec id="hero" d={d}>
         <svg className="shapes ink" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <circle cx="1010" cy="330" r="390" fill="var(--accent)" />
+          <circle cx="1010" cy="430" r="350" fill="var(--accent)" />
           <path d="M-20 0H430L-20 560Z" fill="var(--secondary)" opacity=".16" />
           {d.avatar ? null : <><circle cx="850" cy="420" r="250" fill="var(--secondary)" className="ink" /><rect x="960" y="130" width="330" height="560" rx="165" fill="var(--primary)" className="ink" /></>}
         </svg>

@@ -20,11 +20,11 @@ const CSS = `
 .vinyl .sec{padding:clamp(4rem,8vw,7rem) clamp(1rem,5vw,5rem)}
 .vinyl .sec-hero{min-height:max(100svh,42rem);padding-top:7rem;padding-bottom:3rem;overflow:hidden;display:grid;align-items:end}
 .vinyl .stage{position:absolute;inset:0;width:100%;height:100%}
-.vinyl .disc{position:absolute;width:min(56vw,92vh);aspect-ratio:1;right:-5vw;top:50%;translate:0 -50%;border-radius:50%;background:repeating-radial-gradient(circle,#17110e 0 2px,#262019 2.6px 4px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.vinyl .disc{position:absolute;width:min(52vw,84vh);aspect-ratio:1;right:-4vw;top:55%;translate:0 -50%;border-radius:50%;background:radial-gradient(circle,transparent 0 44%,rgba(255,255,255,.10) 44.3% 44.6%,transparent 45% 54%,rgba(255,255,255,.09) 54.3% 54.6%,transparent 55% 62%,rgba(255,255,255,.10) 62.3% 62.7%,transparent 63%),repeating-radial-gradient(circle,#17110e 0 2px,#2e2620 2.6px 4px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
 .vinyl .disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 6%,rgba(255,255,255,.17) 10%,transparent 15% 50%,transparent 56%,rgba(255,255,255,.13) 60%,transparent 66%);animation:vinyl-spin 9s linear infinite}
 .vinyl .still::before{animation:none}
 .vinyl .disc .lab{position:absolute;inset:31%;border-radius:50%;overflow:hidden;background:var(--primary);border:.7vw solid var(--accent)}
-.vinyl .disc .lab img{width:100%;height:100%;object-fit:cover}
+.vinyl .disc .lab img{width:100%;height:100%;object-fit:cover;filter:sepia(.45) saturate(1.5) contrast(1.05)}
 @keyframes vinyl-spin{to{rotate:360deg}}
 .vinyl .intro{position:relative;max-width:min(46rem,56vw);display:grid;gap:1.1rem;justify-items:start}
 .vinyl h1{font-size:clamp(3.6rem,10.4vw,10.5rem);line-height:.86;color:var(--cardBackground);margin-left:-.04em}
@@ -50,7 +50,7 @@ const CSS = `
 .vinyl .sec-about h2{color:var(--primary)}
 .vinyl .sec-about .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:3rem 5rem;align-items:center}
 .vinyl .arch{position:relative;aspect-ratio:4/5;border-radius:999px 999px 0 0;padding:min(5.4vw,4.6rem) min(5.4vw,4.6rem) 0;background:var(--primary);background:radial-gradient(circle at 50% 100%,transparent 0),var(--primary);box-shadow:inset 0 0 0 min(1.8vw,1.5rem) var(--primary),inset 0 0 0 min(3.6vw,3.05rem) var(--accent),inset 0 0 0 min(5.4vw,4.6rem) var(--secondary)}
-.vinyl .arch img{width:100%;height:100%;object-fit:cover;border-radius:999px 999px 0 0;position:relative}
+.vinyl .arch img{filter:sepia(.45) saturate(1.5) contrast(1.05);width:100%;height:100%;object-fit:cover;border-radius:999px 999px 0 0;position:relative}
 .vinyl .say{font-size:clamp(1.7rem,3.1vw,2.8rem);line-height:1.1;margin-bottom:1.5rem}
 .vinyl .copy{display:grid;gap:1rem;max-width:58ch;margin-bottom:1.6rem}
 .vinyl .yrs b{font-family:var(--display),serif;font-weight:400;font-size:3.2rem;line-height:1.1;color:var(--primary)}
@@ -65,6 +65,17 @@ const CSS = `
 .vinyl .track .disp{font-size:clamp(1.5rem,2.5vw,2.2rem);line-height:1.05}
 .vinyl .track time{font-weight:600;font-variant-numeric:tabular-nums}
 .vinyl .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:2.6rem 3.4rem}
+.vinyl .trio{padding-bottom:clamp(4rem,8vw,7rem)}
+.vinyl .trio>.mini{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,transparent 0 0),var(--c);display:grid;align-content:center;justify-items:center;text-align:center;padding:15%;box-shadow:0 0 0 14px #211914,0 0 0 16px #3a2e26,0 0 0 34px #211914;margin:34px;--textSecondary:currentColor}
+.vinyl .trio{gap:0;justify-items:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))}
+.vinyl .trio>.mini{width:calc(100% - 68px);max-width:27rem}
+.vinyl .trio>:nth-child(1){--c:var(--primary)}
+.vinyl .trio>:nth-child(2){--c:var(--accent);color:var(--background)}
+.vinyl .trio>:nth-child(3){--c:var(--cardBackground);color:var(--background)}
+.vinyl .trio>:nth-child(1) h2{color:var(--cardBackground)}
+.vinyl .trio>:nth-child(n+2) h2{color:inherit}
+.vinyl .mini>h2{text-align:center;margin-bottom:.8rem}
+.vinyl .mini .row{gap:.9rem}
 .vinyl .sec-services{background:var(--secondary);color:var(--cardBackground);--textSecondary:var(--cardBackground)}
 .vinyl .sec-services h2{color:var(--accent)}
 .vinyl .quote blockquote{font-size:1.4rem;line-height:1.35;font-weight:500}
@@ -77,7 +88,9 @@ const CSS = `
 .vinyl .form{--formText:var(--background);--formMuted:var(--background);--formRadius:12px;--onPrimary:var(--cardBackground)}
 @media(max-width:800px){
 .vinyl .disc{width:112vw;top:0;right:-34vw;translate:0 -4%}
-.vinyl .stage{height:60%}
+.vinyl .stage{height:46%}
+.vinyl .stage path:nth-child(n){opacity:0}
+.vinyl .sec-hero{padding-top:92vw}
 .vinyl .intro{max-width:none}
 .vinyl h1{font-size:clamp(3.4rem,18vw,6rem)}
 .vinyl .rec,.vinyl .rec:nth-child(even),.vinyl .sec-about .g,.vinyl .track{grid-template-columns:1fr}

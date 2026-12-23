@@ -112,16 +112,31 @@ export function colorVars(merged) {
   return out;
 }
 
-/** Draws the visible sections in the customer's order. */
-export function Sections({ d, map }) {
-  return <main>{d.order.map((id) => <Frag key={id}>{map[id]}</Frag>)}</main>;
+const SMALL = ["education", "credentials", "publications"];
+
+/** Draws the visible sections in the customer's order. Small neighbours share one row (`trio`). */
+export function Sections({ d, map, trioBefore = null }) {
+  const rows = [];
+  for (const id of d.order) {
+    if (!map[id]) continue;
+    const last = rows[rows.length - 1];
+    if (SMALL.includes(id) && last?.small) last.ids.push(id);
+    else rows.push({ small: SMALL.includes(id), ids: [id] });
+  }
+  return (
+    <main>
+      {rows.map((r) => (r.small ? <div className={`trio trio-${r.ids.length}`} key={r.ids[0]}>{trioBefore}{r.ids.map((id) => <Frag key={id}>{map[id]}</Frag>)}</div> : <Frag key={r.ids[0]}>{map[r.ids[0]]}</Frag>))}
+    </main>
+  );
 }
 const Frag = ({ children }) => <>{children}</>;
 
-export function Sec({ id, d, title, className = "", head, children }) {
+/** One section. `before` is drawn ahead of the heading, for edges and backdrops. */
+export function Sec({ id, d, title, className = "", before = null, children }) {
   return (
     <section id={id} data-section={id} className={`sec sec-${id} ${className}`}>
-      {title ? (head ? head(d.t(id, title)) : <h2>{d.t(id, title)}</h2>) : null}
+      {before}
+      {title ? <h2>{d.t(id, title)}</h2> : null}
       {children}
     </section>
   );
@@ -282,9 +297,9 @@ export function Thumbs({ p, view }) {
 }
 
 /** Everything a customer can enter for a project, below its title and cover. */
-export function ProjectBits({ p, view, skip = "" }) {
+export function ProjectBits({ p, view, skip = "", visit = "Visit site" }) {
   const facts = [["Client", p.client], ["Role", p.role], ["Type", p.category], ["Year", p.years]].filter(([k, v]) => v && !skip.includes(k.toLowerCase()));
-  const links = [["Visit site", p.liveUrl], ["Code", p.githubUrl], ["Watch", p.videoUrl], ["More", p.externalUrl]].filter(([, v]) => has(v));
+  const links = [[visit, p.liveUrl], ["Code", p.githubUrl], ["Watch", p.videoUrl], ["More", p.externalUrl]].filter(([, v]) => has(v));
   const tags = (p.tags || []).filter(Boolean);
   const tech = (p.technologies || []).map((t) => (typeof t === "string" ? { name: t } : t)).filter((t) => t?.name);
   return (
@@ -320,7 +335,9 @@ export function Level({ s, bar = true }) {
   const n = Number(s.level);
   if (!Number.isFinite(n)) return <span className="lvl">{s.level}</span>;
   const pct = Math.max(0, Math.min(100, n));
-  return <span className="lvl">{bar ? <i className="lvl-bar"><i style={{ width: `${pct}%` }} /></i> : null}{pct}%</span>;
+  // A template that draws the level itself passes bar={false}; the number then stays for screen readers.
+  if (!bar) return <span className="sr-only">{pct}%</span>;
+  return <span className="lvl"><i className="lvl-bar"><i style={{ width: `${pct}%` }} /></i>{pct}%</span>;
 }
 /** 0..1 strength for drawings that scale with skill. */
 export function strength(s) {
@@ -485,3 +502,45 @@ export function fitWords(text, { w = 92, ratio = 0.62, h = 60, stack = true, max
   return { fontSize: `min(${r1(w / (longest * ratio))}vw, ${r1(h / lines)}vh, ${max}vw)` };
 }
 export const words = (text) => String(text || "").trim().split(/\s+/).filter(Boolean);
+
+/** The person's own words, facts and languages, in one block. */
+export function Story({ d }) {
+  return (
+    <div className="story">
+      {has(d.about.summary) ? <p className="say">{d.about.summary}</p> : null}
+      {d.paragraphs.length ? <div className="copy">{d.paragraphs.map((x, i) => <p key={i}>{x}</p>)}</div> : null}
+      <Highlights d={d} />
+      <Years d={d} />
+      <Languages d={d} />
+    </div>
+  );
+}
+export const hasAbout = (d) => Boolean(has(d.about.summary) || d.paragraphs.length || d.about.aboutImage || d.highlights.length || d.about.yearsOfExperience);
+
+/** The shorter sections as titled lists. `titles` names them; a template replaces any it draws itself. */
+export function listSections(d, titles, { cta } = {}) {
+  const make = (id, items, Item) =>
+    items.length ? <Sec id={id} d={d} title={titles[id]} className={SMALL.includes(id) ? "mini" : ""}><div className="items">{items.map((x, i) => <Item key={i} x={x} c={x} cta={cta} />)}</div></Sec> : null;
+  return {
+    services: make("services", d.services, SvcItem),
+    education: make("education", d.education, EduItem),
+    credentials: make("credentials", credits(d), CredItem),
+    testimonials: make("testimonials", d.testimonials, Quote),
+    publications: make("publications", d.publications, PubItem),
+  };
+}
+
+/** `look`: "split" (default), "flip" (form first), "center" (one column) or "wide" (address as one huge line). */
+export function Contact({ d, title, before, children, look = "split" }) {
+  return (
+    <Sec id="contact" d={d} title={title} before={before}>
+      {children}
+      <div className={`contact-grid look-${look}`}><div className="contact-side"><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+      <Foot d={d} />
+    </Sec>
+  );
+}
+
+export function displayVars(merged) {
+  return { ...colorVars(merged), "--display": `"${merged.displayFont}"` };
+}

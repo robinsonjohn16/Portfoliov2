@@ -27,7 +27,12 @@ const CSS = `
 .monolith .avail{font-weight:600}
 .monolith .avail::before{content:"";display:inline-block;width:.7em;height:.7em;background:var(--primary);margin-right:.55em}
 .monolith h2{font-size:clamp(2.4rem,7vw,6.4rem);line-height:.9;color:var(--lit);text-shadow:${cast(18, 1.5, "var(--shade)")};margin-bottom:clamp(2.5rem,6vw,5rem)}
-.monolith .mini>h2{font-size:clamp(1.6rem,2.15vw,2.2rem);text-shadow:${cast(9, 1.3, "var(--shade)")}}
+.monolith .trio{background:var(--shade);--textSecondary:var(--text)}
+.monolith .trio>.mini{background:var(--background);padding:2rem 1.8rem 2.4rem;box-shadow:${cast(14, 1.5, "color-mix(in srgb,var(--shade),#000 45%)")}}
+.monolith .sec-services{background:var(--secondary);color:var(--accent);--textSecondary:var(--accent)}
+.monolith .sec-services .walls>*{border-color:var(--primary)}
+.monolith .sec-services :is(.svc-cta){text-decoration-color:var(--primary)}
+.monolith .mini>h2{font-size:clamp(1.4rem,1.9vw,1.9rem);letter-spacing:-.02em;text-shadow:${cast(9, 1.3, "var(--shade)")}}
 .monolith h3{font-weight:800;font-size:1.35rem;letter-spacing:-.015em;line-height:1.15}
 .monolith .slab{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.5rem 2.5rem;margin-bottom:clamp(4rem,9vw,8rem);align-items:end}
 .monolith .slab .cover{grid-column:1/9;aspect-ratio:16/10;background:var(--shade);box-shadow:${cast(22, 1.6, "var(--shade)")}}
@@ -41,6 +46,7 @@ const CSS = `
 .monolith .mass i{background:var(--lit);box-shadow:${cast(16, 1.6, "var(--shade)")}}
 .monolith .sec-about .g{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(2rem,6vw,6rem);align-items:start}
 .monolith .sec-about .g>img{width:100%;aspect-ratio:4/5;object-fit:cover;filter:grayscale(1) contrast(1.05);box-shadow:${cast(22, 1.6, "var(--shade)")}}
+.monolith .me{width:120px;height:120px;object-fit:cover;filter:grayscale(1);margin-bottom:1.6rem}
 .monolith .say{font-size:clamp(1.5rem,2.7vw,2.5rem);line-height:1.18;font-weight:700;letter-spacing:-.02em;margin-bottom:2rem}
 .monolith .copy{display:grid;gap:1.1rem;max-width:62ch;margin-bottom:2rem}
 .monolith .yrs{display:flex;align-items:baseline;gap:.8rem;margin:2rem 0 1rem}
@@ -49,8 +55,8 @@ const CSS = `
 .monolith .step{margin-left:calc(var(--i)*min(9vw,8rem));max-width:62rem;background:var(--lit);padding:1.8rem 2rem 2.2rem;display:grid;grid-template-columns:8rem 1fr;gap:1rem 2rem;box-shadow:${cast(20, 1.6, "var(--shade)")};margin-bottom:1.2rem}
 .monolith .step time{font-weight:800;font-size:1.1rem}
 .monolith .pillars{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2.2rem clamp(1rem,2.5vw,2.4rem)}
-.monolith .pillar{flex:1 1 6rem;max-width:8.5rem}
-.monolith .pillar i.p{display:block;background:var(--lit);box-shadow:${cast(16, 1.4, "var(--shade)")};margin-bottom:2.2rem}
+.monolith .pillar{flex:1 1 9rem;max-width:15rem}
+.monolith .pillar i.p{display:block;width:clamp(2.6rem,5vw,4.4rem);background:var(--lit);box-shadow:${cast(16, 1.4, "var(--shade)")};margin-bottom:2.2rem}
 .monolith .pillar b{display:block;line-height:1.2}
 .monolith .pillar small{display:block;font-size:.88rem;color:var(--textSecondary)}
 .monolith .walls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:3.2rem 3rem}
@@ -64,14 +70,18 @@ const CSS = `
 .monolith .reach{font-size:1.2rem;margin-bottom:2rem}
 .monolith .reach-mail{font-size:clamp(1.3rem,2.4vw,2rem);font-weight:800}
 .monolith .form{--cardBackground:var(--lit);--formText:var(--text);--onPrimary:var(--text)}
-.monolith .foot{margin-top:3rem}
+.monolith .sec-contact{padding-bottom:0;overflow:hidden}
+.monolith .foot{padding-bottom:1.5rem}
+.monolith .giant{font-stretch:125%;font-weight:900;text-transform:uppercase;letter-spacing:-.05em;line-height:.74;color:color-mix(in srgb,var(--text),var(--background) 22%);white-space:nowrap;margin:4rem 0 -.06em -.04em}
 @media(max-width:800px){
 .monolith .base{grid-template-columns:1fr;gap:1.2rem}
 .monolith .slab .cover,.monolith .slab .txt,.monolith .slab:nth-child(even) .cover,.monolith .slab:nth-child(even) .txt{grid-column:1/-1;order:0}
 .monolith .sec-about .g{grid-template-columns:1fr}
 .monolith .slab{column-gap:0}
 .monolith .step{grid-template-columns:1fr;margin-left:calc(var(--i)*.7rem);padding:1.4rem}
-.monolith h1{text-shadow:${cast(30, 1.4, "var(--shade)")}}
+.monolith h1{text-shadow:${cast(26, 1.3, "var(--shade)")};font-size:min(15vw,20vh)!important;letter-spacing:-.06em}
+.monolith .sec-hero{min-height:88svh}
+.monolith h1 span+span{text-align:left}
 .monolith .pillar{flex-basis:28%}
 }`;
 
@@ -95,7 +105,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
   const map = {
     hero: (
       <Sec id="hero" d={d}>
-        <h1 ref={hero} style={fitWords(d.name, { w: 88, ratio: 0.93, h: 60 })}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1>
+        <h1 ref={hero} style={fitWords(d.name, { w: 80, ratio: 0.93, h: 62 })}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1>
         <div className="base">
           <div><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}</div>
           <Available d={d} />
@@ -118,6 +128,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
         <div className="g">
           <Pic src={d.photo} alt={d.name} />
           <div>
+            {d.avatar && d.avatar !== d.photo ? <Pic src={d.avatar} alt={d.name} className="me" /> : null}
             {d.about.summary ? <p className="say">{d.about.summary}</p> : null}
             <div className="copy">{d.paragraphs.map((x, i) => <p key={i}>{x}</p>)}</div>
             <Highlights d={d} /><Years d={d} /><Languages d={d} />
@@ -127,7 +138,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
     ) : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="Load bearing">
-        <div className="pillars">{d.skills.map((s, i) => <div className="pillar" key={i}><i className="p" style={{ height: `${Math.round(strength(s) * 19)}rem` }} /><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div>
+        <div className="pillars">{d.skills.map((s, i) => <div className="pillar" key={i}><i className="p" style={{ height: `${Math.round(strength(s) * strength(s) * 22)}rem` }} /><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div>
       </Sec>
     ) : null,
     experience: d.experience.length ? (
@@ -144,6 +155,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
       <Sec id="contact" d={d} title="Contact">
         <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
         <Foot d={d} />
+        <p className="giant" aria-hidden="true" style={fitWords(d.name, { w: 92, ratio: 0.8, h: 70, stack: false })}>{d.name}</p>
       </Sec>
     ),
   };

@@ -4,17 +4,17 @@
 /** Transit: a city metro map drawn from the customer's own projects. Jobs are stops, services are lines. */
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Go, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach, Resume,
-  Sec, Sections, Shell, SkillIcon, Socials, SvcItem, XpBits, Years, colorVars, credits, span, usePortfolio, useViewer,
+  Sec, Sections, Shell, SkillIcon, Socials, SvcItem, XpBits, Years, colorVars, credits, span, strength, usePortfolio, useViewer,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const LINES = [
   { c: "var(--primary)", d: "M-40 520 H250 L400 370 H760 L900 230 H1480" },
   { c: "var(--secondary)", d: "M130 -40 V170 L330 370 H560 L720 530 H1090 L1190 630 V820" },
-  { c: "var(--accent)", d: "M-40 690 H480 L640 530 V330 L820 150 V-40" },
+  { c: "var(--accent)", d: "M-40 690 H620 L760 550 V270 L880 150 V-40" },
 ];
 // x, y, label side
-const STOPS = [[900, 230, "n"], [560, 370, "n"], [1090, 530, "n"], [330, 370, "w"], [1250, 230, "s"], [820, 150, "e"], [250, 690, "n"], [130, 170, "e"], [100, 520, "n"]];
+const STOPS = [[900, 230, "n"], [600, 370, "n"], [1090, 530, "n"], [330, 370, "w"], [1250, 230, "s"], [880, 90, "e"], [250, 690, "n"], [130, 170, "e"], [100, 520, "n"]];
 
 const CSS = `
 .transit{font-family:"Overpass",sans-serif;font-size:1.0625rem}
@@ -56,6 +56,7 @@ const CSS = `
 .transit .sec-about{background:var(--secondary);color:var(--background)}
 .transit .sec-about .g{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:3rem 5rem;align-items:start}
 .transit .sec-about img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:14px solid var(--background)}
+.transit .sec-about .me{width:110px;border-width:6px;margin-bottom:1.4rem}
 .transit .say{font-size:clamp(1.5rem,2.7vw,2.3rem);line-height:1.22;font-weight:700;margin-bottom:1.6rem}
 .transit .copy{display:grid;gap:1rem;max-width:60ch;margin-bottom:1.8rem}
 .transit .yrs b{font-size:2.4rem;font-weight:900}
@@ -63,8 +64,8 @@ const CSS = `
 .transit .job time{font-weight:800;font-size:1.2rem;padding-top:.15rem}
 .transit .job .at{color:var(--textSecondary);font-weight:600;margin-bottom:.6rem}
 .transit .zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1.2rem}
-.transit .zone{background:var(--cardBackground);border-radius:14px;padding:1.5rem;border-top:14px solid var(--c)}
-.transit .zone h3{margin-bottom:.9rem}
+.transit .zone{background:color-mix(in srgb,var(--c) 14%,var(--background));border-radius:999px 999px 14px 14px;padding:4.5rem 1.8rem 1.8rem;box-shadow:inset 0 0 0 12px var(--c)}
+.transit .zone h3{margin-bottom:1.2rem;text-align:center;font-size:1.7rem}
 .transit .zone li{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--cardBorder)}
 .transit .zone li .lvl{margin-left:auto}
 .transit .fares{display:grid;gap:0;border-top:3px solid var(--text)}
@@ -73,6 +74,18 @@ const CSS = `
 .transit .fares .svc-cta{margin:0;grid-column:-2}
 .transit .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:2.4rem 3rem}
 .transit .cards h3{font-size:1.25rem}
+.transit .trio{background:var(--cardBackground)}
+.transit .trio>.mini{background:var(--background);border-radius:16px;padding:0 0 1.6rem;overflow:hidden}
+.transit .mini>h2{color:var(--background);padding:.9rem 1.4rem 1rem;background:var(--primary);font-size:1.7rem}
+.transit .mini:nth-child(2)>h2{background:var(--secondary)}
+.transit .mini:nth-child(3)>h2{background:var(--accent);color:var(--text)}
+.transit .mini .cards{grid-template-columns:1fr;gap:1.6rem;padding:0 1.4rem 0 3.4rem;position:relative}
+.transit .mini .cards::before{content:"";position:absolute;left:1.6rem;top:.5rem;bottom:.2rem;width:8px;border-radius:9px;background:var(--text)}
+.transit .mini .cards>*{position:relative}
+.transit .mini .cards>*::before{content:"";position:absolute;left:-2.25rem;top:.2rem;width:20px;height:20px;border-radius:50%;background:var(--background);border:5px solid var(--text)}
+.transit .seg{display:flex;gap:4px;margin-left:auto}
+.transit .seg i{width:13px;height:13px;border-radius:50%;border:3px solid var(--c)}
+.transit .seg i.on{background:var(--c)}
 .transit .quote blockquote{font-size:1.25rem;line-height:1.45;font-weight:600}
 .transit .sec-testimonials{background:var(--accent);color:var(--text)}
 .transit .sec-testimonials .stars{color:var(--text)}
@@ -85,7 +98,8 @@ const CSS = `
 .transit .form{--cardBackground:var(--background);--formText:var(--text);--formRadius:10px}
 @media(max-width:800px){
 .transit .map{height:58%;inset:0 0 auto}
-.transit .map .stop text{display:none}
+.transit .map .stop text{font-size:30px;stroke-width:10px}
+.transit .map a:nth-of-type(n+4){display:none}
 .transit .sign{margin:1rem;padding:1.3rem 1.3rem 1.4rem}
 .transit .proj,.transit .job,.transit .sec-about .g,.transit .fares .svc{grid-template-columns:1fr}
 .transit .proj .cover{order:-1}
@@ -144,6 +158,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
       <Sec id="about" d={d} title="You are here">
         <div className="g">
           <div>
+            {d.avatar && d.avatar !== d.photo ? <Pic src={d.avatar} alt={d.name} className="me" /> : null}
             {d.about.summary ? <p className="say">{d.about.summary}</p> : null}
             <div className="copy">{d.paragraphs.map((x, i) => <p key={i}>{x}</p>)}</div>
             <Highlights d={d} /><Years d={d} /><Languages d={d} />
@@ -161,7 +176,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
     ) : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="Zones">
-        <div className="zones">{d.groups.map((g, i) => <div className="zone" key={g.name} style={{ "--c": col(i) }}><h3>{g.name}</h3><ul>{g.items.map((s, n) => <li key={n}><SkillIcon s={s} />{s.name}<Level s={s} /></li>)}</ul></div>)}</div>
+        <div className="zones">{d.groups.map((g, i) => <div className="zone" key={g.name} style={{ "--c": col(i) }}><h3>{g.name}</h3><ul>{g.items.map((s, n) => <li key={n}><SkillIcon s={s} />{s.name}{Number.isFinite(Number(s.level)) ? <span className="seg" aria-hidden="true">{[0.2, 0.4, 0.6, 0.8, 0.95].map((n) => <i key={n} className={strength(s) >= n ? "on" : ""} />)}</span> : null}<Level s={s} bar={false} /></li>)}</ul></div>)}</div>
       </Sec>
     ) : null,
     services: d.services.length ? <Sec id="services" d={d} title="Fares"><div className="fares">{d.services.map((x, i) => <SvcItem key={i} x={x} />)}</div></Sec> : null,
