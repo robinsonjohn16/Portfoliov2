@@ -24,7 +24,7 @@ export default async function TemplateDemoPage({ params }) {
     import(`@/components/templates/${template.machineName}/defaultPortfolio`),
   ]);
   return (
-    <SampleGuard>
+    <SampleGuard lift={template.machineName === "deskmate"}>
       <Template portfolio={defaultPortfolio} />
     </SampleGuard>
   );

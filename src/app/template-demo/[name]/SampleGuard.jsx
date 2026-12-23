@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
-const BAR = { position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 80, display: "flex", padding: 4, borderRadius: 999, background: "#111", color: "#fff", font: "600 15px/1 system-ui, sans-serif", whiteSpace: "nowrap", boxShadow: "0 4px 18px rgba(0,0,0,.35)" };
+const BAR = { position: "fixed", left: "50%", transform: "translateX(-50%)", zIndex: 80, display: "flex", padding: 4, borderRadius: 999, background: "#111", color: "#fff", font: "600 15px/1 system-ui, sans-serif", whiteSpace: "nowrap", boxShadow: "0 4px 18px rgba(0,0,0,.35)" };
 const LINK = { display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 1.1rem", borderRadius: 999, color: "inherit", textDecoration: "none" };
 
-/** Sample pages show invented people: the form sends nothing, and a small bar leads back to the app. */
-export default function SampleGuard({ children }) {
+/** Sample pages show invented people: the form sends nothing, and a small bar leads back to the app.
+ * `lift` keeps that bar clear of a template that pins its own menu to the bottom. */
+export default function SampleGuard({ children, lift = false }) {
   const [note, setNote] = useState(false);
+  const [past, setPast] = useState(false);
+  // The opening screen is what people came to see, so the bar waits for the first scroll.
+  useEffect(() => {
+    const look = () => setPast(window.scrollY > 240);
+    look();
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, []);
   const stop = (e) => {
     // Every sample field is required. While one is empty, the form shows its own message and sends nothing.
     if ([...e.target.querySelectorAll("input,textarea")].some((el) => !el.value)) return;
@@ -19,7 +28,7 @@ export default function SampleGuard({ children }) {
   return (
     <div onSubmitCapture={stop}>
       {children}
-      <nav aria-label="Template" style={BAR}>
+      <nav aria-label="Template" style={{ ...BAR, bottom: lift ? 64 : 12, visibility: past ? "visible" : "hidden" }}>
         <Link href="/templates" style={LINK}>All templates</Link>
         <Link href="/builder" style={{ ...LINK, background: "#fff", color: "#111" }}>Use this template</Link>
       </nav>
