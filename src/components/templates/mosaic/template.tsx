@@ -122,7 +122,8 @@ const CSS = `
 }
 .mosaic .sec-hero a{display:inline-flex;align-items:center;min-height:44px}
 /* contact form */
-.mosaic :is(.cta,.get),.mosaic .sec-services .svc:nth-child(3n+1){background-color:color-mix(in srgb,var(--primary) 86%,#000)}`;
+.mosaic :is(.cta,.get),.mosaic .sec-services .svc:nth-child(3n+1){background-color:color-mix(in srgb,var(--primary) 86%,#000)}
+.mosaic .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 86%,#000)}`;
 
 /** One tile. `seed` picks shape and colours, so the same name always gives the same wall. */
 function Tile({ seed, live }) {

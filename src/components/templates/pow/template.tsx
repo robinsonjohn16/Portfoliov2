@@ -106,7 +106,8 @@ const CSS = `
 .pow .power b{font-size:1.15rem}
 }
 .pow .foot{margin-top:1.6rem}
-.pow .contact-grid{position:relative}`;
+.pow .contact-grid{position:relative}
+.pow .foot{background:var(--background);display:inline-block;padding:.3rem .7rem;margin:1.4rem 0;border:3px solid var(--text)}`;
 
 const Tail = () => <svg width="50" height="42" viewBox="0 0 50 42" aria-hidden="true"><path d="M2 0C10 18 24 32 46 40C34 26 32 12 34 0Z" fill="#fff" stroke="var(--text)" strokeWidth="4" /><rect x="4" y="-4" width="28" height="7" fill="#fff" /></svg>;
 const Balloon = ({ children }) => <div className="balloon">{children}<Tail /></div>;

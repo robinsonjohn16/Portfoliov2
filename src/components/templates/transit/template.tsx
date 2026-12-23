@@ -28,7 +28,8 @@ const CSS = `
 .transit .map path{fill:none;stroke-width:20;stroke-linejoin:round;stroke-linecap:round}
 .transit .map .stop circle{fill:var(--background);stroke:var(--text);stroke-width:7}
 .transit .map .stop text{font:700 19px "Overpass",sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--background);stroke-width:7px;stroke-linejoin:round}
-.transit .map a:hover circle{fill:var(--accent)}
+.transit .map .stop .tap{fill:transparent;stroke:none}
+.transit .map a:hover circle:not(.tap){fill:var(--accent)}
 .transit .train{offset-rotate:0deg;animation:transit-run 16s linear infinite}
 .transit .train:nth-of-type(2){animation-duration:21s;animation-delay:-8s}
 .transit .train:nth-of-type(3){animation-duration:19s;animation-delay:-4s}
@@ -112,7 +113,6 @@ const CSS = `
 .transit .sec-testimonials .quote:nth-child(even){border-color:var(--secondary)}
 .transit .sec-testimonials .quote::before{content:"";position:absolute;left:0;top:-29px;width:44px;height:44px;border-radius:50%;background:var(--background);border:8px solid var(--text)}
 .transit .sec-testimonials blockquote{font-size:clamp(1.4rem,2.2vw,2rem);line-height:1.2;font-weight:700;letter-spacing:-.02em}
-.transit .sec-hero a.stop{min-height:44px}
 /* contact form */
 .transit .sec-contact .form{background:#fff;color:#14161c;--formText:#14161c;--formMuted:#14161c;--cardBackground:#f1f3f7;--cardBorder:#14161c;padding:clamp(1.5rem,3vw,2.6rem);border-radius:0 0 18px 18px;border-top:14px solid var(--accent);position:relative}
 .transit .sec-contact .form::before{content:"";position:absolute;left:clamp(1.5rem,3vw,2.6rem);top:-29px;width:44px;height:44px;border-radius:50%;background:#fff;border:8px solid #14161c}
@@ -139,7 +139,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
             const [dx, dy, anchor] = place[side];
             return (
               <Go key={i} href={`#stop-${i}`} className="stop" aria-label={p.title}>
-                <circle cx={x} cy={y} r="15" />
+                <circle cx={x} cy={y} r="15" /><circle className="tap" cx={x} cy={y} r="34" />
                 <text x={x + dx} y={y + dy} textAnchor={anchor}>{short(p.title)}</text>
               </Go>
             );

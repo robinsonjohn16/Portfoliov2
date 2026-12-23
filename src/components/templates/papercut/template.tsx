@@ -99,7 +99,7 @@ const CSS = `
 .papercut .plant{flex-basis:27%}
 .papercut .path article{padding:1.4rem}
 }
-.papercut .cta,.papercut .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 88%,#000)}`;
+.papercut .cta,.papercut .pb-links a,.papercut .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 88%,#000)}`;
 
 const Plant = ({ s, i }) => {
   const h = Math.round(70 + strength(s) * 130);
