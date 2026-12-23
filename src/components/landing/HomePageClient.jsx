@@ -39,6 +39,7 @@ import {
   perMonthPrice,
   periodSavingsPercent,
 } from "@/lib/plans";
+import { getTemplateById } from "@/lib/templates";
 import { ReactLenis } from "lenis/react";
 import { useLandingMotion, LenisScrollSync } from "./useLandingMotion";
 import StackingCompositions from "./StackingCompositions";
@@ -70,12 +71,8 @@ const LENIS_OPTIONS = {
   gestureOrientation: "vertical",
 };
 
-const FALLBACK_TEMPLATES = [
-  { _id: "elegance", name: "Elegance", machineName: "elegance", image: "", description: "Clean, professional layout." },
-  { _id: "forgotten-hotel", name: "Forgotten Hotel", machineName: "forgotten-hotel", image: "https://picsum.photos/seed/forgotten-hotel/800/600", description: "Cinematic hotel check-in experience." },
-  { _id: "museum-of-lost-futures", name: "Museum of Lost Futures", machineName: "museum-of-lost-futures", image: "https://picsum.photos/seed/museum-of-lost-futures/800/600", description: "Interactive museum atrium portfolio." },
-  { _id: "the-last-train", name: "The Last Train", machineName: "the-last-train", image: "https://picsum.photos/seed/the-last-train/800/600", description: "Endless train journey portfolio." },
-];
+// Four very different looks for the home page. The full set is on /templates and /demo.
+const HOME_TEMPLATES = ["papercut", "vinyl", "departures", "summit"].map(getTemplateById);
 
 const FEATURES = [
   {
@@ -187,7 +184,6 @@ export default function Home() {
   const [loadProgress, setLoadProgress] = useState(8);
   const [heroRoleIndex, setHeroRoleIndex] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const [templates, setTemplates] = useState([]);
   const dropDepth = useRef(0);
   const { resolvedTheme, setTheme: setAppTheme } = useTheme();
 
@@ -209,15 +205,6 @@ export default function Home() {
     }
     // setAppTheme identity can churn; run once on mount only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/templates")
-      .then((r) => r.json()).catch(() => ({}))
-      .then((data) => {
-        setTemplates(Array.isArray(data.templates) && data.templates.length ? data.templates : FALLBACK_TEMPLATES);
-      })
-      .catch(() => setTemplates(FALLBACK_TEMPLATES));
   }, []);
 
   useEffect(() => {
@@ -369,7 +356,6 @@ export default function Home() {
   }
 
   const brand = APP_CONFIG.appName.replace(/\.io$/i, "");
-  const shownTemplates = (templates.length ? templates : FALLBACK_TEMPLATES).slice(0, 4);
 
   return (
     <ReactLenis root options={LENIS_OPTIONS}>
@@ -613,12 +599,12 @@ export default function Home() {
                 Choose a starting point that fits your work. Every template is fully editable.
               </p>
             </div>
-            <Link href="/templates" className="section-link">
-              View all templates
+            <Link href="/demo" className="section-link">
+              See all live
               <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
             </Link>
           </div>
-          <TemplateGrid items={shownTemplates} />
+          <TemplateGrid items={HOME_TEMPLATES} />
         </section>
 
         {/* FEATURES — sticky cinematic stack */}

@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("blueprint", {
-  name: "Mira Okafor", headline: "Architect of small, sensible houses", tagline: "If you can clean it in an hour, I drew it right.",
+  name: "Mira Solberg", headline: "Architect of small, sensible houses", tagline: "If you can clean it in an hour, I drew it right.",
   avatar: "1531123897727-8f129e1688ce", aboutPic: "1480074568708-e7b720bb3f09", place: "Lagos and Rotterdam", open: "Starting two houses this year", years: 16, langs: [["English", "Native"], ["Igbo", "Native"], ["Dutch", "Good"]],
   sections: ["hero", "projects", "skills", "about", "experience", "testimonials", "services", "education", "credentials", "publications", "contact"],
   summary: "A good house is a short list of right decisions.",
@@ -12,7 +12,7 @@ export const defaultPortfolio = makeDemo("blueprint", {
     ["Tower rooms", "Housing", "2024-01", "Sixty flats with a window on two sides each.", [], { client: "Havensteder", role: "Lead architect" }],
     ["White stair", "Library", "2022-10", "A public stair that people sit on more than walk on.", [], { client: "City of Rotterdam", role: "Project architect" }],
   ],
-  jobs: [["Principal", "Okafor Studio", "2018-02", "", "A studio of five and a very large table.", ["Twenty-three houses built"]], ["Project architect", "MVRDV", "2012-03", "2018-01", "Housing and one famous market hall."], ["Architect", "Adjaye Associates", "2009-09", "2012-02", "Models, models, models."]],
+  jobs: [["Principal", "Solberg Studio", "2018-02", "", "A studio of five and a very large table.", ["Twenty-three houses built"]], ["Project architect", "MVRDV", "2012-03", "2018-01", "Housing and one famous market hall."], ["Architect", "Adjaye Associates", "2009-09", "2012-02", "Models, models, models."]],
   skills: [["Listening", "Client", 88], ["Hand drawing", "Studio", 97], ["Timber", "Structure", 78], ["Small plans", "Studio", 99], ["Site work", "Building", 84], ["Concrete", "Structure", 90]],
   services: [["First sketch", "One visit, three ideas on paper.", "€950", "", "2 weeks"], ["Full design", "From sketch to permit.", "9%", "of build cost", "6 to 9 months"], ["Second opinion", "I read your plans and tell you the truth.", "€400"]],
   quotes: [["Nobody has asked where the light switch is. Not once.", "Ada Nwosu", "Home owner", ""], ["Her drawings are so clear that my team stopped calling her. She was a little sad.", "Piet de Boer", "Builder"]],

@@ -14,7 +14,7 @@ const LINES = [
   { c: "var(--accent)", d: "M-40 690 H620 L760 550 V270 L880 150 V-40" },
 ];
 // x, y, label side
-const STOPS = [[900, 230, "n"], [600, 370, "n"], [1090, 530, "n"], [330, 370, "w"], [1250, 230, "s"], [880, 90, "e"], [250, 690, "n"], [130, 170, "e"], [100, 520, "n"]];
+const STOPS = [[900, 230, "n"], [600, 370, "n"], [1090, 530, "n"], [330, 370, "w"], [1250, 230, "s"], [880, 90, "e"], [250, 690, "n"], [130, 170, "e"], [100, 520, "ne"]];
 
 const CSS = `
 .transit{font-family:"Overpass",sans-serif;font-size:1.0625rem}
@@ -99,7 +99,7 @@ const CSS = `
 .transit .form{--cardBackground:var(--background);--formText:var(--text);--formRadius:10px}
 @media(max-width:800px){
 .transit .map{height:58%;inset:0 0 auto}
-.transit .map .stop text{font-size:30px;stroke-width:10px}
+.transit .map .stop text{font-size:26px;stroke-width:10px}
 .transit .map a:nth-of-type(n+3){display:none}
 .transit .sign{margin:1rem;padding:1.3rem 1.3rem 1.4rem}
 .transit .proj,.transit .job,.transit .sec-about .g,.transit .fares .svc{grid-template-columns:1fr}
@@ -119,7 +119,7 @@ const CSS = `
 .transit .sec-contact .form form{padding-top:1.2rem}`;
 
 const short = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
-const place = { n: [0, -28, "middle"], s: [0, 44, "middle"], e: [28, 7, "start"], w: [-28, 7, "end"] };
+const place = { ne: [-20, -28, "start"], n: [0, -28, "middle"], s: [0, 44, "middle"], e: [28, 7, "start"], w: [-28, 7, "end"] };
 
 export function TransitTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };

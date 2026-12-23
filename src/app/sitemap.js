@@ -8,6 +8,7 @@ const MARKETING_PAGES = [
   { path: "", changeFrequency: "weekly", priority: 1 },
   { path: "/pricing", changeFrequency: "weekly", priority: 0.9 },
   { path: "/templates", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/demo", changeFrequency: "weekly", priority: 0.8 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.5 },
   { path: "/login", changeFrequency: "yearly", priority: 0.2 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },

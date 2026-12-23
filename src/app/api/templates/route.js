@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { Template } from "@/models/template.model";
 import { hasTemplateComponent } from "@/lib/template-resolve";
+import { templateCover } from "@/lib/templates";
 
 /**
  * GET /api/templates
@@ -16,6 +17,7 @@ export async function GET() {
 
     const templates = rows.map((t) => ({
       ...t,
+      image: templateCover(t.machineName, t.image),
       hasComponent: hasTemplateComponent(t.machineName),
     }));
 

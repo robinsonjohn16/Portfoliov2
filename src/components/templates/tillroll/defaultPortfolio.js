@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("tillroll", {
-  name: "Joon Park", headline: "Copywriter for shops, menus and small print", tagline: "Fewer words. More coffee sold.",
+  name: "Joon Bae", headline: "Copywriter for shops, menus and small print", tagline: "Fewer words. More coffee sold.",
   avatar: "1542909168-82c3e7fdca5c", place: "Seoul, South Korea", open: "Two slots open in March", years: 8, langs: [["Korean", "Native"], ["English", "Fluent"]],
   sections: ["hero", "projects", "about", "skills", "services", "experience", "testimonials", "education", "credentials", "publications", "contact"],
   summary: "I write the words people read while they are waiting in line.",

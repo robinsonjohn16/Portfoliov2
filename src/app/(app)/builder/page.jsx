@@ -242,8 +242,9 @@ function BuilderPage() {
     const templateId = template?._id?.toString?.() || machine;
     setSelectedTemplateId(templateId);
     setSelectedMachineName(machine);
+    // A different template starts with its own colours, not the last one's.
     setCustomization((prev) =>
-      getCustomizationInitialValues(template?.defaultCustomization || {}, prev)
+      getCustomizationInitialValues(template?.defaultCustomization || {}, machine === selectedMachineName ? prev : {})
     );
   };
 
@@ -251,7 +252,17 @@ function BuilderPage() {
     fetch("/api/templates")
       .then((res) => res.ok && res.json())
       .then((data) => {
-        if (data?.templates?.length) setTemplates(data.templates);
+        if (!data?.templates?.length) return;
+        setTemplates(data.templates);
+        // "Use this template" links arrive as /builder?template=<machineName>
+        const url = new URL(window.location.href);
+        const wanted = url.searchParams.get("template");
+        const picked = wanted && data.templates.find((t) => t.machineName === wanted);
+        if (!picked) return;
+        selectTemplate(picked);
+        // Used once: a refresh must keep whatever the person chooses after this.
+        url.searchParams.delete("template");
+        window.history.replaceState(null, "", url);
       })
       .catch(() => {});
   }, []);
@@ -1000,7 +1011,7 @@ function BuilderPage() {
                 <h1 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-50 mb-2">Theme & Design</h1>
                 <p className="text-base text-stone-500 dark:text-stone-400 mb-10 font-light">Choose a template and customize colors.</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-                  {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", description: "Cream and indigo design.", image: "https://picsum.photos/seed/elegance/800/600" }]).map((t) => (
+                  {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", description: "Cream and indigo design.", image: "/templates/covers/elegance.jpg" }]).map((t) => (
                     <button
                       key={t.machineName}
                       type="button"
@@ -1015,8 +1026,9 @@ function BuilderPage() {
                     >
                       <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-800 rounded-[1.5rem] overflow-hidden mb-4 relative">
                         <img
-                          src={t.image || "https://picsum.photos/seed/folio/800/600"}
+                          src={t.image || "/templates/covers/elegance.jpg"}
                           alt={t.name}
+                          loading="lazy"
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                           referrerPolicy="no-referrer"
                         />
@@ -1292,7 +1304,7 @@ function BuilderPage() {
             <div className="shrink-0 bp-chrome border-t px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">Templates</p>
               <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
-                {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", image: "https://picsum.photos/seed/elegance/400/300" }]).map((t) => (
+                {(templates.length ? templates : [{ machineName: "elegance", name: "Elegance", image: "/templates/covers/elegance.jpg" }]).map((t) => (
                   <button
                     key={t.machineName}
                     type="button"
@@ -1304,7 +1316,7 @@ function BuilderPage() {
                     }`}
                   >
                     <div className="aspect-[4/3] bg-stone-100 dark:bg-stone-800">
-                      <img src={t.image || "https://picsum.photos/seed/folio/400/300"} alt={t.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <img src={t.image || "/templates/covers/elegance.jpg"} alt={t.name} loading="lazy" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                     </div>
                     <p className="text-[10px] font-medium text-stone-600 dark:text-stone-400 truncate px-1 py-0.5 bg-white dark:bg-stone-900">{t.name}</p>
                   </button>

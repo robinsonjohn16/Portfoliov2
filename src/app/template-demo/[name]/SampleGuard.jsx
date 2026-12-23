@@ -8,11 +8,13 @@ const LINK = { display: "inline-flex", alignItems: "center", minHeight: 44, padd
 
 /** Sample pages show invented people: the form sends nothing, and a small bar leads back to the app.
  * `lift` keeps that bar clear of a template that pins its own menu to the bottom. */
-export default function SampleGuard({ children, lift = false }) {
+export default function SampleGuard({ children, name, lift = false }) {
   const [note, setNote] = useState(false);
   const [past, setPast] = useState(false);
   // The opening screen is what people came to see, so the bar waits for the first scroll.
   useEffect(() => {
+    // Inside the demo page the bar around the sample already has these links.
+    if (window.self !== window.top) return;
     const look = () => setPast(window.scrollY > 240);
     look();
     window.addEventListener("scroll", look, { passive: true });
@@ -29,8 +31,8 @@ export default function SampleGuard({ children, lift = false }) {
     <div onSubmitCapture={stop}>
       {children}
       <nav aria-label="Template" style={{ ...BAR, bottom: lift ? 64 : 12, visibility: past ? "visible" : "hidden" }}>
-        <Link href="/templates" style={LINK}>All templates</Link>
-        <Link href="/builder" style={{ ...LINK, background: "#fff", color: "#111" }}>Use this template</Link>
+        <Link href={`/demo?t=${name}`} style={LINK}>All templates</Link>
+        <Link href={`/builder?template=${name}`} style={{ ...LINK, background: "#fff", color: "#111" }}>Use this template</Link>
       </nav>
       <div role="status" aria-live="polite">
         {note ? (

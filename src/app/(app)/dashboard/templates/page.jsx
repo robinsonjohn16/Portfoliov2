@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowRight, LayoutGrid } from "lucide-react";
 import { LoadingPage } from "@/components/ui/Loading";
+import { getTemplateById } from "@/lib/templates";
 import { useDashboard } from "../DashboardContext";
 import { DashPageHeader, dashBtnPrimary } from "@/components/dashboard/ui";
 
@@ -29,7 +30,7 @@ const TEMPLATE_META = {
 };
 
 const FALLBACK_TEMPLATES = [
-  { _id: "elegance", name: "Elegance", machineName: "elegance", image: "", order: 0 },
+  { _id: "elegance", name: "Elegance", machineName: "elegance", image: "/templates/covers/elegance.jpg", order: 0 },
 ];
 
 function getMeta(mn, index = 0) {
@@ -50,6 +51,7 @@ function TemplateThumb({ template, machineName, index }) {
       <img
         src={template.image}
         alt={template.name}
+        loading="lazy"
         className="absolute inset-0 w-full h-full object-cover object-top"
       />
     );
@@ -105,6 +107,19 @@ function TemplateCard({ template, index, isCurrent, isSelected, isSwitching, onS
         >
           {isCurrent ? "Active" : meta.badge}
         </span>
+        {getTemplateById(mn) && (
+          <a
+            href={`/demo?t=${mn}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label={`See a live sample of ${template.name}`}
+            className="absolute bottom-3 left-3 inline-flex items-center min-h-11 px-4 rounded-xl bg-[#111]/85 text-white text-[13px] font-bold"
+          >
+            See live
+          </a>
+        )}
       </div>
 
       <div className="flex items-center gap-2.5 px-1.5 pt-3.5 pb-1">

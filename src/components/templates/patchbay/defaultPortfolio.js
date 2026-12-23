@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("patchbay", {
-  name: "Theo Brandt", headline: "Music producer and sound designer", tagline: "Press a key. It works.",
+  name: "Theo Lindqvist", headline: "Music producer and sound designer", tagline: "Press a key. It works.",
   avatar: "1472099645785-5658abf4ff4e", aboutPic: "1598653222000-6b7b7a552625", place: "Berlin", open: "Studio free on Thursdays", years: 11, langs: [["German", "Native"], ["English", "Fluent"]],
   sections: ["hero", "skills", "projects", "experience", "about", "testimonials", "services", "credentials", "education", "publications", "contact"],
   summary: "I make sounds you notice only when they stop.",
@@ -13,7 +13,7 @@ export const defaultPortfolio = makeDemo("patchbay", {
     ["Salt and Signal", "Game score", "2023-05", "Music that listens to how you play.", [], { client: "Saltbox", role: "Composer" }],
     ["Rooftop session", "Live", "2022-07", "Two thousand people, one power socket.", [], { role: "Live set" }],
   ],
-  jobs: [["Producer", "Studio Brandt", "2018-04", "", "Records, games and very small sounds.", ["Thirty-one releases"]], ["Sound designer", "Native Instruments", "2015-01", "2018-03", "Made presets you have definitely heard."], ["Studio assistant", "Hansa", "2013-06", "2014-12", "Coiled cables. Learned everything."]],
+  jobs: [["Producer", "Lindqvist Sound", "2018-04", "", "Records, games and very small sounds.", ["Thirty-one releases"]], ["Sound designer", "Native Instruments", "2015-01", "2018-03", "Made presets you have definitely heard."], ["Studio assistant", "Hansa", "2013-06", "2014-12", "Coiled cables. Learned everything."]],
   skills: [["Synthesis", "Sound", 97], ["Mixing", "Studio", 91], ["Scoring", "Music", 84], ["Recording", "Studio", 88], ["Field sound", "Outside", 72], ["Live sets", "Stage", 63]],
   services: [["Mix a track", "Two rounds of notes included.", "€380", "per track", "5 days"], ["Sound for a product", "Every beep, click and hello.", "€4,000", "from", "4 weeks"], ["Studio day", "Me, you and forty synthesizers.", "€600", "per day"]],
   quotes: [["Our players hum the menu music at work.", "Dana Whitt", "Producer", "Saltbox"], ["He made a dishwasher charming.", "Karl Reuter", "Product lead", "Miele"]],

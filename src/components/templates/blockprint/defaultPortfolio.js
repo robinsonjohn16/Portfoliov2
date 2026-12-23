@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("blockprint", {
-  name: "Meera Rathore", headline: "Textile designer and block printer", tagline: "Teak, indigo and a steady hand.",
+  name: "Gauri Rathore", headline: "Textile designer and block printer", tagline: "Teak, indigo and a steady hand.",
   avatar: "1488426862026-3ee34a7d66df", aboutPic: "1558769132-cb1aea458c5e", place: "Jaipur, Rajasthan", open: "Printing for the winter season", years: 14, langs: [["Hindi", "Native"], ["English", "Fluent"]],
   sections: ["hero", "about", "projects", "skills", "testimonials", "services", "experience", "education", "publications", "credentials", "contact"],
   summary: "A printed cloth is never perfect. That is how you know a person made it.",

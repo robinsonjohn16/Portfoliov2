@@ -1,6 +1,7 @@
 /**
  * Essential seed — reference data only (Pricing + template shells).
  * Run:  npm run seed:essential
+ * Only add missing templates:  npm run seed:essential -- --new-only
  *
  * A template that ships a manifest.ts and has no settings in the database yet gets them from that file.
  * Settings already in the database are never changed here. For those, and for templates without a
@@ -27,68 +28,68 @@ const TEMPLATE_SHELLS = {
     name: "Elegance",
     description:
       "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
-    image: "https://picsum.photos/seed/elegance/800/600",
+    image: "/templates/covers/elegance.jpg",
     order: 0,
   },
   writer: {
     name: "Writer",
     description:
       "Editorial monochrome, Playfair headlines, asymmetric card corners, framed layout.",
-    image: "https://picsum.photos/seed/writer/800/600",
+    image: "/templates/covers/writer.jpg",
     order: 1,
   },
   creative: {
     name: "Creative",
     description:
       "Bold orange accents, parallax hero cards, motion-rich layout for designers and makers.",
-    image: "https://picsum.photos/seed/creative/800/600",
+    image: "/templates/covers/creative.jpg",
     order: 2,
   },
   care: {
     name: "Care",
     description:
       "Soft clinical blues, floating pill nav, portrait hero. Built for doctors, therapists, and clinics.",
-    image: "https://picsum.photos/seed/care/800/600",
+    image: "/templates/covers/care.jpg",
     order: 3,
   },
   "forgotten-hotel": {
     name: "Forgotten Hotel",
     description:
       "Cinematic hotel check-in. Rooms become projects; reservation desk is contact.",
-    image: "https://picsum.photos/seed/forgotten-hotel/800/600",
+    image: "/templates/covers/forgotten-hotel.jpg",
     order: 20,
   },
   "orbital-07": {
     name: "Orbital 07",
     description:
       "Space-station walkthrough. Modules map to projects; uplink is contact.",
-    image: "https://picsum.photos/seed/orbital-07/800/600",
+    image: "/templates/covers/orbital-07.jpg",
     order: 21,
   },
   "clockmakers-paradox": {
     name: "Clockmaker's Paradox",
     description: "Brass clock chamber. Time chapters become project beats.",
-    image: "https://picsum.photos/seed/clockmakers-paradox/800/600",
+    image: "/templates/covers/clockmakers-paradox.jpg",
     order: 22,
   },
   "archive-of-secrets": {
     name: "Archive of Secrets",
     description:
       "Editorial scroll archive. Case files become projects and dossiers.",
-    image: "https://picsum.photos/seed/archive-of-secrets/800/600",
+    image: "/templates/covers/archive-of-secrets.jpg",
     order: 23,
   },
   "museum-of-lost-futures": {
     name: "Museum of Lost Futures",
     description:
       "Interactive museum atrium. Exhibits become projects and plaques.",
-    image: "https://picsum.photos/seed/museum-of-lost-futures/800/600",
+    image: "/templates/covers/museum-of-lost-futures.jpg",
     order: 24,
   },
   "the-last-train": {
     name: "The Last Train",
     description: "Endless train journey. Carriages and stops map to projects.",
-    image: "https://picsum.photos/seed/the-last-train/800/600",
+    image: "/templates/covers/the-last-train.jpg",
     order: 25,
   },
   monolith: {
@@ -361,6 +362,24 @@ async function manifestSettings(machineName) {
   };
 }
 
+/** `--new-only`: add the templates the database does not have yet and change nothing else. */
+async function addNewTemplates() {
+  await connectDB();
+  const have = new Set((await Template.find({}, { machineName: 1 }).lean()).map((t) => t.machineName));
+  const missing = Object.keys(TEMPLATE_SHELLS).filter((name) => !have.has(name));
+  for (const machineName of missing) {
+    await Template.create({
+      machineName,
+      ...TEMPLATE_SHELLS[machineName],
+      defaultCustomization: {},
+      customizationFields: [],
+      ...(await manifestSettings(machineName)),
+    });
+  }
+  console.log(`Already there: ${have.size}. Added ${missing.length}: ${missing.join(", ") || "none"}`);
+  await mongoose.disconnect();
+}
+
 async function seedEssential() {
   console.log("\n🌱  Essential seed (Template shells + Pricing)\n");
 
@@ -419,7 +438,7 @@ async function seedEssential() {
   await mongoose.disconnect();
 }
 
-seedEssential().catch((err) => {
+(process.argv.includes("--new-only") ? addNewTemplates : seedEssential)().catch((err) => {
   console.error("❌  Seed failed:", err.message);
   process.exit(1);
 });

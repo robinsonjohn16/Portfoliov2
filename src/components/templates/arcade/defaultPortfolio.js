@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("arcade", {
-  name: "Kai Mendez", headline: "Game designer and level builder", tagline: "Use the arrow keys. Go on, you know you want to.",
+  name: "Kai Mendez", headline: "Game designer and level builder", tagline: "Small games with big heart. Press start.",
   avatar: "1505503693641-1926193e8d57", place: "Austin, Texas", open: "Looking for a co-op partner", years: 9, langs: [["English", "Native"], ["Spanish", "Fluent"]],
   sections: ["hero", "about", "skills", "projects", "experience", "services", "testimonials", "education", "credentials", "publications", "contact"],
   summary: "A good level teaches you something without saying a word. A great one makes you laugh when you fail.",

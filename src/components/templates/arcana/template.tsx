@@ -80,12 +80,12 @@ const CSS = `
 .arcana .sky-list{display:none}
 .arcana .wheel{max-width:62rem;margin:auto;display:grid}
 .arcana .wheel article{display:grid;grid-template-columns:minmax(0,1fr) 5rem minmax(0,1fr);gap:0 1rem}
-.arcana .wheel .h{text-align:right;padding-bottom:3rem}
-.arcana .wheel article:nth-child(even) .h{order:3;text-align:left}
-.arcana .wheel article:nth-child(even) .xb{order:1;text-align:right;justify-items:end}
+.arcana .wheel .h{grid-area:1/3;padding-bottom:.6rem}
+.arcana .wheel .xb{grid-area:2/3;padding-bottom:3rem}
+.arcana .wheel article:nth-child(even) .h{grid-area:1/1;text-align:right}
+.arcana .wheel article:nth-child(even) .xb{grid-area:2/1;text-align:right;justify-items:end}
 .arcana .wheel article:nth-child(even) .xb ul{list-style:none;padding:0}
-.arcana .wheel .xb{order:3}
-.arcana .wheel svg{order:2;width:5rem;height:100%;color:var(--primary);overflow:visible}
+.arcana .wheel svg{grid-area:1/2/3;width:5rem;height:100%;color:var(--primary);overflow:visible}
 .arcana .wheel time{color:var(--primary)}
 .arcana .deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.8rem;max-width:74rem;margin:auto}
 .arcana .deck .leaf,.arcana .trio .mini .items{background:var(--cardBackground);color:#231a35;--textSecondary:#4a3d5e;border-radius:16px;box-shadow:inset 0 0 0 9px var(--cardBackground),inset 0 0 0 10.5px #231a35,0 18px 40px rgba(0,0,0,.35);padding:2.4rem 2rem 2.2rem}
@@ -114,9 +114,9 @@ const CSS = `
 .arcana .stars-map{display:none}
 .arcana .sky-list{display:grid;gap:.9rem;text-align:center;font-size:1.25rem}
 .arcana .wheel article{grid-template-columns:2.4rem 1fr}
-.arcana .wheel svg{order:0!important;width:2.4rem;grid-row:1/3}
-.arcana .wheel .h,.arcana .wheel article:nth-child(even) .h{text-align:left;padding-bottom:.6rem;order:1}
-.arcana .wheel article:nth-child(even) .xb,.arcana .wheel .xb{order:2;text-align:left;justify-items:start;padding-bottom:2.4rem}
+.arcana .wheel svg{grid-area:1/1/3;width:2.4rem}
+.arcana .wheel .h,.arcana .wheel article:nth-child(even) .h{grid-area:1/2;text-align:left}
+.arcana .wheel .xb,.arcana .wheel article:nth-child(even) .xb{grid-area:2/2;text-align:left;justify-items:start;padding-bottom:2.4rem}
 }`;
 
 const Drawing = ({ i, lc }) => <svg viewBox="-125 -170 250 340" preserveAspectRatio="xMidYMid slice" style={lc ? { "--lc": lc } : undefined} aria-hidden="true"><g className="line">{ART[i % ART.length]}<path d="M-125 128Q-60 104 0 126T125 118M-125 146Q-50 122 10 144T125 138" /><path d="M-96-140l3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM92-132l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" /></g></svg>;

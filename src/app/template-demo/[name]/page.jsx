@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import SampleGuard from "./SampleGuard";
 import { TEMPLATES, getTemplateById } from "@/lib/templates";
+import { getTemplateSample } from "@/lib/template-samples";
 
-// Sample pages for the templates that ship a cover picture, e.g. /template-demo/matchbox
-const hasDemo = (t) => t?.image?.startsWith("/templates/covers/");
+// One sample page per template, e.g. /template-demo/matchbox
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return TEMPLATES.filter(hasDemo).map((t) => ({ name: t.machineName }));
+  return TEMPLATES.map((t) => ({ name: t.machineName }));
 }
 
 export async function generateMetadata({ params }) {
@@ -18,14 +18,14 @@ export async function generateMetadata({ params }) {
 
 export default async function TemplateDemoPage({ params }) {
   const template = getTemplateById((await params).name);
-  if (!hasDemo(template)) notFound();
-  const [{ default: Template }, { defaultPortfolio }] = await Promise.all([
-    import(`@/components/templates/${template.machineName}/page`),
-    import(`@/components/templates/${template.machineName}/defaultPortfolio`),
-  ]);
+  if (!template) notFound();
+  const { default: Template } = await import(`@/components/templates/${template.machineName}/page`);
+  const portfolio =
+    getTemplateSample(template.machineName) ??
+    (await import(`@/components/templates/${template.machineName}/defaultPortfolio`)).defaultPortfolio;
   return (
-    <SampleGuard lift={template.machineName === "deskmate"}>
-      <Template portfolio={defaultPortfolio} />
+    <SampleGuard name={template.machineName} lift={template.machineName === "deskmate"}>
+      <Template portfolio={portfolio} />
     </SampleGuard>
   );
 }

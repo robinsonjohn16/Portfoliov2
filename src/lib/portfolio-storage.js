@@ -25,7 +25,7 @@ export function savePortfolio(portfolio) {
     status: portfolio.status || "Published",
     views: portfolio.views ?? "0",
     lastEdited: "Just now",
-    image: portfolio.image || "https://picsum.photos/seed/folio/400/300",
+    image: portfolio.image || "/templates/covers/elegance.jpg",
     createdAt: portfolio.createdAt || new Date().toISOString(),
     ...portfolio,
   };

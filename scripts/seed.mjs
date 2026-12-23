@@ -267,7 +267,7 @@ async function seed() {
       name: "Elegance",
       machineName: "elegance",
       description: "Cream and amber, serif accents, generous whitespace. Perfect for designers and writers.",
-      image: "https://picsum.photos/seed/elegance/800/600",
+      image: "/templates/covers/elegance.jpg",
       order: 0,
       defaultCustomization: ELEGANCE_DEFAULT_CUSTOMIZATION,
       customizationFields: ELEGANCE_CUSTOMIZATION_FIELDS,

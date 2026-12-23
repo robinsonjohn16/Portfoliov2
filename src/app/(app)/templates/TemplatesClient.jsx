@@ -13,10 +13,6 @@ import {
 } from "lucide-react";
 import { TEMPLATES } from "@/lib/templates";
 
-// Templates with a drawn cover are the newest, so they open the gallery.
-const isNew = (t) => Boolean(t.image?.startsWith("/templates/covers/"));
-const GALLERY = [...TEMPLATES.filter(isNew), ...TEMPLATES.filter((t) => !isNew(t))];
-
 const PERKS = [
   { icon: Zap, label: "Instant setup" },
   { icon: Layout, label: "Fully customizable" },
@@ -37,6 +33,10 @@ export default function TemplatesClient() {
         <p className="mk-hero-lede">
           Every template is fully customizable. Pick one that speaks to you and make it yours in minutes — no design skills needed.
         </p>
+        <Link href="/demo" className="btn btn-primary" style={{ margin: "0 auto 20px" }}>
+          See all {TEMPLATES.length} live
+          <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
+        </Link>
         <div className="mk-hero-meta">
           {PERKS.map(({ icon: Icon, label }) => (
             <span key={label} className="mk-chip">
@@ -49,16 +49,18 @@ export default function TemplatesClient() {
 
       <div className="mk-wrap">
         <div className="mk-tpl-grid">
-          {GALLERY.map((template) => (
+          {TEMPLATES.map((template) => (
             <article key={template.id} className="mk-tpl">
               <div className="mk-tpl-media">
-                <img src={template.image} alt={template.name} loading="lazy" />
+                <Link href={`/demo?t=${template.machineName}`} aria-label={`Open a live sample of ${template.name}`}>
+                  <img src={template.image} alt={`${template.name} template`} loading="lazy" />
+                </Link>
                 <span className="mk-tpl-badge">Free</span>
                 <div className="mk-tpl-hover">
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => router.push("/builder")}
+                    onClick={() => router.push(`/builder?template=${template.machineName}`)}
                   >
                     Use this template
                     <ArrowRight size={15} strokeWidth={2.25} aria-hidden="true" />
@@ -72,12 +74,10 @@ export default function TemplatesClient() {
                   <span>
                     <Check size={13} strokeWidth={2.5} aria-hidden="true" /> Fully customizable
                   </span>
-                  {isNew(template) ? (
-                    <a href={`/template-demo/${template.machineName}`} target="_blank" rel="noopener noreferrer" aria-label={`See a sample of ${template.name}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
-                      See sample
-                    </a>
-                  ) : null}
-                  <button type="button" onClick={() => router.push("/builder")}>
+                  <Link href={`/demo?t=${template.machineName}`} aria-label={`See a live sample of ${template.name}`} style={{ minHeight: 44 }}>
+                    See live
+                  </Link>
+                  <button type="button" style={{ minHeight: 44 }} onClick={() => router.push(`/builder?template=${template.machineName}`)}>
                     Use <ArrowRight size={12} strokeWidth={2.5} aria-hidden="true" />
                   </button>
                 </div>

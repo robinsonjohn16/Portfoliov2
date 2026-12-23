@@ -1477,12 +1477,12 @@ const ELEGANCE_CSS = `
     padding: 1rem 1.85rem;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .eg-btn-solid {
+  .eg-btn-solid, .eg-root a.eg-btn-solid {
     background: var(--eg-ink);
     color: var(--eg-bg);
     border: 1px solid var(--eg-ink);
   }
-  .eg-btn-solid:hover {
+  .eg-btn-solid:hover, .eg-root a.eg-btn-solid:hover {
     background: var(--eg-accent);
     border-color: var(--eg-accent);
     color: var(--eg-on-accent);
@@ -1490,7 +1490,7 @@ const ELEGANCE_CSS = `
   .eg-btn-ghost { border: 1px solid var(--eg-line-strong); color: var(--eg-ink); }
   .eg-btn-ghost:hover { border-color: var(--eg-accent); color: var(--eg-accent); }
 
-  .eg-hero-meta {
+  .eg-root .eg-hero-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 2.5rem;

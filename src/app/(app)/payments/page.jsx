@@ -41,7 +41,7 @@ function PaymentsPage() {
             <div className="mk-tpl" style={{ maxWidth: 520 }}>
               <div className="mk-tpl-media">
                 <img
-                  src={template?.image || "https://picsum.photos/seed/premium/800/600"}
+                  src={template?.image || "/templates/covers/monolith.jpg"}
                   alt="Premium template preview"
                   referrerPolicy="no-referrer"
                 />

@@ -588,7 +588,7 @@ async function upsertTemplate(machineName) {
     machineName,
     name: adminAdd?.name || shell.name,
     description: adminAdd?.description || shell.description || "",
-    image: adminAdd?.image || `https://picsum.photos/seed/${machineName}/800/600`,
+    image: adminAdd?.image || `/templates/covers/${machineName}.jpg`,
     order: adminAdd?.order ?? shell.order ?? 50,
     isDarkMode: Boolean(adminAdd?.isDarkMode ?? shell.isDarkMode),
   };

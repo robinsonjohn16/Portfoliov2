@@ -1,7 +1,7 @@
 import { makeDemo } from "@/components/template-kit/demo";
 
 export const defaultPortfolio = makeDemo("airmail", {
-  name: "Ines Carvalho", headline: "Travel photographer and slow traveller", tagline: "I take the train, the ferry and the long way round.",
+  name: "Paloma Reyes", headline: "Travel photographer and slow traveller", tagline: "I take the train, the ferry and the long way round.",
   avatar: "1529626455594-4ff0802cfb7e", aboutPic: "1469854523086-cc02fe5d8800", place: "Porto, Portugal", open: "On the road until May, reading mail", years: 15, langs: [["Portuguese", "Native"], ["English", "Fluent"], ["Italian", "Good"]],
   sections: ["hero", "projects", "experience", "about", "skills", "testimonials", "services", "publications", "credentials", "education", "contact"],
   summary: "I have not flown since 2016. It is the best thing that ever happened to my pictures.",
