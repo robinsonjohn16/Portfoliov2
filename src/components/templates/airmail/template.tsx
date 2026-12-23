@@ -28,7 +28,7 @@ const CSS = `
 .airmail .hs .duo{background:color-mix(in srgb,var(--secondary),#fff 45%)}
 .airmail .hs p{display:flex;justify-content:space-between;gap:1rem;font-weight:800;margin-top:.7rem;line-height:1.1}
 .airmail .mark{position:absolute;z-index:2;right:clamp(8rem,17vw,17rem);top:clamp(.5rem,2vw,2rem);width:clamp(13rem,30vw,30rem);color:#15223a;opacity:.82;pointer-events:none;rotate:-9deg}
-.airmail .mark text{font:800 19px "Libre Franklin",sans-serif;fill:currentColor;letter-spacing:.04em}
+.airmail .mark text{font:800 22px "Libre Franklin",sans-serif;fill:currentColor;letter-spacing:.04em}
 .airmail h1{grid-column:1/-1;align-self:end;font-size:min(15.5vw,calc(150vw/var(--n)),36vh);line-height:.86;color:var(--secondary);position:relative;z-index:1;padding-bottom:.1em}
 .airmail .to{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:1rem 3rem;align-items:center;border-top:3px solid var(--secondary);padding-top:1rem}
 .airmail .role{font-size:clamp(1.3rem,2.2vw,2rem);font-weight:700;line-height:1.15;margin-right:auto}
