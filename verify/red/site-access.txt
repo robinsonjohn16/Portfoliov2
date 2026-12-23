@@ -1,0 +1,37 @@
+# made by 100x verify mutate
+# command: (test -d test/node_modules || npm ci --prefix test --silent --prefer-offline) && test/node_modules/.bin/vitest run --config test/vitest.config.mjs --project unit test/unit/rules.test.js
+# defect: src/lib/plans.js:98 compare: === becomes !==
+# exit: 1
+# digest: f76acd278387e580
+FAIL  site-access. a planted defect made the check fail at src/lib/plans.js:98: compare: === becomes !== (exit 1)
+RUN  v4.1.12 <project>
+
+ ❯ |unit| test/unit/rules.test.js (10 tests | 1 failed) 75ms
+     × counts a plan that was really bought, and nothing less 26ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| test/unit/rules.test.js > whether a customer's site is live > counts a plan that was really bought, and nothing less
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/unit/rules.test.js:47:53
+     45|     const active = { status: "active", planId: "pro", currentPeriodEnd…
+     46|     const payment = { paidAt: ago(10), planId: "pro" };
+     47|     expect(hasBoughtPlan({ subscription: active })).toBe(true);
+       |                                                     ^
+     48|     expect(hasBoughtPlan({ subscription: { ...active, status: "cancell…
+     49|     expect(hasBoughtPlan({ payment })).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  20:27:51
+   Duration  1.89s (transform 201ms, setup 0ms, import 999ms, tests 75ms, environment 0ms)

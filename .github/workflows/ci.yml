@@ -1,0 +1,121 @@
+name: Tests
+
+on:
+  push: # every branch, so problems show before a pull request
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The newest push of a branch wins. On main every change is tested.
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint -- --quiet --pass-on-unpruned-suppressions
+
+  test:
+    # A pull request from this repository was already tested by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    name: test (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each part gets its own machine and its own database. More templates later: add a browser part and raise the 3 below.
+        part: [app, browser 1, browser 2, browser 3]
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["127.0.0.1:27017:27017"]
+        options: --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'" --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            test/package-lock.json
+      - name: Install
+        run: npm ci && npm ci --prefix test
+      - name: Rules and templates
+        if: matrix.part == 'app'
+        run: npm test
+      - name: Reuse the last build
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ hashFiles('package-lock.json') }}-
+      - name: Build the app
+        run: npm run test:build
+      - name: Start the app
+        run: |
+          npm run test:start > app.log 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://localhost:3105/api/pricing > /dev/null; do sleep 1; done'
+      - name: Access, payments and sites
+        if: matrix.part == 'app'
+        run: npm run test:app
+      - name: Browser
+        if: matrix.part != 'app'
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          cd test && npx playwright install --with-deps --only-shell chromium && cd ..
+          npm run test:browser -- --shard="${PART#browser }/3"
+      - name: App log
+        if: failure()
+        run: tail -n 300 app.log
+      - name: Results on the run page
+        if: always()
+        run: node test/support/summary.mjs "${{ matrix.part }}"
+      - name: Keep the browser report
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report ${{ matrix.part }}
+          path: test/report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # A red main, or one stopped by its time limit ("cancelled"), opens an issue assigned to the repository owner,
+  # so GitHub notifies them. The next green main closes it.
+  notify:
+    name: open or close the issue for main
+    needs: [lint, test]
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OK: ${{ needs.lint.result == 'success' && needs.test.result == 'success' }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          commit="${GITHUB_SHA:0:7}"
+          open=$(gh issue list --state open --author "app/github-actions" --json number,title --jq '[.[] | select(.title | startswith("Tests failed on main"))][0].number // empty')
+          if [ "$OK" = true ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "Green again at $commit."; fi
+            exit
+          fi
+          broken=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- " + .name + (if .conclusion == "failure" then "" else " (stopped, probably out of time)" end)')
+          printf 'Commit %s: %s\n\nWhat failed:\n%s\n\nThe page below says what broke:\n%s\n' "$commit" "$(head -n 1 <<< "$SUBJECT" | tr -d '@<>`')" "$broken" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file body.md; exit; fi
+          gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "Tests failed on main ($commit)" --body-file body.md

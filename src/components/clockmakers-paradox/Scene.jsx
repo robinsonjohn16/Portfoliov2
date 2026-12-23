@@ -228,6 +228,8 @@ function MainClock() {
               <meshStandardMaterial {...GOLD} />
             </mesh>
             <Text
+              // Our own copy: the default font comes from another website, and the page goes blank when that fails.
+              font="/templates/clockmakers-paradox/fonts/space-grotesk-latin-400-normal.woff"
               position={[Math.sin(angle) * 4.35, Math.cos(angle) * 4.35, 0.53]}
               fontSize={0.35}
               color="#d6c398"

@@ -21,6 +21,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid period" }, { status: 400 });
     }
 
+    const amount = PLAN_PRICES[period];
     const razorpay = getRazorpay();
 
     const order = await razorpay.orders.create({

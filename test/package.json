@@ -1,0 +1,10 @@
+{
+  "name": "portfolify-tests",
+  "private": true,
+  "type": "module",
+  "description": "Test tools live here, not in the app's package.json, so the live server never installs them.",
+  "devDependencies": {
+    "@playwright/test": "~1.56.0",
+    "vitest": "^4.0.0"
+  }
+}
