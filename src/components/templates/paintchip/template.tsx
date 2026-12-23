@@ -73,6 +73,7 @@ const CSS = `
 .paintchip .sec-contact{background:var(--secondary);color:#fff;--textSecondary:#fff;--cardBorder:rgba(255,255,255,.75);padding-top:clamp(8rem,15vw,14rem)}
 .paintchip .form{--cardBackground:#fff;--formText:var(--ink);--formMuted:#5a5662;--formRadius:12px}
 .paintchip .form form button[type=submit]{background:var(--accent);color:var(--ink)}
+@media(max-width:1360px){.paintchip .hd .row{flex-direction:column;align-items:flex-start}}
 @media(max-width:800px){
 .paintchip .sec-hero{min-height:max(calc(100svh - 70px),44rem)}
 .paintchip .hd{max-width:none;padding-top:1rem}

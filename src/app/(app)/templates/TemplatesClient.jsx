@@ -48,7 +48,7 @@ export default function TemplatesClient() {
           {TEMPLATES.map((template) => (
             <article key={template.id} className="mk-tpl">
               <div className="mk-tpl-media">
-                <img src={template.image} alt={template.name} />
+                <img src={template.image} alt={template.name} loading="lazy" />
                 <span className="mk-tpl-badge">Free</span>
                 <div className="mk-tpl-hover">
                   <button

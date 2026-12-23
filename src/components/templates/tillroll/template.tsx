@@ -64,6 +64,7 @@ const CSS = `
 .tillroll .foot{text-align:center;padding-top:2rem}
 .tillroll .bars{display:block;width:100%;height:96px;margin-top:2.4rem}
 .tillroll .tear{grid-column:2;height:16px;padding:0!important;margin-bottom:4rem;background:conic-gradient(from 135deg at 50% 0,var(--cardBackground) 90deg,#0000 0) 0 0/22px 16px!important}
+@media(max-width:1360px){.tillroll .nav .nav-links a:nth-child(n+3){display:none}}
 @media(max-width:900px){
 .tillroll .nav{width:100%}.tillroll .brand{display:flex}.tillroll .slot{display:none}
 .tillroll main{grid-template-columns:minmax(0,1fr)}
