@@ -3,7 +3,8 @@
 import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import { motion, useScroll, useTransform } from "motion/react";
+import { useReducedMotion } from "./useReducedMotion";
 
 /** Hash targets must be <a> — Next <Link href="/#…"> soft-nav loops RSC. */
 function StackLink({ href, className, children }) {
