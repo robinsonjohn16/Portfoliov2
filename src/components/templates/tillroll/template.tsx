@@ -71,7 +71,7 @@ const CSS = `
 .tillroll main{grid-template-columns:minmax(0,1fr)}
 .tillroll main>*,.tillroll main>.sec-hero{grid-column:1}
 .tillroll main>.sec-hero{grid-row:auto;position:relative;height:auto;min-height:calc(100svh - 3rem);padding:5.4rem 1rem 2.4rem}
-.tillroll h1{font-size:min(calc(90vw/(var(--n)*.46)),calc(58svh/var(--l)))}
+.tillroll h1{padding-right:0;font-size:min(calc(90vw/(var(--n)*.46)),calc(58svh/var(--l)))}
 .tillroll .low{padding:0}
 .tillroll main>:not(.sec-hero){margin:0 .8rem}
 .tillroll main>.sec-hero+*{padding-top:3rem;box-shadow:0 -12px 0 #19181c}

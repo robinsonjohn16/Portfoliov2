@@ -73,6 +73,7 @@ export const KIT_CSS = `
 .tk .reach{min-width:0}
 .tk .reach a{padding:.3rem 0;max-width:100%;overflow-wrap:anywhere}
 .tk .sec-hero :has(h1){min-width:0}
+.tk .sec-hero{grid-template-columns:minmax(0,1fr)}
 .tk .foot{padding:2rem 0;font-size:.92rem}
 .tk .form form label{color:inherit;font-size:.95rem;font-family:inherit}
 .tk .form form label span{color:inherit}
