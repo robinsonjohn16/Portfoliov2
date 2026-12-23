@@ -130,7 +130,7 @@ const Bed = ({ seed, n = 15, gap = 0.17, tall = 520, still }) => {
   );
 };
 
-export function HerbariumTemplateView({ portfolio, customization, previewViewport }) {
+export function HerbariumTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

@@ -113,7 +113,7 @@ const CSS = `
 const hills = (seed, w, h) => { const rnd = seeded(seed); let y = h * 0.5; return Array.from({ length: w }, (_, x) => { y = Math.max(h * 0.12, Math.min(h * 0.85, y + Math.round((rnd() - 0.5) * 3.4))); return <rect key={x} x={x} y={Math.round(y)} width="1.03" height={h} />; }); };
 const Scene = ({ i }) => <svg className="scene" viewBox="0 0 48 30" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges"><rect width="48" height="30" fill={["#6ec6ff", "#ffb36b", "#2c2558"][i % 3]} /><rect x={30 - (i % 3) * 9} y="4" width="6" height="6" fill="#fff6c9" /><g fill="var(--secondary)">{hills(`l${i}`, 48, 26)}</g><g fill="color-mix(in srgb,var(--secondary),#000 35%)" transform="translate(0 9)">{hills(`m${i}`, 48, 26)}</g></svg>;
 
-export function ArcadeTemplateView({ portfolio, customization, previewViewport }) {
+export function ArcadeTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

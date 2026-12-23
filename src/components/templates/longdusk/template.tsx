@@ -69,7 +69,7 @@ const CSS = `
 const ridge = (seed, y, amp, w = 1440, h = 420) => { const rnd = seeded(seed); const f = [1, 2.3, 4.7, 9].map((k) => [k, rnd() * 6.3, 1 / k]); return `M0 ${h + 300}V${r1(y)}${Array.from({ length: 73 }, (_, i) => { const t = i / 72; const q = f.reduce((s, [k, p, m]) => s + Math.sin(t * k * 6.3 + p) * m, 0); return `L${r1(t * w)} ${r1(y - q * amp)}`; }).join("")}V${h + 300}Z`; };
 const Vista = ({ i }) => <svg viewBox="0 0 1440 690" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id={`longdusk-v${i}`} x2="0" y2="1"><stop stopColor={["var(--accent)", "var(--secondary)", "var(--primary)"][i % 3]} /><stop offset="1" stopColor={["var(--primary)", "var(--accent)", "var(--accent)"][i % 3]} /></linearGradient></defs><rect width="1440" height="690" fill={`url(#longdusk-v${i})`} /><circle cx={420 + ((i * 317) % 640)} cy="280" r="120" fill="#fff6d5" />{[0, 1, 2].map((k) => <path key={k} d={ridge(`v${i}${k}`, 400 + k * 90, 90 - k * 16, 1440, 700)} fill={`color-mix(in oklab,var(--night) ${40 + k * 28}%,var(--primary))`} />)}</svg>;
 
-export function LongduskTemplateView({ portfolio, customization, previewViewport }) {
+export function LongduskTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

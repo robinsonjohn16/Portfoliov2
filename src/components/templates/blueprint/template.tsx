@@ -106,7 +106,7 @@ function House({ seed, w = 900, h = 380 }) {
   );
 }
 
-export function BlueprintTemplateView({ portfolio, customization, previewViewport }) {
+export function BlueprintTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

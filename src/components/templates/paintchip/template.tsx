@@ -87,7 +87,7 @@ const CSS = `
 
 const Strokes = ({ seed }) => { const rnd = seeded(seed); return <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice"><rect width="600" height="400" fill="color-mix(in srgb,var(--c),#fff 82%)" />{Array.from({ length: 5 }, (_, i) => <path key={i} d={`M${r1(110 + rnd() * 60)} ${60 + i * 72}Q${r1(300 + rnd() * 80)} ${r1(30 + i * 72 + rnd() * 50)} ${r1(420 + rnd() * 190)} ${r1(60 + i * 72 - rnd() * 24)}`} fill="none" stroke={i % 2 ? "color-mix(in srgb,var(--c),#fff 34%)" : "var(--c)"} strokeWidth={r1(50 + rnd() * 22)} strokeLinecap="round" />)}</svg>; };
 
-export function PaintchipTemplateView({ portfolio, customization, previewViewport }) {
+export function PaintchipTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

@@ -101,7 +101,7 @@ const Rosette = ({ seed, k = 0.6, c = "#fff" }) => {
 };
 const Postmark = ({ year, place }) => <svg viewBox="-62 -62 124 124" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="3.4"><circle r="58" /><circle r="42" /></g><text textAnchor="middle" y="11">{year}</text>{Array.from({ length: 16 }, (_, i) => <circle key={i} r="2.6" cx={r1(Math.cos(i * 0.3927) * 50)} cy={r1(Math.sin(i * 0.3927) * 50)} fill="currentColor" />)}</svg>;
 
-export function AirmailTemplateView({ portfolio, customization, previewViewport }) {
+export function AirmailTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

@@ -103,7 +103,7 @@ const Car = ({ no }) => (
 );
 const Sweep = ({ flat }) => <svg className="sweep" viewBox={flat ? "0 480 1440 200" : "0 0 1440 900"} preserveAspectRatio={flat ? "none" : "xMidYMid slice"} aria-hidden="true">{[["var(--primary)", 0, 74], ["var(--accent)", 84, 34], ["var(--secondary)", 128, 104]].map(([c, o, w]) => <path key={c} d={flat ? `M-40 ${500 + o * 0.62}C400 ${470 + o * 0.62} 700 ${610 + o * 0.5} 1500 ${540 + o * 0.6}` : `M-160 ${840 - o * 0.55}C380 ${860 - o * 0.55} 660 620 960 430S1400 120 1660 -140`} transform={flat ? undefined : `translate(${-o * 0.5} ${-o * 0.55})`} fill="none" stroke={c} strokeWidth={flat ? w * 0.6 : w} />)}</svg>;
 
-export function PolepositionTemplateView({ portfolio, customization, previewViewport }) {
+export function PolepositionTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

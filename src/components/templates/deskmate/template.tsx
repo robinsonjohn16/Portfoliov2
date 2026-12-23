@@ -160,7 +160,7 @@ function Task({ d }) {
   );
 }
 
-export function DeskmateTemplateView({ portfolio, customization, previewViewport }) {
+export function DeskmateTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

@@ -86,7 +86,7 @@ const SKINS = [["var(--primary)", "var(--onp)"], ["var(--accent)", "#1b1c1e"], [
 const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23];
 const BLACK = [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6], [13, 8], [15, 9], [18, 11], [20, 12], [22, 13]];
 
-export function PatchbayTemplateView({ portfolio, customization, previewViewport }) {
+export function PatchbayTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

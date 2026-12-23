@@ -108,7 +108,7 @@ const Art = ({ i }) => (
   </svg>
 );
 
-export function VinylTemplateView({ portfolio, customization, previewViewport }) {
+export function VinylTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

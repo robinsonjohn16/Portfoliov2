@@ -129,7 +129,7 @@ const CSS = `
 .summit .sec-services .svc>*{grid-column:1!important}
 }`;
 
-export function SummitTemplateView({ portfolio, customization, previewViewport }) {
+export function SummitTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

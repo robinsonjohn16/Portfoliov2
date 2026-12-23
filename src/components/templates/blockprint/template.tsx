@@ -96,7 +96,7 @@ const Flower = ({ seed, v = 0.8, a = "var(--primary)", b = "var(--accent)" }) =>
   return <g>{Array.from({ length: rings }, (_, k) => { const r = 94 - k * 21; return <g key={k}>{Array.from({ length: n }, (_, i) => <path key={i} d={`M0 0C${11 - k} ${-r * 0.4} ${15 - k * 2} ${-r * 0.8} 0 ${-r}C${-15 + k * 2} ${-r * 0.8} ${-11 + k} ${-r * 0.4} 0 0Z`} transform={`rotate(${(i * 360) / n + (k % 2 ? 180 / n : 0)})`} fill={k % 2 ? b : a} stroke="var(--fb,var(--background))" strokeWidth="2" />)}</g>; })}<circle r="13" fill={rings % 2 ? b : a} stroke="var(--fb,var(--background))" strokeWidth="3" /></g>;
 };
 
-export function BlockprintTemplateView({ portfolio, customization, previewViewport }) {
+export function BlockprintTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

@@ -110,7 +110,7 @@ const CSS = `
 const short = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
 const place = { n: [0, -28, "middle"], s: [0, 44, "middle"], e: [28, 7, "start"], w: [-28, 7, "end"] };
 
-export function TransitTemplateView({ portfolio, customization, previewViewport }) {
+export function TransitTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

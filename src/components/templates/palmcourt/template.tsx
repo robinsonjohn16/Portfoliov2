@@ -93,7 +93,7 @@ const CSS = `
 
 const Villa = ({ i }) => <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMax slice"><circle cx={i % 2 ? 110 : 360} cy="96" r="50" fill="var(--sun)" /><path d="M0 220L120 132L210 196L330 118L480 216V300H0Z" fill="color-mix(in srgb,var(--rc),#000 14%)" />{i % 3 === 0 ? <><path d="M96 190L250 142L404 190V204H96Z" fill="#fff" /><rect x="118" y="204" width="264" height="66" fill="var(--sun)" /><path d="M150 204h60v66h-60ZM226 204h60v66h-60Z" fill="color-mix(in srgb,var(--secondary),#fff 45%)" /></> : i % 3 === 1 ? <><path d="M90 176H410L384 192H116Z" fill="#fff" />{[130, 178, 226, 274, 322, 366].map((x) => <path key={x} d={`M${x} 192V270`} stroke="#fff" strokeWidth="8" />)}<rect x="150" y="200" width="190" height="70" fill="var(--palm)" /></> : <><path d="M80 206Q160 116 240 206Q320 116 400 206Z" fill="#fff" /><rect x="110" y="206" width="260" height="64" fill="var(--sun)" /></>}<rect y="270" width="480" height="30" fill="var(--rc)" /><Palm x={i % 2 ? 400 : 62} y={282} h={150} s={0.62} lean={i % 2 ? -14 : 16} /><Cactus x={i % 2 ? 56 : 430} y={280} s={0.5} /></svg>;
 
-export function PalmcourtTemplateView({ portfolio, customization, previewViewport }) {
+export function PalmcourtTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

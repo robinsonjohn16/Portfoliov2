@@ -124,7 +124,7 @@ function Flaps({ text, min = 0, delay = 0, live, size }) {
 const Plane = ({ size = 34 }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" transform="rotate(90 12 12)" d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z" /></svg>;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trim()}.` : s);
 
-export function DeparturesTemplateView({ portfolio, customization, previewViewport }) {
+export function DeparturesTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

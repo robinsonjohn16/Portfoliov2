@@ -127,7 +127,7 @@ function useDrag() {
 const Loose = ({ s, i, on }) => { const drag = useDrag(); return <div className={`drag d${i}`} onPointerDown={on ? drag.onPointerDown : undefined} style={{ ...drag.style, "--x": s[1], "--y": s[2], "--w": s[3], "--r": `${s[4]}deg` }}><Sticker kind={s[0]} /></div>; };
 const Mug = ({ d, on }) => { const drag = useDrag(); return d.avatar ? <div className="mug" onPointerDown={on ? drag.onPointerDown : undefined} style={drag.style}><Pic src={d.avatar} alt={d.name} eager /></div> : null; };
 
-export function StickerbombTemplateView({ portfolio, customization, previewViewport }) {
+export function StickerbombTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

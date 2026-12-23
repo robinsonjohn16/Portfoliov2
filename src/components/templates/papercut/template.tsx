@@ -116,7 +116,7 @@ const Plant = ({ s, i }) => {
 const SMALL = ["education", "credentials", "publications"];
 const Layers = ({ i }) => <svg className="layers" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice"><rect width="1440" height="1000" fill="var(--background)" /><circle cx={400 + ((i * 260) % 700)} cy="330" r="150" fill="var(--primary)" />{HILLS.slice(0, 4).map((h, n) => <path key={n} d={h} fill={["var(--l1)", "var(--l2)", "var(--l3)", "var(--l4)"][n]} transform={i % 2 ? "translate(1440 0) scale(-1 1)" : undefined} style={{ filter: "var(--drop)" }} />)}</svg>;
 
-export function PapercutTemplateView({ portfolio, customization, previewViewport }) {
+export function PapercutTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

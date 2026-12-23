@@ -81,7 +81,7 @@ const Bars = ({ seed, n = 46, ...rest }) => { const rnd = seeded(seed); let x = 
 /** Art for projects without a picture, printed in characters like an old till. */
 const Print = ({ seed }) => { const rnd = seeded(seed); const a = 1 + rnd() * 3; const b = 1 + rnd() * 3; return <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid slice"><rect width="480" height="300" fill="#fff" />{Array.from({ length: 15 }, (_, y) => Array.from({ length: 24 }, (_, x) => { const v = (Math.sin((x / 24) * 6.3 * a) + Math.cos((y / 15) * 6.3 * b) + Math.sin((x + y) / 4)) / 3; const r = r1(1 + (v + 1) * 5); return <circle key={`${x}-${y}`} cx={x * 20 + 10} cy={y * 20 + 10} r={r} fill="var(--ink)" />; }))}</svg>; };
 
-export function TillrollTemplateView({ portfolio, customization, previewViewport }) {
+export function TillrollTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

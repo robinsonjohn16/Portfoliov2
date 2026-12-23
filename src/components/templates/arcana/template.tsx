@@ -132,7 +132,7 @@ function Deal({ p, i, view }) {
   );
 }
 
-export function ArcanaTemplateView({ portfolio, customization, previewViewport }) {
+export function ArcanaTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

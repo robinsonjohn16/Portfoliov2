@@ -90,7 +90,7 @@ const cog = (r, n, t = 9) => `M${Array.from({ length: n }, (_, i) => { const a =
 const Cog = ({ r, fill = "var(--ink)", hole = "var(--accent)" }) => <g><path d={cog(r, Math.max(10, Math.round(r / 4.2)))} fill={fill} />{r > 44 ? [0, 72, 144, 216, 288].map((a) => <circle key={a} r={r1(r * 0.19)} cx={r1(Math.cos((a * Math.PI) / 180) * r * 0.56)} cy={r1(Math.sin((a * Math.PI) / 180) * r * 0.56)} fill={hole} />) : null}<circle r={r1(r * 0.17)} fill={hole} /></g>;
 const Dial = ({ seed, i }) => { const rnd = seeded(seed); const n = [12, 24, 16][i % 3]; return <svg viewBox="-150 -150 300 300" preserveAspectRatio="xMidYMid slice"><circle r="212" fill="var(--sc)" />{Array.from({ length: 60 }, (_, k) => <path key={k} d="M0-134V-124" stroke="#fff" strokeWidth="2.5" transform={`rotate(${k * 6})`} />)}{Array.from({ length: n }, (_, k) => <path key={k} d={i % 2 ? "M-5-116L0-80L5-116Z" : "M-4-116H4V-86H-4Z"} fill="#fff" transform={`rotate(${(k * 360) / n})`} />)}<circle r="30" cy="48" fill="none" stroke="#fff" strokeWidth="3" /><path d="M0 48L15 34" stroke="#fff" strokeWidth="4" /><path d="M-6 12L0-68L6 12Z" fill="#fff" transform={`rotate(${r1(rnd() * 360)})`} /><path d="M-5 14L0-104L5 14Z" fill="var(--accent)" transform={`rotate(${r1(rnd() * 360)})`} /><circle r="9" fill="var(--accent)" /></svg>; };
 
-export function ChronographTemplateView({ portfolio, customization, previewViewport }) {
+export function ChronographTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

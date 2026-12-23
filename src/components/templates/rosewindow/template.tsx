@@ -111,7 +111,7 @@ const Gem = ({ s, i }) => {
   return <svg viewBox="-104 -104 208 208" aria-hidden="true"><circle r="102" fill="var(--lead)" /><g stroke="var(--lead)" strokeWidth="6">{Array.from({ length: n }, (_, k) => <path key={k} d={wedge(k, n, 34, 94)} fill={k < lit ? GLASS[(i + (k % 2) * 3) % 8] : "color-mix(in srgb,var(--background),#fff 16%)"} />)}<circle r="32" fill="var(--accent)" /></g></svg>;
 };
 
-export function RosewindowTemplateView({ portfolio, customization, previewViewport }) {
+export function RosewindowTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

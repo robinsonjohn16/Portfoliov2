@@ -85,7 +85,7 @@ const CSS = `
 .monolith .pillar{flex-basis:28%}
 }`;
 
-export function MonolithTemplateView({ portfolio, customization, previewViewport }) {
+export function MonolithTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

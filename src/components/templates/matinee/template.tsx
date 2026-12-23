@@ -87,7 +87,7 @@ const Figure = ({ i, c, k }) => [
   <g key="d"><path d="M0 400L66 60L120 74L104 400ZM140 400L150 150L206 138L200 400ZM232 400L226 220L290 206L300 400Z" fill={c} /><path d="M70 120l30 6-2 22-32-5ZM162 200l28-5v24l-29 2ZM240 262l30-6 1 24-30 4Z" fill={k} /></g>,
 ][i % 4];
 
-export function MatineeTemplateView({ portfolio, customization, previewViewport }) {
+export function MatineeTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

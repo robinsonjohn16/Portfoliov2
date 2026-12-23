@@ -108,7 +108,7 @@ function Art({ seed }) {
 }
 const Halftone = ({ src, alt }) => (src ? <div className="ht"><div className="dots"><Pic src={src} alt={alt} eager /></div></div> : null);
 
-export function RisographTemplateView({ portfolio, customization, previewViewport }) {
+export function RisographTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

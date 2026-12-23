@@ -136,7 +136,7 @@ function Tile({ seed, live }) {
   );
 }
 
-export function MosaicTemplateView({ portfolio, customization, previewViewport }) {
+export function MosaicTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

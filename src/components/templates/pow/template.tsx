@@ -108,7 +108,7 @@ const CSS = `
 const Tail = () => <svg width="50" height="42" viewBox="0 0 50 42" aria-hidden="true"><path d="M2 0C10 18 24 32 46 40C34 26 32 12 34 0Z" fill="#fff" stroke="var(--text)" strokeWidth="4" /><rect x="4" y="-4" width="28" height="7" fill="#fff" /></svg>;
 const Balloon = ({ children }) => <div className="balloon">{children}<Tail /></div>;
 
-export function PowTemplateView({ portfolio, customization, previewViewport }) {
+export function PowTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

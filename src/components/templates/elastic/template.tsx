@@ -81,7 +81,7 @@ const CSS = `
 const Fit = ({ children, wdth = 100 }) => { const n = String(children).length; const w = n * (30 + wdth * 0.42); return <svg viewBox={`0 0 ${w} 74`} preserveAspectRatio="none" aria-hidden="true"><text y="73" textLength={w} lengthAdjust="spacingAndGlyphs" style={{ fontSize: 100, fontStretch: `${wdth}%` }}>{children}</text></svg>; };
 const Loops = ({ i }) => <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">{Array.from({ length: 9 }, (_, k) => <ellipse key={k} cx="200" cy="150" rx={30 + k * 26} ry={i % 2 ? 130 - k * 12 : 22 + k * 15} fill="none" stroke="var(--c)" strokeWidth="13" transform={`rotate(${(i + 1) * 14 * (k % 2 ? 1 : 0.4)} 200 150)`} />)}</svg>;
 
-export function ElasticTemplateView({ portfolio, customization, previewViewport }) {
+export function ElasticTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

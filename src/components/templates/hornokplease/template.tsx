@@ -106,7 +106,7 @@ const CSS = `
 
 const Art = ({ i }) => <svg viewBox="-200 -112 400 225" preserveAspectRatio="xMidYMid slice"><rect x="-200" y="-112" width="400" height="225" fill={["var(--accent)", "#fff"][i % 2]} />{Array.from({ length: 24 }, (_, n) => <path key={n} d="M0 0L-26-300H26Z" transform={`translate(0 40) rotate(${n * 15})`} fill={n % 2 ? "transparent" : "color-mix(in srgb,var(--primary) 32%,#fff)"} />)}<Lotus y={52} s={1.55} a={["var(--primary)", "var(--blue)", "var(--secondary)"][i % 3]} /><Lotus x={-150} y={80} s={0.6} /><Lotus x={150} y={80} s={0.6} /></svg>;
 
-export function HornokpleaseTemplateView({ portfolio, customization, previewViewport }) {
+export function HornokpleaseTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();

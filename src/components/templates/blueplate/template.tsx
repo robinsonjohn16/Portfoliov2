@@ -93,7 +93,7 @@ const Food = ({ i }) => [
   <g key="cake"><ellipse cx="100" cy="146" rx="72" ry="17" fill="#e8b36b" />{[126, 106, 86].map((y) => <g key={y}><ellipse cx="100" cy={y + 9} rx="68" ry="17" fill="#c47a34" /><ellipse cx="100" cy={y} rx="68" ry="17" fill="#edbe78" /></g>)}<path d="M56 84C70 66 130 66 146 84C140 98 126 92 124 122C120 132 112 128 110 98C90 104 66 98 56 84Z" fill="var(--primary)" /><rect x="86" y="58" width="28" height="20" rx="4" fill="#fff2a8" /></g>,
 ][i % 4];
 
-export function BlueplateTemplateView({ portfolio, customization, previewViewport }) {
+export function BlueplateTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();
