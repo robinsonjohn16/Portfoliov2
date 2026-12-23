@@ -60,7 +60,7 @@ const CSS = `
 .herbarium h1{font-size:min(15vw,calc(168vw/var(--n)));line-height:.86;white-space:nowrap}
 .herbarium .role{font-size:clamp(1.3rem,2.1vw,1.9rem);line-height:1.25;max-width:34rem;margin:1.2rem auto .7rem}
 .herbarium .sec-hero .row{display:flex;gap:1rem 1.8rem;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:1rem;position:relative;z-index:3}
-.herbarium .bed{position:absolute;left:0;bottom:0;width:100%;height:72%;pointer-events:none;overflow:visible}
+.herbarium .bed{position:absolute;left:-2%;bottom:0;width:104%;height:80%;pointer-events:none;overflow:hidden}
 .herbarium .bed.p{animation:herbarium-sway 7s ease-in-out infinite alternate;transform-origin:50% 100%;will-change:transform}
 .herbarium .bed.p+.bed.p{animation-duration:9s;animation-delay:-4s}
 @keyframes herbarium-sway{from{transform:skewX(-.9deg)}to{transform:skewX(.9deg)}}
@@ -106,13 +106,13 @@ const CSS = `
 .herbarium .mini>h2{font-size:2.1rem}
 .herbarium .contact-grid{position:relative;z-index:3}
 .herbarium .sec-contact{padding-bottom:clamp(15rem,31vw,29rem);overflow:hidden}
-.herbarium .sec-contact .bed{height:clamp(12rem,24vw,22rem)}
+.herbarium .sec-contact .bed{animation:none;will-change:auto;height:clamp(13.3rem,26.7vw,24.4rem)}
 .herbarium .form{--onPrimary:#fff;--formRadius:14px}
 .herbarium .foot{position:absolute;bottom:0;left:0;right:0;padding:.7rem;text-align:center;background:var(--text);color:var(--background);z-index:2}
 @media(max-width:800px){
 .herbarium .sec-hero{padding-top:5.6rem}
 .herbarium h1{font-size:min(23vw,calc(84vw/(var(--w)*.58)));white-space:normal}
-.herbarium .bed{height:52%}
+.herbarium .bed{height:58%}
 .herbarium .oval{width:46vw;bottom:-1rem}
 .herbarium .spec,.herbarium .spec:nth-child(even),.herbarium .sec-about .g,.herbarium .rings{grid-template-columns:minmax(0,1fr);row-gap:1.6rem}
 .herbarium .spec:nth-child(even) .fig{order:0}
@@ -132,7 +132,7 @@ const Bed = ({ seed, n = 15, gap = 0.17, tall = 520, still }) => {
     return edge < gap ? null : <g key={i} transform={`translate(${r1(20 + f * 1400)} 655)`}><Plant seed={`${seed}${i}`} h={r1(h)} big={0.9 + rnd() * 0.75} /></g>;
   });
   return [0, 1].map((k) => (
-    <svg key={k} className={still ? "bed" : "bed p"} viewBox="0 0 1440 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg key={k} className={still ? "bed" : "bed p"} viewBox="0 -70 1440 710" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       {plants.filter((_, i) => i % 2 === k)}
     </svg>
   ));
