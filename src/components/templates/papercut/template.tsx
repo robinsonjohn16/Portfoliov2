@@ -28,7 +28,6 @@ const CSS = `
 .papercut .nav{position:absolute;inset:0 0 auto;z-index:8;padding:1.1rem clamp(1rem,4vw,4rem);font-weight:800}
 .papercut .cta{background:var(--primary);color:#fff;padding:.75rem 1.5rem;border-radius:99px;font-weight:800;box-shadow:0 5px 0 rgba(20,10,40,.22)}
 .papercut .sec{padding:clamp(5rem,9vw,8rem) clamp(1rem,6vw,6rem) clamp(6rem,11vw,10rem);background:var(--bg);color:var(--fg);--textSecondary:var(--fg);--cardBorder:color-mix(in srgb,var(--fg) 30%,transparent)}
-.papercut .trio>.edge{grid-column:1/-1}
 .papercut .edge{position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:clamp(50px,7.5vw,110px);width:100%;display:block;filter:var(--drop);pointer-events:none;z-index:2}
 .papercut .edge path{fill:var(--bg)}
 .papercut main>section:nth-of-type(6n+2){--bg:var(--l5);--fg:#fff}
@@ -159,7 +158,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Hello"><div className="g">{d.photo ? <div className="ph"><Pic src={d.photo} alt={d.name} /></div> : null}<Story d={d} /></div></Sec> : null,
-    skills: d.skills.length ? <Sec id="skills" d={d} title="In the garden"><div className="garden">{d.skills.map((s, i) => <Plant key={i} s={s} i={i} />)}</div>{d.groups.length > 1 ? <p style={{ marginTop: "1.6rem" }}>{d.groups.map((g) => g.name).join(", ")}</p> : null}</Sec> : null,
+    skills: d.skills.length ? <Sec id="skills" d={d} title="In the garden"><div className="garden">{d.skills.map((s, i) => <Plant key={i} s={s} i={i} />)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="The path so far"><div className="path">{d.experience.map((x, i) => <article key={i}><h3>{x.role}</h3><p className="at">{[x.company, span(x)].filter(Boolean).join(", ")}</p><XpBits x={x} /></article>)}</div></Sec> : null,
     contact: <Contact d={d} title="Write to me" look="center" />,
   };

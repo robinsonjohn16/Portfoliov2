@@ -106,6 +106,7 @@ const CSS = `
 .summit .mini .items>*::before{content:"";position:absolute;left:0;top:.2rem;border:12px solid transparent;border-top:0;border-bottom:21px solid var(--primary)}
 .summit .sec-credentials .items>*::before{border:0;width:22px;height:22px;border-radius:50%;background:var(--secondary)}
 .summit .sec-publications .items>*::before{border:0;width:22px;height:22px;background:var(--accent)}
+.summit .under:not(:has(p:not(:empty),img,a)){display:none}
 .summit .sec-contact{overflow:hidden;padding-bottom:.5rem}
 .summit .sec-contact>svg{position:absolute;inset:0;width:100%;height:100%}
 .summit .sec-contact>:not(svg){position:relative}

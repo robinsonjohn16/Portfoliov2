@@ -95,6 +95,7 @@ const CSS = `
 .arcade .sec-contact h2{color:var(--accent)}
 .arcade .reach-mail{font-size:clamp(1.2rem,2vw,1.7rem);color:var(--accent)}
 .arcade .form{--cardBackground:#fff;--formText:#14121f;--formMuted:#4b4666;--onPrimary:#fff}
+.arcade .sec-contact>svg{display:block;margin-bottom:1.4rem}
 @media(max-width:800px){
 .arcade h1{font-size:min(12vw,calc(88vw/var(--w)))}
 .arcade .title{padding-top:5.6rem;gap:1.1rem}

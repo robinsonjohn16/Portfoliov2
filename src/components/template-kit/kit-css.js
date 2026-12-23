@@ -89,6 +89,8 @@ export const KIT_CSS = `
 .tk .copy{display:grid;gap:1rem;max-width:60ch}
 .tk .contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:3rem 5rem}
 .tk .contact-grid .reach{margin-bottom:1.6rem}
+.tk .sec-about .g>:only-child{grid-column:1/-1;max-width:60rem}
+.tk p:empty,.tk .contact-grid:not(:has(a,p:not(:empty),li,form,input)){display:none}
 .tk .look-flip .form{order:-1}
 .tk .look-center{grid-template-columns:minmax(0,46rem);justify-content:center;gap:2.4rem}
 .tk .look-center .contact-side{display:grid;justify-items:center;text-align:center}

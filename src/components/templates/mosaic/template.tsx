@@ -51,11 +51,11 @@ const CSS = `
 .mosaic .proj .pat{grid-row:1;display:grid;align-content:start}
 .mosaic .proj .p1{grid-column:7}
 .mosaic .proj .p2{grid-column:8}
-.mosaic .proj .txt{grid-column:1/3;grid-row:1;padding:0 1.6rem 1.6rem clamp(1rem,2.4vw,2.6rem);display:grid;gap:.9rem;align-content:start}
+.mosaic .proj .txt{grid-column:1/3;grid-row:1;padding:1.4rem 1.6rem 1.6rem clamp(1rem,2.4vw,2.6rem);display:grid;gap:.9rem;align-content:start}
 .mosaic .proj:nth-child(even) .cover{grid-column:3/7}
 .mosaic .proj:nth-child(even) .p1{grid-column:1}
 .mosaic .proj:nth-child(even) .p2{grid-column:2}
-.mosaic .proj:nth-child(even) .txt{grid-column:7/9;padding:0 clamp(1rem,2.4vw,2.6rem) 1.6rem 1.6rem}
+.mosaic .proj:nth-child(even) .txt{grid-column:7/9;padding:1.4rem clamp(1rem,2.4vw,2.6rem) 1.6rem 1.6rem}
 .mosaic .proj h3{font-size:clamp(1.8rem,2.7vw,2.9rem);line-height:.95}
 .mosaic .proj .full{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
 .mosaic .sec-about{background:var(--accent);color:#17161b;--textSecondary:#17161b}
@@ -65,7 +65,7 @@ const CSS = `
 .mosaic .half img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.1)}
 .mosaic .say{font-size:clamp(1.7rem,3.3vw,3.2rem);line-height:1.04;font-weight:600;letter-spacing:-.03em}
 .mosaic .yrs b{font-size:4rem;line-height:1;letter-spacing:-.05em}
-.mosaic .know{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:1.6rem 1rem}
+.mosaic .know{display:grid;grid-template-columns:repeat(min(var(--k),6),minmax(0,1fr));gap:1.6rem 1rem}
 .mosaic .know .sq{aspect-ratio:1;background:var(--b);display:grid;place-items:center;margin-bottom:.7rem}
 .mosaic .know .sq i{width:calc(var(--s)*100%);aspect-ratio:1;border-radius:50%;background:var(--a)}
 .mosaic .know b{display:block;line-height:1.15}
@@ -171,7 +171,7 @@ export function MosaicTemplateView({ portfolio, customization, previewViewport }
     about: hasAbout(d) ? <Sec id="about" d={d} title="Who"><div className="g"><Story d={d} />{d.photo ? <div className="half"><Pic src={d.photo} alt={d.name} /></div> : null}</div></Sec> : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="Tools">
-        <div className="know">{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s), "--b": INKS[(i * 2 + 1) % 4], "--a": INKS[(i * 2 + 2 + (i % 2)) % 5] }}><div className="sq"><i /></div><b>{s.name}</b><small>{s.category}</small> <Level s={s} bar={false} /></div>)}</div>
+        <div className="know" style={{ "--k": d.skills.length > 7 ? Math.ceil(d.skills.length / 2) : Math.max(4, d.skills.length) }}>{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s), "--b": INKS[(i * 2 + 1) % 4], "--a": INKS[(i * 2 + 2 + (i % 2)) % 5] }}><div className="sq"><i /></div><b>{s.name}</b><small>{s.category}</small> <Level s={s} bar={false} /></div>)}</div>
       </Sec>
     ) : null,
     experience: d.experience.length ? (

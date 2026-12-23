@@ -100,7 +100,7 @@ const CSS = `
 .deskmate .foot{color:var(--text)}
 @media(max-width:800px){
 .deskmate .desk{grid-template-columns:1fr}
-.deskmate .icons{grid-template-columns:repeat(3,1fr);order:2;padding:0}
+.deskmate .icons{display:none}
 .deskmate .wins{display:block}
 .deskmate .w-main{margin:0}
 .deskmate .w-main .pane{padding:1.2rem;min-height:0}

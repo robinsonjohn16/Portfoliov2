@@ -64,6 +64,8 @@ const CSS = `
 .matchbox .sec-about h2{color:var(--accent)}
 .matchbox .sec-about .g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:3rem 5rem;align-items:start}
 .matchbox .sec-about img{width:100%;aspect-ratio:4/5;object-fit:cover;border:12px solid var(--accent);outline:3px solid var(--text);filter:contrast(1.1) saturate(1.15)}
+.matchbox .side:not(:has(p:not(:empty),a)){visibility:hidden}
+.matchbox .seal .motif{width:100%;height:100%;display:block}
 .matchbox .seal{--c:var(--primary);--k:var(--accent);aspect-ratio:1;border:12px solid var(--accent);outline:3px solid var(--text);animation:none}
 .matchbox .say{font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.18;margin-bottom:1.5rem}
 .matchbox .copy{display:grid;gap:1rem;max-width:58ch;margin-bottom:1.6rem}
@@ -177,14 +179,13 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
             <div className="copy">{d.paragraphs.map((x, i) => <p key={i}>{x}</p>)}</div>
             <Highlights d={d} /><Years d={d} /><Languages d={d} />
           </div>
-          {d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : <div className="seal"><Motif n={2} /></div>}
+          {d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : <div className="seal" style={{ "--c": "var(--secondary)" }}><Motif n={2} /></div>}
         </div>
       </Sec>
     ) : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="What burns brightest">
         <div className="sticks">{d.groups.flatMap((g) => g.items.map((s, i) => <Stick key={`${g.name}${i}`} s={s} hot={strength(s) > 0.9} />))}</div>
-        {d.groups.length > 1 ? <p style={{ marginTop: "2rem" }}>{d.groups.map((g) => g.name).join(", ")}</p> : null}
       </Sec>
     ) : null,
     experience: d.experience.length ? (
