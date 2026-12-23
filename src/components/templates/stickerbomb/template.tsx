@@ -28,6 +28,7 @@ const NAMES = Object.keys(ART);
 const Sticker = ({ kind, className = "", ...rest }) => { const [o, dt] = ART[kind]; return <svg viewBox="-112 -112 224 224" className={`stk ${className}`} aria-hidden="true" {...rest}><g stroke="#fff" strokeWidth="24" strokeLinejoin="round" className="cutl">{o}</g>{o}{dt}</svg>; };
 
 const CSS = `
+.stickerbomb{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background));--cardBackground:color-mix(in srgb,var(--text) 6%,var(--background));--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .stickerbomb{--ink:#17121f;--pop:#3ccfb4;font-family:"Nunito",sans-serif;font-size:1.1875rem;line-height:1.5;font-weight:600;overflow:clip}
 .stickerbomb h1,.stickerbomb h2,.stickerbomb h3,.stickerbomb .brand,.stickerbomb .sn{font-family:var(--display),"Titan One",sans-serif;font-weight:400;letter-spacing:-.01em}
 .stickerbomb .stk{display:block;overflow:visible;filter:drop-shadow(0 5px 4px rgba(20,10,40,.3))}
@@ -144,7 +145,7 @@ export function StickerbombTemplateView({ portfolio, customization, previewViewp
         <div className="core"><h1 style={{ "--n": Math.max(4, ...parts.map((w) => w.length)) }}>{parts.map((w, i) => <span key={i}>{w} </span>)}</h1><p className="tagl">{d.headline}{d.tagline ? <span>{d.tagline}</span> : null}{d.profile.availability ? <span>{d.profile.availability}</span> : null}</p><Resume d={d} className="cta" /></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Stuck with it"><div className="pack">{d.projects.map((p, i) => <article key={p.slug || i} style={{ "--pc": cols[(i + 1) % 4][0] }}><Sticker kind={NAMES[(i * 3 + 1) % 10]} className="pin" /><Cover p={p} view={view} art={<Sticker kind={NAMES[(i * 3 + 5) % 10]} />} /><div className="tx"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Peel it open" /></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Stuck with it"><div className="pack">{d.projects.map((p, i) => <article key={i} style={{ "--pc": cols[(i + 1) % 4][0] }}><Sticker kind={NAMES[(i * 3 + 1) % 10]} className="pin" /><Cover p={p} view={view} art={<Sticker kind={NAMES[(i * 3 + 5) % 10]} />} /><div className="tx"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Peel it open" /></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d}><div className="hello"><p className="sn">{d.raw.sectionTitles?.about || "Hello, I'm"}</p><div className={`g ${pic ? "" : "one"}`}><Story d={d} />{pic ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="The full sheet"><div className="sheet">{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s), "--c": cols[i % 4][0], "--ci": cols[i % 4][1], "--r": `${[-4, 3, -2, 5, -3, 2][i % 6]}deg` }}><span className="sn">{s.name}</span><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Where I stuck"><div className="strip">{d.experience.map((x, i) => <article key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,

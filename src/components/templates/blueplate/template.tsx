@@ -3,12 +3,14 @@
 
 /** Blue Plate: a roadside diner. A bulb sign, a checker floor, plates for projects and a real menu for services. */
 import {
-  Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  Available, Contact, Cover, Go, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
+  displayVars, hasAbout, hrefOf, listSections, r1, span, strength, usePortfolio, useViewer,
 } from "@/components/template-kit";
+import { SavedMedia } from "@/components/ui/SavedMedia";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.blueplate{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .blueplate{--ink:#1d1a22;font-family:"Cabin Condensed",sans-serif;font-size:1.3125rem;line-height:1.38;font-weight:500}
 .blueplate h1,.blueplate h2,.blueplate h3,.blueplate .brand{font-family:var(--display),"Oleo Script",cursive;font-weight:700;letter-spacing:0}
 .blueplate .nav{position:absolute;inset:0 0 auto;z-index:6;padding:1rem clamp(1rem,3vw,2.6rem);color:#fff}
@@ -124,9 +126,9 @@ export function BlueplateTemplateView({ portfolio, customization, previewViewpor
         </div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="House specials"><div className="plates">{d.projects.map((p, i) => <article key={p.slug || i} style={{ "--pc": pcs[(i + (i >> 1)) % 2] }}><div className="plate"><Cover p={p} view={view} art={<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><Food i={i} /></svg>} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Taste it" /></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="House specials"><div className="plates">{d.projects.map((p, i) => <article key={i} style={{ "--pc": pcs[(i + (i >> 1)) % 2] }}><div className="plate"><Cover p={p} view={view} art={<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><Food i={i} /></svg>} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Taste it" /></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Who's cooking"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
-    services: lists.services && d.services.length ? <Sec id="services" d={d}><div className="menu"><h2>{d.raw.sectionTitles?.services || "The menu"}</h2><div className="items">{d.services.map((x, i) => <article className="svc" key={i}><div className="dish"><h3>{x.title}</h3>{x.price ? <b>{[x.price, x.priceUnit].filter(Boolean).join(" ")}</b> : null}</div><p>{[x.description, x.timeline].filter(Boolean).join(" ")}</p><a className="svc-cta" href={x.ctaUrl || "#contact"} data-analytics-event="service_click" data-analytics-label={x.title}>Order this</a></article>)}</div></div></Sec> : null,
+    services: lists.services && d.services.length ? <Sec id="services" d={d}><div className="menu"><h2>{d.raw.sectionTitles?.services || "The menu"}</h2><div className="items">{d.services.map((x, i) => <article className="svc" key={i}><div className="dish"><h3>{x.icon ? <><SavedMedia value={x.icon} label={x.title} size={24} />{" "}</> : null}{x.title}</h3>{x.price ? <b>{[x.price, x.priceUnit].filter(Boolean).join(" ")}</b> : null}</div><p>{[x.description, x.timeline].filter(Boolean).join(" ")}</p><Go className="svc-cta" href={x.ctaUrl ? hrefOf(x.ctaUrl) : "#contact"} event="service_click" label={x.title}>Order this</Go></article>)}</div></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Milkshake bar"><div className="shakes">{d.skills.map((s, i) => { const h = 34 + strength(s) * 132; const c = ["var(--primary)", "var(--secondary)", "var(--accent)", "#7a4a2b"][i % 4]; const y = 214 - h; const half = 34 + ((214 - y) / 180) * 26; return <div className="shake" key={i}><svg viewBox="0 0 140 250" aria-hidden="true"><path d="M92 4L78 120" stroke={i % 2 ? "var(--primary)" : "var(--secondary)"} strokeWidth="10" /><path d={`M${r1(70 - half)} ${r1(y)}L36 214H104L${r1(70 + half)} ${r1(y)}Z`} fill={c} />{strength(s) > 0.8 ? <><path d={`M${r1(70 - half)} ${r1(y + 2)}q-4-24 24-24q14-22 38-6q30-8 30 30Z`} fill="#fff" stroke="var(--ink)" strokeWidth="4" /><circle cx="66" cy={r1(y - 32)} r="11" fill="var(--primary)" stroke="var(--ink)" strokeWidth="4" /></> : <ellipse cx="70" cy={r1(y)} rx={r1(half)} ry="7" fill="#fff" opacity=".65" />}<path d="M8 30L36 214H104L132 30" fill="rgba(255,255,255,.18)" stroke="var(--ink)" strokeWidth="5" strokeLinejoin="round" /><path d="M58 214H82V230H58ZM36 230H104V242H36Z" fill="#fff" stroke="var(--ink)" strokeWidth="5" /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Order up"><div className="counter">{d.experience.map((x, i) => <article className="slip" key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
     contact: <Contact d={d} title="Open late" look="flip" before={<div className="chk" style={{ position: "absolute", inset: "0 0 auto" }} aria-hidden="true" />} />,

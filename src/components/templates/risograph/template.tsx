@@ -9,6 +9,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.risograph{--cardBackground:color-mix(in srgb,var(--text) 6%,var(--background))}
 .risograph{font-family:"Work Sans",sans-serif;font-size:1.0625rem;--mis:clamp(4px,.55vw,9px)}
 .risograph h1,.risograph h2,.risograph .disp,.risograph .brand{font-family:var(--display),"Bagel Fat One",sans-serif;font-weight:400;letter-spacing:-.02em}
 .risograph .nav{position:absolute;inset:0 0 auto;z-index:5;padding:1rem clamp(1rem,3.5vw,3.4rem);font-weight:600;color:var(--secondary)}
@@ -129,7 +130,7 @@ export function RisographTemplateView({ portfolio, customization, previewViewpor
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Prints">
         <div className="sheet">
-          {d.projects.map((p, i) => <article className="print" key={p.slug || i}><div className="plate"><Cover p={p} view={view} art={<Art seed={p.title} />} /></div><h3 className="disp">{p.title}</h3><ProjectBits p={p} view={view} /></article>)}
+          {d.projects.map((p, i) => <article className="print" key={i}><div className="plate"><Cover p={p} view={view} art={<Art seed={p.title} />} /></div><h3 className="disp">{p.title}</h3><ProjectBits p={p} view={view} /></article>)}
         </div>
       </Sec>
     ) : null,

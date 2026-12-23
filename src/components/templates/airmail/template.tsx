@@ -9,6 +9,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.airmail{--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .airmail{font-family:"Libre Franklin",sans-serif;font-size:1.125rem;line-height:1.5;--stripe:repeating-linear-gradient(115deg,var(--primary) 0 26px,var(--cardBackground) 26px 44px,var(--secondary) 44px 70px,var(--cardBackground) 70px 88px);--r:7px}
 .airmail h1,.airmail h2,.airmail h3,.airmail .brand{font-family:var(--display),"Oleo Script",serif;font-weight:700;letter-spacing:0}
 .airmail .nav{padding:1rem clamp(1rem,3vw,2.6rem)}
@@ -90,7 +91,7 @@ const CSS = `
 
 const INKS = ["var(--primary)", "var(--secondary)", "#0f6b5c"];
 /** Engraved rosette, like the security pattern on old stamps. */
-const Rosette = ({ seed, k = 0.6, c = "#fff" }) => {
+const Rosette = ({ seed = "x", k = 0.6, c = "#fff" }) => {
   const rnd = seeded(seed);
   rnd();
   const lobes = 4 + (([...seed].reduce((t, c) => t + c.charCodeAt(0), 0) * 7) % 9);
@@ -122,7 +123,7 @@ export function AirmailTemplateView({ portfolio, customization, previewViewport 
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="A sheet of work">
-        <div className="sheet">{d.projects.map((p, i) => <article key={p.slug || i} className={`drop ${i % 4 === 0 || i % 4 === 3 ? "big" : ""}`} style={{ "--ac": INKS[i % 3] }}><div className="stamp"><Cover p={p} view={view} art={<svg viewBox="-150 -80 300 160" preserveAspectRatio="xMidYMid slice"><g transform="scale(1.7)"><Rosette seed={p.title} k={1} /></g></svg>} /><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Open" /></div></article>)}</div>
+        <div className="sheet">{d.projects.map((p, i) => <article key={i} className={`drop ${i % 4 === 0 || i % 4 === 3 ? "big" : ""}`} style={{ "--ac": INKS[i % 3] }}><div className="stamp"><Cover p={p} view={view} art={<svg viewBox="-150 -80 300 160" preserveAspectRatio="xMidYMid slice"><g transform="scale(1.7)"><Rosette seed={p.title} k={1} /></g></svg>} /><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Open" /></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Dear reader,"><div className={d.photo ? "g" : ""}><Story d={d} />{d.photo ? <div className="shots drop"><div className="stamp"><Pic src={d.photo} alt="" /></div></div> : null}</div></Sec> : null,

@@ -243,7 +243,7 @@ if (!manifestFile) {
       const asVar = usesKit && key.endsWith("Color") && src.includes("colorVars(merged)")
         && (ownSrc.includes(`var(--${key.slice(0, -5)}`) || fs.readFileSync(path.join(root, "src/components/template-kit/kit-css.js"), "utf8").includes(`var(--${key.slice(0, -5)}`));
       if (!asVar && !new RegExp(`merged\\.${key}\\b|merged\\[["']${key}["']\\]`).test(src)) {
-        warns.push(`manifest: \`${key}\` is declared but never read as merged.${key} — dead knob.`);
+        (usesKit ? errors : warns).push(`manifest: \`${key}\` is declared but never read as merged.${key} — dead knob.`);
       }
     }
     for (const m of src.matchAll(/merged\.([A-Za-z_$][\w$]*)/g)) {
@@ -252,6 +252,12 @@ if (!manifestFile) {
       }
     }
   }
+}
+
+// Reading the kit's source cannot show whether this template draws a field, so draw it and look.
+if (usesKit) {
+  const { renderCheck } = await import("./render-template.mjs");
+  errors.push(...(await renderCheck(machineName)).map((p) => `render: ${p}`));
 }
 
 report();

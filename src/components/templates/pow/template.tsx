@@ -13,6 +13,7 @@ const SPEED = Array.from({ length: 60 }, (_, i) => { const a = (i / 60) * Math.P
 const WORDS = ["POW!", "ZAP!", "WHAM!", "BAM!", "ZOOM!", "KRAK!"];
 
 const CSS = `
+.pow{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .pow{font-family:"Comic Neue",sans-serif;font-weight:700;font-size:1.1875rem;line-height:1.42;--ln:5px;--dots:radial-gradient(color-mix(in srgb,var(--primary) 85%,transparent) 27%,transparent 30%)}
 .pow h1,.pow h2,.pow h3,.pow .brand,.pow .bang{font-family:var(--display),"Bangers",sans-serif;font-weight:400;letter-spacing:.02em}
 .pow main{display:grid;gap:18px;padding:0 18px 18px}
@@ -128,7 +129,7 @@ export function PowTemplateView({ portfolio, customization, previewViewport }: a
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Adventures">
-        <div className="strip">{d.projects.map((p, i) => <article className="story-p" key={p.slug || i}>{p.years ? <span className="yr">{p.years}</span> : null}<Cover p={p} view={view} art={<svg className="art" viewBox="-200 -130 400 260" preserveAspectRatio="xMidYMid slice"><path d={burst(14, 118, 78, i)} fill={i % 2 ? "var(--secondary)" : "#fff"} stroke="var(--text)" strokeWidth="6" /><text textAnchor="middle" y="32" transform="rotate(-8)">{WORDS[i % 6]}</text></svg>} /><div className="txt"><h3>{p.title}</h3><ProjectBits p={p} view={view} skip="year" visit="Read on" /></div></article>)}</div>
+        <div className="strip">{d.projects.map((p, i) => <article className="story-p" key={i}>{p.years ? <span className="yr">{p.years}</span> : null}<Cover p={p} view={view} art={<svg className="art" viewBox="-200 -130 400 260" preserveAspectRatio="xMidYMid slice"><path d={burst(14, 118, 78, i)} fill={i % 2 ? "var(--secondary)" : "#fff"} stroke="var(--text)" strokeWidth="6" /><text textAnchor="middle" y="32" transform="rotate(-8)">{WORDS[i % 6]}</text></svg>} /><div className="txt"><h3>{p.title}</h3><ProjectBits p={p} view={view} skip="year" visit="Read on" /></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Secret identity"><div className="g"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,

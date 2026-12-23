@@ -5,7 +5,7 @@
  * Behaviour shared by the illustrated templates: data clean-up, menu, picture viewer, contact form.
  * It holds no look. Every template brings its own composition, type and colour.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ContactFormRenderer from "@/components/ui/ContactFormRenderer";
 import { SavedMedia } from "@/components/ui/SavedMedia";
 import { isSectionVisible, getOrderedLiveSections, getSectionTitle } from "@/lib/portfolio-sections";
@@ -27,15 +27,16 @@ const SOCIAL_META = {
 
 const has = (v) => typeof v === "string" && v.trim() !== "";
 const isUrl = (v) => /^https?:\/\//i.test(String(v || "").trim());
+const arr = (v) => (Array.isArray(v) ? v : []);
 const list = (v, keep) =>
-  (Array.isArray(v) ? v : []).filter((x) => x && keep(x)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  arr(v).filter((x) => x && keep(x)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const year = (v) => (has(v) ? v.split("-")[0] : "");
 export const span = (x) => {
   const from = year(x?.startDate);
-  const to = x?.currentlyWorking ? "Present" : year(x?.endDate);
+  const to = x?.currentlyWorking || x?.currentlyStudying ? "Present" : year(x?.endDate);
   return from && to && from !== to ? `${from}–${to}` : from || to;
 };
-const hrefOf = (v) => (/^(https?:|mailto:|tel:|#|\/)/i.test(v) ? v : `https://${v}`);
+export const hrefOf = (v) => (/^(https?:|mailto:|tel:|#|\/)/i.test(v) ? v : `https://${v}`);
 const ext = (href) => (isUrl(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
 
 /** One clean object for a template to draw from. Empty fields come back as "" or []. */
@@ -54,8 +55,8 @@ export function usePortfolio(portfolio) {
       else groups.push({ name, items: [s] });
     }
     const projects = list(p.projects, (x) => has(x.title) || has(x.description)).map((x) => {
-      const gallery = [...new Set([x.thumbnail, ...(Array.isArray(x.images) ? x.images : [])].filter(Boolean))];
-      return { ...x, gallery, cover: gallery[0] || "", years: span(x) };
+      const gallery = [...new Set([x.thumbnail, ...arr(x.images)].filter(Boolean))];
+      return { ...x, title: x.title || "", gallery, cover: gallery[0] || "", years: span(x) };
     });
     return {
       id: p.id,
@@ -68,8 +69,8 @@ export function usePortfolio(portfolio) {
       avatar: profile.avatar || "",
       photo: about.aboutImage || profile.avatar || "",
       paragraphs: String(about.description || "").split(/\n\s*\n/).filter(has),
-      highlights: (about.highlights || []).map((h) => (typeof h === "string" ? { text: h } : h)).filter((h) => has(h?.text)),
-      languages: (profile.languages || []).filter((l) => has(l?.name)),
+      highlights: arr(about.highlights).map((h) => (typeof h === "string" ? { text: h } : h)).filter((h) => has(h?.text)),
+      languages: arr(profile.languages).filter((l) => has(l?.name)),
       skills,
       groups,
       projects,
@@ -81,7 +82,7 @@ export function usePortfolio(portfolio) {
       achievements: list(p.achievements, (x) => has(x.title)),
       testimonials: list(p.testimonials, (x) => has(x.message)),
       socials: Object.keys(SOCIAL_META).filter((k) => has(social[k])).map((k) => ({ key: k, label: SOCIAL_META[k][0], icon: SOCIAL_META[k][1], url: hrefOf(social[k]) })),
-      customLinks: (social.customLinks || []).filter((l) => has(l?.url)),
+      customLinks: arr(social.customLinks).filter((l) => has(l?.url)),
       contactForm: p.contactForm,
       nav: resolveNavbar(p.navbar || {}, p, buildAutoNavLinks(p)),
       logo: resolvePortfolioLogo(p),
@@ -91,14 +92,66 @@ export function usePortfolio(portfolio) {
   }, [portfolio]);
 }
 
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * Keeps the customer's name whole: when a word is wider than its place, the hero heading gets smaller until it fits.
+ * Names that already fit are left alone.
+ */
+function useNameFit() {
+  const id = useId();
+  const root = useRef(null);
+  const rule = useRef(null);
+  const fit = useCallback(() => {
+    const el = root.current;
+    const h1 = el?.querySelector(".sec-hero h1");
+    if (!h1 || !rule.current || h1.querySelector("svg")) return;
+    const set = (px, wrap) => {
+      rule.current.textContent = `[data-fit="${id}"] .sec-hero h1{overflow-wrap:${wrap}!important;${px ? `font-size:${px}px!important` : ""}}`;
+    };
+    const range = document.createRange();
+    range.selectNodeContents(h1);
+    const spills = () => {
+      const box = el.getBoundingClientRect();
+      const ink = range.getBoundingClientRect();
+      return ink.right > box.right - 6 || ink.left < box.left - 1 || h1.scrollWidth > h1.clientWidth + 3;
+    };
+    set(0, "normal");
+    let px = parseFloat(getComputedStyle(h1).fontSize);
+    for (let i = 0; i < 40 && px > 20 && spills(); i++) set((px = Math.floor(px * 95) / 100), "normal");
+    if (spills()) set(px, "anywhere");
+  }, [id]);
+  useIsoLayoutEffect(fit);
+  useEffect(() => {
+    let width = 0;
+    const seen = new ResizeObserver(() => {
+      const w = root.current?.clientWidth || 0;
+      if (w === width) return;
+      width = w;
+      fit();
+    });
+    seen.observe(root.current);
+    document.fonts?.addEventListener?.("loadingdone", fit);
+    return () => {
+      seen.disconnect();
+      document.fonts?.removeEventListener?.("loadingdone", fit);
+    };
+  }, [fit]);
+  return [id, root, rule];
+}
+
 /** Page root: fonts, base rules, the template's own CSS, colours as variables, and the picture viewer. */
 export function Shell({ name, css, fonts = [], vars, view, viewport, children }) {
   const href = fontHref(fonts);
+  const [fitId, root, rule] = useNameFit();
+  // The fonts load without holding back the page: text shows in a fallback face first.
+  const fontTag = href ? `<link rel="stylesheet" href="${href.replace(/&/g, "&amp;")}" media="print" onload="this.media='all'">` : "";
   const narrow = viewport === "mobile" ? { maxWidth: 400, marginInline: "auto" } : null;
   return (
-    <div className={`tk ${name}`} style={{ ...vars, ...narrow }}>
-      {href ? <link rel="stylesheet" href={href} precedence="default" /> : null}
+    <div className={`tk ${name}`} data-fit={fitId} ref={root} style={{ ...vars, ...narrow }}>
+      {fontTag ? <span hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: fontTag }} /> : null}
       <style dangerouslySetInnerHTML={{ __html: KIT_CSS + css }} />
+      <style ref={rule} />
       {children}
       {view?.node}
     </div>
@@ -144,9 +197,11 @@ export function Sec({ id, d, title, className = "", before = null, children }) {
 
 export function Pic({ src, alt = "", className = "", fallback = null, eager }) {
   const [bad, setBad] = useState(null);
+  // A picture can fail before React is listening, so look once more when the element appears.
+  const check = useCallback((el) => { if (el?.complete && !el.naturalWidth) setBad(src); }, [src]);
   if (!src || bad === src) return fallback;
   // eslint-disable-next-line @next/next/no-img-element -- uploads are local paths and remote hosts are not configured
-  return <img src={src} alt={alt} className={className} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad(src)} />;
+  return <img ref={check} src={src} alt={alt} className={className} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad(src)} />;
 }
 
 const jump = (href) => (e) => {
@@ -279,7 +334,7 @@ export function Cover({ p, view, art = null, className = "", children }) {
   const inner = <><Pic src={p.cover} alt="" fallback={art} />{children}{p.mediaType === "video" || has(p.videoUrl) ? <span className="play" aria-hidden="true" /> : null}</>;
   if (!p.gallery.length) return <div className={`cover ${className}`}>{inner}</div>;
   return (
-    <button type="button" className={`cover ${className}`} aria-label={`Open pictures of ${p.title}`} onClick={() => view.open(p.gallery, 0, p.title)} data-analytics-event="project_click" data-analytics-label={p.title}>
+    <button type="button" className={`cover ${className}`} aria-label={`Open pictures of ${p.title || "this project"}`} onClick={() => view.open(p.gallery, 0, p.title)} data-analytics-event="project_click" data-analytics-label={p.title}>
       {inner}
     </button>
   );
@@ -290,7 +345,7 @@ export function Thumbs({ p, view }) {
   return (
     <div className="thumbs">
       {p.gallery.slice(1).map((g, i) => (
-        <button key={g} type="button" aria-label={`Picture ${i + 2} of ${p.title}`} onClick={() => view.open(p.gallery, i + 1, p.title)} data-analytics-event="project_click" data-analytics-label={p.title}><Pic src={g} /></button>
+        <button key={g} type="button" aria-label={`Picture ${i + 2} of ${p.title || "this project"}`} onClick={() => view.open(p.gallery, i + 1, p.title)} data-analytics-event="project_click" data-analytics-label={p.title}><Pic src={g} /></button>
       ))}
     </div>
   );
@@ -300,8 +355,8 @@ export function Thumbs({ p, view }) {
 export function ProjectBits({ p, view, skip = "", visit = "Visit site" }) {
   const facts = [["Client", p.client], ["Role", p.role], ["Type", p.category], ["Year", p.years]].filter(([k, v]) => v && !skip.includes(k.toLowerCase()));
   const links = [[visit, p.liveUrl], ["Code", p.githubUrl], ["Watch", p.videoUrl], ["More", p.externalUrl]].filter(([, v]) => has(v));
-  const tags = (p.tags || []).filter(Boolean);
-  const tech = (p.technologies || []).map((t) => (typeof t === "string" ? { name: t } : t)).filter((t) => t?.name);
+  const tags = arr(p.tags).filter(Boolean);
+  const tech = arr(p.technologies).map((t) => (typeof t === "string" ? { name: t } : t)).filter((t) => t?.name);
   return (
     <div className="pb">
       {has(p.description) && !skip.includes("description") ? <p className="pb-text">{p.description}</p> : null}
@@ -351,9 +406,10 @@ export function SkillIcon({ s, size = 18 }) {
 }
 
 export function XpBits({ x }) {
-  const ach = (x.achievements || []).filter(Boolean);
+  const ach = arr(x.achievements).filter(Boolean);
   return (
     <div className="xb">
+      {x.logo ? <Logo src={x.logo} name={x.company} /> : null}
       {x.type || x.location ? <p className="xb-meta">{[x.type, x.location].filter(Boolean).join(", ")}</p> : null}
       {has(x.description) ? <p>{x.description}</p> : null}
       {ach.length ? <ul>{ach.map((a, i) => <li key={i}>{a}</li>)}</ul> : null}
@@ -468,7 +524,7 @@ export function Reach({ d }) {
   const { email, phone, location, website } = d.profile;
   return (
     <address className="reach">
-      {has(email) ? <Go href={`mailto:${email}`} className="reach-mail" event="contact_click" label="Email">{email}</Go> : null}
+      {has(email) ? <Go href={`mailto:${email}`} className="reach-mail" style={{ "--m": email.length }} event="contact_click" label="Email">{email}</Go> : null}
       {has(phone) ? <Go href={`tel:${phone.replace(/[^+\d]/g, "")}`} event="contact_click" label="Phone">{phone}</Go> : null}
       {has(website) ? <Go href={hrefOf(website)}>{website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</Go> : null}
       {has(location) ? <span>{location}</span> : null}
@@ -532,6 +588,9 @@ export function listSections(d, titles, { cta } = {}) {
 
 /** `look`: "split" (default), "flip" (form first), "center" (one column) or "wide" (address as one huge line). */
 export function Contact({ d, title, before, children, look = "split" }) {
+  const { email, phone, location, website } = d.profile;
+  const form = d.contactForm?.isEnabled && d.contactForm?.fields?.length;
+  if (![email, phone, location, website].some(has) && !d.socials.length && !d.customLinks.length && !form) return <Sec id="contact" d={d} before={before}><Foot d={d} /></Sec>;
   return (
     <Sec id="contact" d={d} title={title} before={before}>
       {children}

@@ -13,6 +13,7 @@ const cast = (n, step, color) => Array.from({ length: n }, (_, i) => `calc(var(-
 const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E")`;
 
 const CSS = `
+.monolith{--cardBackground:color-mix(in srgb,var(--text) 6%,var(--background))}
 .monolith{--lx:.8;--ly:.75;--shade:color-mix(in srgb,var(--background),#000 34%);--lit:color-mix(in srgb,var(--background),#fff 38%);font-family:"Archivo",sans-serif;font-size:1.0625rem;font-stretch:100%;background:var(--background) ${GRAIN};}
 .monolith .nav{position:absolute;inset:0 0 auto;z-index:5;padding:1.2rem clamp(1.2rem,4vw,4rem);font-weight:600}
 .monolith .cta{background:var(--text);color:var(--background);padding:.75rem 1.3rem;font-weight:700}
@@ -79,7 +80,7 @@ const CSS = `
 .monolith .sec-about .g{grid-template-columns:1fr}
 .monolith .slab{column-gap:0}
 .monolith .step{grid-template-columns:1fr;margin-left:calc(var(--i)*.7rem);padding:1.4rem}
-.monolith h1{text-shadow:${cast(26, 1.3, "var(--shade)")};font-size:min(15vw,20vh)!important;letter-spacing:-.06em}
+.monolith h1{text-shadow:${cast(26, 1.3, "var(--shade)")};font-size:min(15vw,20vh,var(--fw))!important;letter-spacing:-.06em}
 .monolith .sec-hero{min-height:88svh}
 .monolith h1 span+span{text-align:left}
 .monolith .pillar{flex-basis:28%}
@@ -105,7 +106,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
   const map = {
     hero: (
       <Sec id="hero" d={d}>
-        <h1 ref={hero} style={fitWords(d.name, { w: 80, ratio: 0.93, h: 62 })}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1>
+        <h1 ref={hero} style={{ ...fitWords(d.name, { w: 80, ratio: 0.93, h: 62 }), "--fw": `${Math.round(1000 / Math.max(4, ...words(d.name).map((w) => w.length))) / 10}vw` }}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1>
         <div className="base">
           <div><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}</div>
           <Available d={d} />
@@ -116,7 +117,7 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Built">
         {d.projects.map((p, i) => (
-          <article className="slab" key={p.slug || i}>
+          <article className="slab" key={i}>
             <Cover p={p} view={view} art={<span className="mass">{[0, 1, 2, 3, 4].map((n) => <i key={n} style={{ height: `${30 + ((i * 37 + n * 53) % 60)}%` }} />)}</span>} />
             <div className="txt"><h3>{p.title}</h3><ProjectBits p={p} view={view} /></div>
           </article>

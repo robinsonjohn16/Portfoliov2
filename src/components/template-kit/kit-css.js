@@ -13,7 +13,7 @@ export const KIT_CSS = `
 .tk :where(a,button,summary,input,textarea,select):focus-visible{outline:3px solid var(--primary);outline-offset:3px}
 .tk section[id]{scroll-margin-top:80px;position:relative}
 .tk .nav{display:flex;align-items:center;gap:1.5rem}
-.tk .brand{display:inline-flex;align-items:center;gap:.6rem;min-height:44px}
+.tk .brand{display:inline-flex;align-items:center;gap:.6rem;min-height:44px;line-height:1.1}
 .tk .brand-mark{height:26px;width:auto;max-width:90px;object-fit:contain}
 .tk .nav-links{display:flex;gap:1.4rem;margin-left:auto}
 .tk .nav-links a{padding:.6rem 0;white-space:nowrap}
@@ -70,7 +70,9 @@ export const KIT_CSS = `
 .tk .socials a{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-width:44px;height:44px;border:1px solid var(--cardBorder)}
 .tk .socials .wide a{padding:0 .9rem}
 .tk .reach{display:grid;gap:.35rem;justify-items:start}
-.tk .reach a{padding:.3rem 0}
+.tk .reach{min-width:0}
+.tk .reach a{padding:.3rem 0;max-width:100%;overflow-wrap:anywhere}
+.tk .sec-hero :has(h1){min-width:0}
 .tk .foot{padding:2rem 0;font-size:.92rem}
 .tk .form form label{color:inherit;font-size:.95rem;font-family:inherit}
 .tk .form form label span{color:inherit}
@@ -99,7 +101,7 @@ export const KIT_CSS = `
 .tk .look-wide{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
 .tk .look-wide .contact-side{display:contents}
 .tk .look-wide .reach{grid-column:1/-1;grid-template-columns:repeat(3,auto);justify-content:start;gap:.6rem 2.6rem;margin-bottom:0}
-.tk .look-wide .reach .reach-mail{grid-column:1/-1;font-size:clamp(1.35rem,4.6vw,4.4rem);line-height:1.05}
+.tk .look-wide .reach .reach-mail{grid-column:1/-1;font-size:clamp(1.1rem,min(4.6vw,calc(150vw/var(--m,20))),4.4rem);line-height:1.05}
 @media(max-width:800px){.tk .look-flip .form{order:0}.tk .look-wide{grid-template-columns:minmax(0,1fr);gap:2rem}.tk .look-wide .reach{grid-template-columns:minmax(0,1fr)}}
 /* short sections share one row */
 .tk .trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:clamp(1.5rem,3vw,3rem);padding:clamp(2.5rem,5vw,4.5rem) clamp(1rem,5vw,5rem);position:relative}

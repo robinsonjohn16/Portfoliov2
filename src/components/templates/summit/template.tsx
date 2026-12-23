@@ -127,7 +127,8 @@ const CSS = `
 .summit .sec-about .g,.summit .climb,.summit .sec-services .svc{grid-template-columns:minmax(0,1fr)}
 .summit .climb article{padding-bottom:0}
 .summit .sec-services .svc>*{grid-column:1!important}
-}`;
+}
+@media(max-height:480px){.summit .sec-hero{margin-top:0;min-height:26rem}}`;
 
 export function SummitTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
@@ -156,7 +157,7 @@ export function SummitTemplateView({ portfolio, customization, previewViewport }
       <Sec id="projects" d={d} title="Camps on the route">
         <div className="trail">
           {d.projects.map((p, i) => (
-            <article className="camp-row" id={`camp-${i}`} key={p.slug || i}>
+            <article className="camp-row" id={`camp-${i}`} key={i}>
               <svg viewBox="0 0 80 400" preserveAspectRatio="none" aria-hidden="true"><path d={i % 2 ? "M40 0C78 120 4 260 40 400" : "M40 0C2 120 76 260 40 400"} fill="none" stroke="var(--primary)" strokeWidth="6" strokeLinecap="round" strokeDasharray="1 14" vectorEffect="non-scaling-stroke" /></svg>
               <Cover p={p} view={view} art={<svg viewBox="0 0 1440 1080" preserveAspectRatio="xMidYMid slice"><rect width="1440" height="1080" fill="var(--background)" /><Contours seed={p.title} h={1080} /></svg>} />
               <div className="txt"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Open the trip" /></div>

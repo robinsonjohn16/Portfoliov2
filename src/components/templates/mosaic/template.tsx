@@ -160,7 +160,7 @@ export function MosaicTemplateView({ portfolio, customization, previewViewport }
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Work">
         {d.projects.map((p, i) => (
-          <article className="proj" key={p.slug || i}>
+          <article className="proj" key={i}>
             <Cover p={p} view={view} art={<span className="full">{tiles(p.title, 12)}</span>} />
             <div className="pat p1">{tiles(`${p.title}l`, 3)}</div><div className="pat p2">{tiles(`${p.title}r`, 3)}</div>
             <div className="txt"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="See it live" /></div>

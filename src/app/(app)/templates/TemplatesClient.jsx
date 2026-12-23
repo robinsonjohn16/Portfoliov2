@@ -68,6 +68,11 @@ export default function TemplatesClient() {
                   <span>
                     <Check size={13} strokeWidth={2.5} aria-hidden="true" /> Fully customizable
                   </span>
+                  {template.image?.startsWith("/templates/covers/") ? (
+                    <a href={`/template-demo/${template.machineName}`} target="_blank" rel="noopener noreferrer" aria-label={`See a sample of ${template.name}`}>
+                      See sample
+                    </a>
+                  ) : null}
                   <button type="button" onClick={() => router.push("/builder")}>
                     Use <ArrowRight size={12} strokeWidth={2.5} aria-hidden="true" />
                   </button>

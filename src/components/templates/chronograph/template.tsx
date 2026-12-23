@@ -2,7 +2,7 @@
 "use client";
 
 /** Chronograph: a watch that tells the real time. Its small dials hold the portrait, the years and the seconds. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
   displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
@@ -112,6 +112,9 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
 
   const cols = ["var(--primary)", "var(--secondary)", "#24282b"];
   const years = d.about.yearsOfExperience;
+  const [today, setToday] = useState("");
+  // The date waits for the browser, so server and visitor never disagree.
+  useEffect(() => { const id = setTimeout(() => setToday(String(new Date().getDate()))); return () => clearTimeout(id); }, []);
   // Gears sit side by side and touch, so stronger skills are bigger wheels.
   const radius = (s) => 42 + strength(s) * strength(s) * 66;
   const x = 1.97 * d.skills.reduce((t, s) => t + radius(s), 0);
@@ -132,7 +135,7 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
             <circle r="234" fill="var(--secondary)" />{Array.from({ length: 90 }, (_, i) => <path key={i} d="M0 0L-4-234H4Z" fill="#fff" opacity={r1(0.02 + 0.13 * Math.abs(Math.sin(i * 0.14)))} transform={`rotate(${i * 4})`} />)}
             {Array.from({ length: 12 }, (_, i) => (i === 6 || i === 9 || i === 3 ? null : <path key={i} d={i ? "M-7-222H7V-168H-7Z" : "M-19-222H-4V-168H-19ZM4-222H19V-168H4Z"} fill="var(--mk)" transform={`rotate(${i * 30})`} />))}
             {[-116, 116].map((cx) => <g key={cx} transform={`translate(${cx} 0)`}><circle r="64" fill="var(--ink)" stroke="var(--accent)" strokeWidth="3" />{Array.from({ length: 24 }, (_, i) => <path key={i} d="M0-59V-51" stroke="var(--mk)" strokeWidth="2.5" transform={`rotate(${i * 15})`} />)}</g>)}
-            <text x="-116" y="17" textAnchor="middle" style={{ fontSize: 46 }}>{years || new Date().getDate()}</text>
+            <text x="-116" y="17" textAnchor="middle" style={{ fontSize: 46 }}>{years || today}</text>
             <path d="M116 0L148-32" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" /><circle cx="116" r="6" fill="var(--accent)" />
             {d.avatar ? null : <g transform="translate(0 116)"><circle r="64" fill="var(--ink)" stroke="var(--accent)" strokeWidth="3" /><path d="M0 0V-46" stroke="var(--mk)" strokeWidth="5" /></g>}
             <text y="-108" textAnchor="middle" style={{ fontSize: 25 }}>{d.name.split(/\s+/).pop().slice(0, 14)}</text>
@@ -142,7 +145,7 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
         </div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="The collection"><div className="tray">{d.projects.map((p, i) => <article className="piece" key={p.slug || i} style={{ "--sc": cols[i % 3] }}><div className="case"><div className="ring"><Cover p={p} view={view} art={<Dial seed={p.title} i={i} />} /></div></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Examine" /></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="The collection"><div className="tray">{d.projects.map((p, i) => <article className="piece" key={i} style={{ "--sc": cols[i % 3] }}><div className="case"><div className="ring"><Cover p={p} view={view} art={<Dial seed={p.title} i={i} />} /></div></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Examine" /></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The watchmaker"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="The movement">

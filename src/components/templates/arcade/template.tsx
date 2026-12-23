@@ -11,9 +11,15 @@ import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 /** Draws a sprite from rows of characters. Each letter is a colour in `ink`. */
 const INK = { k: "#14121f", w: "#fff", r: "var(--primary)", y: "var(--accent)", g: "var(--secondary)", s: "#f2b98a", b: "#7a4524", d: "color-mix(in srgb,var(--secondary),#000 35%)", c: "var(--cardBackground)" };
+/** One path per colour, one run per row, so a drawing costs a few elements and not one per pixel. */
+const trace = (rows) => {
+  const out = {};
+  rows.forEach((r, y) => { for (const m of r.matchAll(/([^.])\1*/g)) if (INK[m[1]]) out[m[1]] = `${out[m[1]] || ""}M${m.index} ${y}h${m[0].length}v1.02h-${m[0].length}z`; });
+  return Object.entries(out);
+};
 const Sprite = ({ rows, size = 4, className }) => (
   <svg className={className} width={rows[0].length * size} height={rows.length * size} viewBox={`0 0 ${rows[0].length} ${rows.length}`} shapeRendering="crispEdges" aria-hidden="true">
-    {rows.flatMap((r, y) => [...r].map((c, x) => (INK[c] ? <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill={INK[c]} /> : null)))}
+    {trace(rows).map(([c, path]) => <path key={c} d={path} fill={INK[c]} />)}
   </svg>
 );
 const HERO = ["......y.....", "......k.....", "..kkkkkkkk..", ".kwwwwwwwwk.", ".kwkkkkkkwk.", ".kwkykkykwk.", ".kwkkkkkkwk.", ".kwwwwwwwwk.", "..kkkkkkkk..", "rrrrrrrrrr..", "rr.kwwwwk...", "r.kkwyywkk..", "..k.wwww.k..", "...kkkkkk...", "...kk..kk...", "..kkk..kkk.."];
@@ -24,6 +30,7 @@ const FLAG = ["wrrrrrr", "wrrrrrr", "wrrrrrr", "w......", "w......", "w......", 
 const CLOUD = ["......wwww......", "....wwwwwwww....", "..wwwwwwwwwwww..", ".wwwwwwwwwwwwww.", "wwwwwwwwwwwwwwww"];
 
 const CSS = `
+.arcade{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .arcade{font-family:"DotGothic16",monospace;font-size:1.25rem;line-height:1.5}
 .arcade h1,.arcade h2,.arcade h3,.arcade .brand,.arcade .px{font-family:var(--display),"Press Start 2P",monospace;font-weight:400;line-height:1.35}
 .arcade .nav{position:absolute;inset:0 0 auto;z-index:5;padding:1rem clamp(1rem,3vw,2.6rem)}
@@ -108,9 +115,16 @@ const CSS = `
 .arcade .stairs article::after{height:48px;margin-right:0}
 .arcade .stairs article{padding:0 0 1.4rem}
 .arcade .sec-hero{min-height:100svh}
-}`;
+}
+@media(max-height:480px){.arcade .sec-hero{min-height:42rem}.arcade .blocks{display:none}}`;
 
-const hills = (seed, w, h) => { const rnd = seeded(seed); let y = h * 0.5; return Array.from({ length: w }, (_, x) => { y = Math.max(h * 0.12, Math.min(h * 0.85, y + Math.round((rnd() - 0.5) * 3.4))); return <rect key={x} x={x} y={Math.round(y)} width="1.03" height={h} />; }); };
+const hills = (seed, w, h) => {
+  const rnd = seeded(seed);
+  let y = h * 0.5;
+  let path = `M0 ${h * 2}`;
+  for (let x = 0; x < w; x++) { y = Math.max(h * 0.12, Math.min(h * 0.85, y + Math.round((rnd() - 0.5) * 3.4))); path += `V${Math.round(y)}H${x + 1}`; }
+  return <path d={`${path}V${h * 2}Z`} />;
+};
 const Scene = ({ i }) => <svg className="scene" viewBox="0 0 48 30" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges"><rect width="48" height="30" fill={["#6ec6ff", "#ffb36b", "#2c2558"][i % 3]} /><rect x={30 - (i % 3) * 9} y="4" width="6" height="6" fill="#fff6c9" /><g fill="var(--secondary)">{hills(`l${i}`, 48, 26)}</g><g fill="color-mix(in srgb,var(--secondary),#000 35%)" transform="translate(0 9)">{hills(`m${i}`, 48, 26)}</g></svg>;
 
 export function ArcadeTemplateView({ portfolio, customization, previewViewport }: any) {
@@ -154,7 +168,7 @@ export function ArcadeTemplateView({ portfolio, customization, previewViewport }
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Select a level">
-        <div className="levels">{d.projects.map((p, i) => <article className="lv" key={p.slug || i}><div className="screen"><Cover p={p} view={view} art={<Scene i={i} />} /><p className="hud px"><span>Level {i + 1}</span><span>{p.years}</span></p></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} skip="year" visit="Play" /></div></article>)}</div>
+        <div className="levels">{d.projects.map((p, i) => <article className="lv" key={i}><div className="screen"><Cover p={p} view={view} art={<Scene i={i} />} /><p className="hud px"><span>Level {i + 1}</span><span>{p.years}</span></p></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} skip="year" visit="Play" /></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Player one"><div className="dialog"><Pic src={d.photo} alt="" fallback={<Sprite rows={HERO} size={12} />} /><Story d={d} /></div></Sec> : null,

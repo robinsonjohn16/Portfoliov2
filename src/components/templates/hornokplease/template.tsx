@@ -28,6 +28,7 @@ const Peacock = ({ flip }) => (
 const enc = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 
 const CSS = `
+.hornokplease{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background));--cardBackground:color-mix(in srgb,var(--text) 6%,var(--background));--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .hornokplease{--ink:#17100c;--blue:#1456b8;font-family:"Mukta",sans-serif;font-size:1.1875rem;font-weight:500}
 .hornokplease h1,.hornokplease h2,.hornokplease h3,.hornokplease .brand,.hornokplease .pt{font-family:var(--display),"Chango",sans-serif;font-weight:400}
 .hornokplease .nav{background:var(--ink);color:#fff;padding:.4rem clamp(1rem,3vw,2.6rem);font-weight:600}
@@ -127,7 +128,7 @@ export function HornokpleaseTemplateView({ portfolio, customization, previewView
         <div className="bumper"><i className="lamp" style={merged.blinkers ? undefined : { animation: "none" }} /><div className="pt">{d.tagline ? <p>{d.tagline}</p> : null}</div><Available d={d} /><i className="lamp" style={merged.blinkers ? undefined : { animation: "none" }} /></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="On the highway"><div className="convoy">{d.projects.map((p, i) => <article className="gate" key={p.slug || i}><div className="top"><h3>{p.title}</h3></div><Cover p={p} view={view} art={<Art i={i} />} /><div className="txt"><ProjectBits p={p} view={view} visit="Take a look" /></div><div className="check" aria-hidden="true" /></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="On the highway"><div className="convoy">{d.projects.map((p, i) => <article className="gate" key={i}><div className="top"><h3>{p.title}</h3></div><Cover p={p} view={view} art={<Art i={i} />} /><div className="txt"><ProjectBits p={p} view={view} visit="Take a look" /></div><div className="check" aria-hidden="true" /></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="At the wheel"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g two" : "g"}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Full load"><div className="tins">{d.skills.map((s, i) => { const n = Math.max(3, Math.round(strength(s) * 12)); const c = ["var(--primary)", "var(--blue)", "var(--secondary)"][i % 3]; return <div className="tin" key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="96" fill="var(--accent)" stroke="var(--ink)" strokeWidth="5" />{Array.from({ length: 12 }, (_, k) => <path key={k} d="M0-28C-18-44-14-74 0-86C14-74 18-44 0-28Z" transform={`rotate(${k * 30})`} fill={k < n ? c : "#fff"} opacity={k < n ? 1 : 0.55} stroke="var(--ink)" strokeWidth="3" />)}<circle r="26" fill="#fff" stroke="var(--ink)" strokeWidth="4" /><circle r="12" fill={c} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Milestones"><div className="stones">{d.experience.map((x, i) => <article className="stone" key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,

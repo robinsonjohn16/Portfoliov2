@@ -21,6 +21,7 @@ function cloth(kind, ink, bg, hi) {
 }
 
 const CSS = `
+.blockprint{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .blockprint{font-family:"Mukta",sans-serif;font-size:1.1875rem;line-height:1.52}
 .blockprint h1,.blockprint h2,.blockprint h3,.blockprint .brand{font-family:var(--display),"Rozha One",serif;font-weight:400;letter-spacing:-.005em}
 .blockprint .nav{padding:.7rem clamp(1rem,3vw,2.6rem);background:var(--cardBackground)}
@@ -115,7 +116,7 @@ export function BlockprintTemplateView({ portfolio, customization, previewViewpo
         {hem(false)}
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Bolts of work"><div className="bolts">{d.projects.map((p, i) => { const [pt, pz, pg] = bolts[i % 4]; return <article className="bolt" key={p.slug || i} style={{ "--pt": pt, "--pz": pz, "--ps": pz, "--pg": pg }}><div className="sel" aria-hidden="true" /><Cover p={p} view={view} art={<div className="art" />} /><div className="tx"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Feel the cloth" /></div></article>; })}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Bolts of work"><div className="bolts">{d.projects.map((p, i) => { const [pt, pz, pg] = bolts[i % 4]; return <article className="bolt" key={i} style={{ "--pt": pt, "--pz": pz, "--ps": pz, "--pg": pg }}><div className="sel" aria-hidden="true" /><Cover p={p} view={view} art={<div className="art" />} /><div className="tx"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Feel the cloth" /></div></article>; })}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The printer"><div className={d.photo ? "g" : ""}><Story d={d} />{d.photo ? <div className="frame"><Pic src={d.photo} alt="" /></div> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Carved blocks"><div className="stampset">{d.skills.map((s, i) => <div key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><Flower seed={s.name} v={strength(s)} a={i % 2 ? "var(--secondary)" : "var(--primary)"} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="One long thread"><div className="thread">{d.experience.map((x, i) => <article key={i}><p className="t">{span(x)}</p><div className="n" aria-hidden="true"><svg viewBox="-100 -100 200 200" style={{ "--fb": "var(--accent)" }}><circle r="99" fill="var(--accent)" /><Flower seed={x.company || `x${i}`} v={0.5} a={i % 2 ? "var(--primary)" : "var(--secondary)"} b="var(--cardBackground)" /></svg></div><div className="b"><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></div></article>)}</div></Sec> : null,

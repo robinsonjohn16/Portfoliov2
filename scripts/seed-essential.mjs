@@ -2,10 +2,12 @@
  * Essential seed — reference data only (Pricing + template shells).
  * Run:  npm run seed:essential
  *
- * Template customization (defaultCustomization + customizationFields) is NOT seeded here.
- * Use Dashboard → Template setup (/dashboard/admin/templates) to import manifest JSON.
+ * A template that ships a manifest.ts and has no settings in the database yet gets them from that file.
+ * Settings already in the database are never changed here. For those, and for templates without a
+ * manifest.ts, use Dashboard → Template setup (/dashboard/admin/templates).
  */
 
+import fs from "node:fs";
 import mongoose from "mongoose";
 import connectDB from "../src/lib/db.js";
 import { Template } from "../src/models/template.model.js";
@@ -346,6 +348,19 @@ const PRICING_SEED = [
   },
 ];
 
+/** Settings from the template's own manifest.ts, or null when it has none. */
+async function manifestSettings(machineName) {
+  const file = new URL(`../src/components/templates/${machineName}/manifest.ts`, import.meta.url);
+  if (!fs.existsSync(file)) return null;
+  // Manifests are plain data, so removing the TypeScript extras is not needed.
+  const m = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync(file, "utf8")).toString("base64")}`);
+  return {
+    defaultCustomization: m.TEMPLATE_DEFAULT_CUSTOMIZATION ?? {},
+    customizationFields: m.TEMPLATE_CUSTOMIZATION_FIELDS ?? [],
+    colorPresets: m.TEMPLATE_COLOR_PRESETS ?? [],
+  };
+}
+
 async function seedEssential() {
   console.log("\n🌱  Essential seed (Template shells + Pricing)\n");
 
@@ -353,6 +368,7 @@ async function seedEssential() {
 
   const componentKeys = listTemplateComponentKeys().filter((k) => k !== "test");
 
+  const filled = [];
   for (const machineName of componentKeys) {
     const shell = TEMPLATE_SHELLS[machineName] || {
       name: machineName.charAt(0).toUpperCase() + machineName.slice(1),
@@ -362,6 +378,8 @@ async function seedEssential() {
     };
 
     const existing = await Template.findOne({ machineName });
+    const settings = existing?.customizationFields?.length ? null : await manifestSettings(machineName);
+    if (settings) filled.push(machineName);
     if (!existing) {
       await Template.create({
         machineName,
@@ -371,18 +389,21 @@ async function seedEssential() {
         order: shell.order,
         defaultCustomization: {},
         customizationFields: [],
+        ...settings,
       });
     } else {
       existing.name = shell.name;
       existing.description = shell.description;
       existing.image = shell.image;
       existing.order = shell.order;
+      if (settings) existing.set(settings);
       await existing.save();
     }
   }
   console.log(
-    `📐  Template shells: ${componentKeys.join(", ")} (customization via admin setup)`
+    `📐  Template shells: ${componentKeys.join(", ")}`
   );
+  console.log(`🎨  Settings filled from manifest.ts: ${filled.join(", ") || "none"}`);
 
   for (const p of PRICING_SEED) {
     await Pricing.findOneAndUpdate(
@@ -394,7 +415,7 @@ async function seedEssential() {
   console.log(`💰  Pricing: ${PRICING_SEED.map((p) => p.machineName).join(", ")}`);
 
   console.log("\n✅  Essential seed complete.\n");
-  console.log("   → Import customization: /dashboard/admin/templates\n");
+  console.log("   → Change template settings: /dashboard/admin/templates\n");
   await mongoose.disconnect();
 }
 

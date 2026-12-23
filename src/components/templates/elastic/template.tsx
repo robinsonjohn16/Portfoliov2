@@ -10,6 +10,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.elastic{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background));--cardBackground:color-mix(in srgb,var(--text) 6%,var(--background))}
 .elastic{font-family:"Anybody","Instrument Sans",sans-serif;font-size:1.1875rem;line-height:1.42;font-weight:450;font-stretch:88%}
 .elastic h1,.elastic h2,.elastic h3,.elastic .brand,.elastic .v{font-family:"Anybody",sans-serif;font-weight:900;letter-spacing:-.045em;line-height:.8}
 .elastic .nav{padding:1rem clamp(.8rem,2vw,1.8rem)}
@@ -108,7 +109,7 @@ export function ElasticTemplateView({ portfolio, customization, previewViewport 
         <div className="base"><div><p className="role">{d.headline}</p></div><div>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div><Pic src={d.avatar} alt={d.name} eager /></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Work"><div className="fold">{d.projects.map((p, i) => <article className="pan" key={p.slug || i} style={{ "--c": cols[i % 4][0], "--ci": cols[i % 4][1] }}><h3 className="v">{p.title}</h3><div className="body"><Cover p={p} view={view} art={<Loops i={i} />} /><div><ProjectBits p={p} view={view} visit="Open" /></div></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Work"><div className="fold">{d.projects.map((p, i) => <article className="pan" key={i} style={{ "--c": cols[i % 4][0], "--ci": cols[i % 4][1] }}><h3 className="v">{p.title}</h3><div className="body"><Cover p={p} view={view} art={<Loops i={i} />} /><div><ProjectBits p={p} view={view} visit="Open" /></div></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Me"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" style={{ width: "100%", aspectRatio: "21/9", objectFit: "cover", marginTop: "3rem", filter: "grayscale(1) contrast(1.2)", mixBlendMode: "multiply" }} /> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Range"><div className="stretch">{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s) }}><span className="sr-only">{s.name}</span><Fit wdth={Math.round(50 + strength(s) * 100)}>{s.name}</Fit><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Jobs"><div className="cv">{d.experience.map((x, i) => <article key={i}><div><h3>{x.role}</h3></div><div><p>{x.company}, {span(x)}</p><XpBits x={x} /></div></article>)}</div></Sec> : null,

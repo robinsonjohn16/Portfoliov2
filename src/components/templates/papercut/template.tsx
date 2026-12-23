@@ -23,6 +23,7 @@ const HILLS = [hill("one", 520, 190), hill("two", 610, 200, 5), hill("three", 70
 const EDGES = ["a", "b", "c", "d"].map((s) => hill(`edge${s}`, 90, 76, 7));
 
 const CSS = `
+.papercut{--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .papercut{font-family:"Nunito",sans-serif;font-size:1.125rem;--l1:color-mix(in oklab,var(--accent),var(--background) 45%);--l2:var(--accent);--l3:color-mix(in oklab,var(--accent),var(--secondary) 50%);--l4:var(--secondary);--l5:color-mix(in oklab,var(--secondary),var(--cardBorder) 60%);--drop:drop-shadow(0 -7px 7px rgba(20,10,40,.26))}
 .papercut h1,.papercut h2,.papercut h3,.papercut .brand,.papercut .disp{font-family:var(--display),"Titan One",sans-serif;font-weight:400;letter-spacing:-.005em}
 .papercut .nav{position:absolute;inset:0 0 auto;z-index:8;padding:1.1rem clamp(1rem,4vw,4rem);font-weight:800}
@@ -41,7 +42,7 @@ const CSS = `
 .papercut .scene g{filter:var(--drop)}
 .papercut .scene .sun{filter:drop-shadow(0 6px 9px rgba(20,10,40,.24))}
 .papercut .intro{position:relative;z-index:1;text-align:center;padding:clamp(6.5rem,13vh,9rem) 1.2rem 0;display:grid;justify-items:center;gap:.9rem}
-.papercut h1{font-size:clamp(3.4rem,10vw,10rem);line-height:.88;color:var(--primary);text-shadow:0 2px 0 #fff,0 5px 0 color-mix(in srgb,var(--primary),#000 32%),0 13px 15px rgba(20,10,40,.28)}
+.papercut h1{font-size:min(clamp(3.4rem,10vw,10rem),calc(104vw/var(--n)));line-height:.88;color:var(--primary);text-shadow:0 2px 0 #fff,0 5px 0 color-mix(in srgb,var(--primary),#000 32%),0 13px 15px rgba(20,10,40,.28)}
 .papercut .intro .role{font-size:clamp(1.3rem,2.2vw,1.9rem);font-weight:800;line-height:1.2;max-width:34ch}
 .papercut .face{position:absolute;left:50%;bottom:9%;translate:-50% 0;z-index:3;width:clamp(9rem,17vw,16rem);aspect-ratio:1;border-radius:50%;overflow:hidden;border:9px solid #fff;box-shadow:0 12px 22px rgba(20,10,40,.4)}
 .papercut .face img{width:100%;height:100%;object-fit:cover}
@@ -73,6 +74,7 @@ const CSS = `
 .papercut .plant svg{display:block;margin:0 auto .5rem;filter:drop-shadow(0 5px 5px rgba(20,10,40,.28));transition:rotate .4s;transform-origin:50% 100%}
 .papercut .plant:hover svg{rotate:4deg}
 .papercut .plant b{display:block;font-weight:800}
+.papercut .plant small{display:block;font-size:.95rem;color:var(--textSecondary)}
 .papercut .path{display:grid;gap:1.4rem;max-width:62rem}
 .papercut .path article{background:#fff;color:var(--text);--textSecondary:var(--text);border-radius:1.8rem 1.2rem 2rem 1.4rem;padding:1.7rem 2rem;box-shadow:0 9px 16px rgba(20,10,40,.2)}
 .papercut .path article:nth-child(odd){rotate:-.7deg}
@@ -109,7 +111,7 @@ const Plant = ({ s, i }) => {
         {i % 2 ? [0, 60, 120, 180, 240, 300].map((a) => <ellipse key={a} cx="0" cy={-h - 19} rx="10" ry="19" fill={c} transform={`rotate(${a} 0 ${-h})`} />) : <circle cy={-h} r="30" fill={c} />}
         <circle cy={-h} r="12" fill={c === "#fff" ? "var(--primary)" : "#fff"} />
       </svg>
-      <b>{s.name}</b><Level s={s} bar={false} />
+      <b>{s.name}</b>{s.category ? <small>{s.category}</small> : null}<Level s={s} bar={false} />
     </div>
   );
 };
@@ -124,6 +126,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
 
   useEffect(() => {
     if (!merged.parallax || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!scene.current) return;
     const layers = [...scene.current.querySelectorAll("[data-depth]")];
     let raf = 0;
     const draw = () => { raf = 0; const y = window.scrollY; if (y < window.innerHeight * 1.2) layers.forEach((l) => { l.style.transform = `translateY(${y * Number(l.dataset.depth)}px)`; }); };
@@ -145,7 +148,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
           {HILLS.map((h, i) => <g key={i} data-depth={[0.26, 0.19, 0.12, 0.06, 0][i]}><path d={h} fill={`var(--l${i + 1})`} />{i > 0 && i < 4 ? [0, 1, 2, 3].map((n) => <path key={n} transform={`translate(${140 + n * 370 + i * 70} ${(i === 1 ? 560 : i === 2 ? 655 : 760) + (n % 2) * 14}) scale(${0.6 + i * 0.16})`} d="M0-120L38-50H20L52 10H8V40H-8V10H-52L-20-50H-38Z" fill={`var(--l${i + 2})`} />) : null}</g>)}
         </svg>
         <div className="intro">
-          <h1>{d.name}</h1><p className="role">{d.headline}</p>
+          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <Resume d={d} className="cta" /><Available d={d} />
         </div>
@@ -154,7 +157,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Little worlds">
-        <div className="cuts">{d.projects.map((p, i) => <article className="cut" key={p.slug || i}><div className="frame"><Cover p={p} view={view} art={<Layers i={i} />} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} /></div></article>)}</div>
+        <div className="cuts">{d.projects.map((p, i) => <article className="cut" key={i}><div className="frame"><Cover p={p} view={view} art={<Layers i={i} />} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} /></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Hello"><div className="g">{d.photo ? <div className="ph"><Pic src={d.photo} alt={d.name} /></div> : null}<Story d={d} /></div></Sec> : null,

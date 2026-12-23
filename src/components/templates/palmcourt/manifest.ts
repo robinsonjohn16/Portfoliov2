@@ -3,7 +3,6 @@ export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   "textColor": "#3A1E2B",
   "textSecondaryColor": "#694A56",
   "cardBackgroundColor": "#FFFAF2",
-  "cardBorderColor": "#E2B9A2",
   "primaryColor": "#D1493F",
   "secondaryColor": "#14747C",
   "accentColor": "#F9B13C",
@@ -34,12 +33,6 @@ export const TEMPLATE_CUSTOMIZATION_FIELDS = [
   {
     "key": "cardBackgroundColor",
     "label": "Panel",
-    "type": "color",
-    "group": "Colours"
-  },
-  {
-    "key": "cardBorderColor",
-    "label": "Panel border",
     "type": "color",
     "group": "Colours"
   },
@@ -97,7 +90,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#3A1E2B",
       "textSecondaryColor": "#694A56",
       "cardBackgroundColor": "#FFFAF2",
-      "cardBorderColor": "#E2B9A2",
       "primaryColor": "#D1493F",
       "secondaryColor": "#14747C",
       "accentColor": "#F9B13C"
@@ -111,7 +103,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#14302C",
       "textSecondaryColor": "#3F5F59",
       "cardBackgroundColor": "#FBFFFA",
-      "cardBorderColor": "#9BC6B5",
       "primaryColor": "#C9503A",
       "secondaryColor": "#1D7566",
       "accentColor": "#F8BE4F"
@@ -125,7 +116,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#38152A",
       "textSecondaryColor": "#6D4459",
       "cardBackgroundColor": "#FFF9F8",
-      "cardBorderColor": "#E0A6B3",
       "primaryColor": "#C9316A",
       "secondaryColor": "#2A6F88",
       "accentColor": "#FFBC4B"
@@ -139,7 +129,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#33240C",
       "textSecondaryColor": "#66522F",
       "cardBackgroundColor": "#FFFDF2",
-      "cardBorderColor": "#DAC580",
       "primaryColor": "#C8501B",
       "secondaryColor": "#2B7158",
       "accentColor": "#F6A71C"
@@ -153,7 +142,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#2A1C44",
       "textSecondaryColor": "#594A75",
       "cardBackgroundColor": "#FDFBFF",
-      "cardBorderColor": "#BBA9D8",
       "primaryColor": "#B23E77",
       "secondaryColor": "#51479B",
       "accentColor": "#F7B150"
@@ -167,7 +155,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "textColor": "#132A40",
       "textSecondaryColor": "#41596F",
       "cardBackgroundColor": "#FBFEFF",
-      "cardBorderColor": "#9CBFD8",
       "primaryColor": "#CC4836",
       "secondaryColor": "#1F6595",
       "accentColor": "#F9C04D"

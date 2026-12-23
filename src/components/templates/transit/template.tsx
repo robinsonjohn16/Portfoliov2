@@ -99,7 +99,7 @@ const CSS = `
 @media(max-width:800px){
 .transit .map{height:58%;inset:0 0 auto}
 .transit .map .stop text{font-size:30px;stroke-width:10px}
-.transit .map a:nth-of-type(n+4){display:none}
+.transit .map a:nth-of-type(n+3){display:none}
 .transit .sign{margin:1rem;padding:1.3rem 1.3rem 1.4rem}
 .transit .proj,.transit .job,.transit .sec-about .g,.transit .fares .svc{grid-template-columns:1fr}
 .transit .proj .cover{order:-1}
@@ -135,7 +135,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
           })}
         </svg>
         <div className="sign">
-          <h1>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
           <p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <div className="row"><Resume d={d} className="cta" /><Available d={d} /></div>
@@ -146,7 +146,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
       <Sec id="projects" d={d} title="Stops on the map">
         <div className="line" style={{ "--c": col(0) }}>
           {d.projects.map((p, i) => (
-            <article className="stop-row proj" id={`stop-${i}`} key={p.slug || i}>
+            <article className="stop-row proj" id={`stop-${i}`} key={i}>
               <div><h3>{p.title}</h3><ProjectBits p={p} view={view} /></div>
               <Cover p={p} view={view} art={<svg className="art" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice"><path d={`M-20 ${60 + i * 12} H120 L${200 + i * 10} 170 H420`} stroke={col(i)} /><path d="M90 -20 V80 L230 220 V280" stroke={col(i + 1)} /><circle cx="130" cy="120" r="20" fill="var(--background)" stroke="var(--text)" strokeWidth="9" /></svg>} />
             </article>

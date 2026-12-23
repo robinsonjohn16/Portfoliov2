@@ -2,7 +2,7 @@
 "use client";
 
 /** Patch Bay: a hardware synthesizer. The keys play, the knobs are the skills, projects load as cartridges. */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
   displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
@@ -10,6 +10,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.patchbay{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .patchbay{--dark:#1b1c1e;--metal:var(--cardBackground);font-family:"Instrument Sans",sans-serif;font-size:1.125rem;line-height:1.48;font-weight:500}
 .patchbay h1,.patchbay h2,.patchbay h3,.patchbay .brand{font-family:var(--display),"Oxanium",sans-serif;font-weight:700;letter-spacing:-.02em}
 .patchbay .nav{padding:.9rem clamp(1rem,3vw,2.4rem)}
@@ -91,6 +92,7 @@ export function PatchbayTemplateView({ portfolio, customization, previewViewport
   const d = usePortfolio(portfolio);
   const view = useViewer();
   const audio = useRef(null);
+  useEffect(() => () => { audio.current?.close?.(); audio.current = null; }, []);
 
   const play = (n) => {
     if (!merged.sound) return;
@@ -131,7 +133,7 @@ export function PatchbayTemplateView({ portfolio, customization, previewViewport
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Load a cartridge">
-        <div className="rack">{d.projects.map((p, i) => <article className="cart" key={p.slug || i} style={{ "--k": SKINS[i % 4][0], "--ki": SKINS[i % 4][1] }}><Cover p={p} view={view} art={<svg viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice">{Array.from({ length: 13 }, (_, k) => <path key={k} d={wave(`${p.title}${Math.floor(k / 3)}`, 600, 150, 1)} transform={`translate(0 ${k * 19 - 8})`} fill="none" stroke={k % 3 ? "var(--k)" : "#fff"} strokeWidth="2.5" opacity={0.35 + k * 0.05} />)}</svg>} /><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Listen" /></article>)}</div>
+        <div className="rack">{d.projects.map((p, i) => <article className="cart" key={i} style={{ "--k": SKINS[i % 4][0], "--ki": SKINS[i % 4][1] }}><Cover p={p} view={view} art={<svg viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice">{Array.from({ length: 13 }, (_, k) => <path key={k} d={wave(`${p.title}${Math.floor(k / 3)}`, 600, 150, 1)} transform={`translate(0 ${k * 19 - 8})`} fill="none" stroke={k % 3 ? "var(--k)" : "#fff"} strokeWidth="2.5" opacity={0.35 + k * 0.05} />)}</svg>} /><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Listen" /></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Signal path"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,

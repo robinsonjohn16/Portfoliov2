@@ -77,6 +77,7 @@ const CSS = `
 .matchbox .stick{flex:1 1 7rem;max-width:11rem;text-align:center;line-height:1.25}
 .matchbox .stick svg{display:block;margin:0 auto .7rem;overflow:visible}
 .matchbox .stick b{display:block}
+.matchbox .stick small{display:block;font-size:.95rem;color:var(--textSecondary)}
 .matchbox .flame{transform-box:fill-box;transform-origin:50% 100%;opacity:0;transform:scale(.2);transition:.3s}
 .matchbox .stick:hover .flame,.matchbox .stick.hot .flame{opacity:1;transform:none}
 .matchbox .stick.hot .flame{animation:matchbox-flame 1.1s ease-in-out infinite alternate}
@@ -102,7 +103,7 @@ const CSS = `
 .matchbox .sec-hero{grid-template-columns:1fr 1.1rem}
 .matchbox .lab-in{grid-template-columns:1fr;grid-template-rows:auto}
 .matchbox .medal{grid-column:1;width:min(78vw,42vh)}
-.matchbox h1{font-size:clamp(3rem,17vw,6rem);text-shadow:-1px -1px 0 var(--cardBackground),1px -1px 0 var(--cardBackground),-1px 1px 0 var(--cardBackground),1px 1px 0 var(--cardBackground),4px 4px 0 var(--text)}
+.matchbox h1{font-size:min(clamp(3rem,17vw,6rem),calc(140vw/var(--n)));text-shadow:-1px -1px 0 var(--cardBackground),1px -1px 0 var(--cardBackground),-1px 1px 0 var(--cardBackground),1px 1px 0 var(--cardBackground),4px 4px 0 var(--text)}
 .matchbox .boxes,.matchbox .sec-about .g,.matchbox .job{grid-template-columns:1fr}
 .matchbox .stick{flex-basis:26%}
 }`;
@@ -123,7 +124,7 @@ function Stick({ s, hot }) {
         <ellipse cx="0" cy={-h} rx="9" ry="13" fill="var(--primary)" />
         <g className="flame"><path d={`M0 ${-h - 46}C16 ${-h - 22} 16 ${-h - 4} 0 ${-h + 4}C-16 ${-h - 4} -14 ${-h - 20} 0 ${-h - 46}Z`} fill="var(--accent)" /><path d={`M0 ${-h - 24}C7 ${-h - 12} 7 ${-h - 3} 0 ${-h + 1}C-7 ${-h - 3} -7 ${-h - 12} 0 ${-h - 24}Z`} fill="var(--cardBackground)" /></g>
       </svg>
-      <b>{s.name}</b><Level s={s} bar={false} />
+      <b>{s.name}</b>{s.category ? <small>{s.category}</small> : null}<Level s={s} bar={false} />
     </div>
   );
 }
@@ -139,7 +140,7 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
         <div className="label">
           {merged.sunRays ? <svg className="rays" viewBox="-720 -420 1440 840" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d={RAYS} fill="var(--cardBackground)" opacity=".75" /></svg> : null}
           <div className="lab-in">
-            <h1>{d.name}</h1>
+            <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
             <div className="side"><p className="disp">{d.headline}</p></div>
             <div className="medal">
               <svg viewBox="-100 -100 200 200" aria-hidden="true">
@@ -159,7 +160,7 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
       <Sec id="projects" d={d} title="Open a box">
         <div className="boxes">
           {d.projects.map((p, i) => (
-            <article className="box" key={p.slug || i}>
+            <article className="box" key={i}>
               <div className="tray">
                 <div className="inside" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
                 <Cover p={p} view={view} art={<Motif n={i} />}>{p.category || p.years ? <span className="no">{[p.category, p.years].filter(Boolean).join(" ")}</span> : null}</Cover>

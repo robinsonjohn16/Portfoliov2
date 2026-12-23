@@ -61,8 +61,9 @@ const CSS = `
 .herbarium .role{font-size:clamp(1.3rem,2.1vw,1.9rem);line-height:1.25;max-width:34rem;margin:1.2rem auto .7rem}
 .herbarium .sec-hero .row{display:flex;gap:1rem 1.8rem;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:1rem;position:relative;z-index:3}
 .herbarium .bed{position:absolute;left:0;bottom:0;width:100%;height:72%;pointer-events:none;overflow:visible}
-.herbarium .bed .p{animation:herbarium-sway 7s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
-@keyframes herbarium-sway{from{rotate:-1.6deg}to{rotate:1.6deg}}
+.herbarium .bed.p{animation:herbarium-sway 7s ease-in-out infinite alternate;transform-origin:50% 100%;will-change:transform}
+.herbarium .bed.p+.bed.p{animation-duration:9s;animation-delay:-4s}
+@keyframes herbarium-sway{from{transform:skewX(-.9deg)}to{transform:skewX(.9deg)}}
 .herbarium .oval{position:absolute;bottom:-4rem;left:50%;translate:-50% 0;width:min(25vw,42vh);aspect-ratio:.8;border-radius:50% 50% 0 0;overflow:hidden;background:var(--accent);z-index:1}
 .herbarium .oval img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 .herbarium h2{font-size:clamp(2.8rem,7.4vw,6.6rem);line-height:.92;margin-bottom:clamp(1.8rem,4vw,3.4rem)}
@@ -121,13 +122,20 @@ const CSS = `
 .herbarium .sec-about .g>img{width:66%}
 }`;
 
+/** Two drawings, front and back plants. Each sways as one layer, so a slow phone moves two pictures and not thousands of paths. */
 const Bed = ({ seed, n = 15, gap = 0.17, tall = 520, still }) => {
   const rnd = seeded(`${seed}bed`);
-  return (
-    <svg className="bed" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => { const f = i / (n - 1); const edge = Math.abs(f - 0.5) * 2; const h = tall * (0.28 + edge * 0.62) * (0.8 + rnd() * 0.35); return edge < gap ? null : <g key={i} transform={`translate(${r1(20 + f * 1400)} 655)`}><g className={still ? "" : "p"} style={{ animationDelay: `${-i * 0.8}s` }}><Plant seed={`${seed}${i}`} h={r1(h)} big={0.9 + rnd() * 0.75} /></g></g>; })}
+  const plants = Array.from({ length: n }, (_, i) => {
+    const f = i / (n - 1);
+    const edge = Math.abs(f - 0.5) * 2;
+    const h = tall * (0.28 + edge * 0.62) * (0.8 + rnd() * 0.35);
+    return edge < gap ? null : <g key={i} transform={`translate(${r1(20 + f * 1400)} 655)`}><Plant seed={`${seed}${i}`} h={r1(h)} big={0.9 + rnd() * 0.75} /></g>;
+  });
+  return [0, 1].map((k) => (
+    <svg key={k} className={still ? "bed" : "bed p"} viewBox="0 0 1440 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      {plants.filter((_, i) => i % 2 === k)}
     </svg>
-  );
+  ));
 };
 
 export function HerbariumTemplateView({ portfolio, customization, previewViewport }: any) {
@@ -151,7 +159,7 @@ export function HerbariumTemplateView({ portfolio, customization, previewViewpor
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Collected work">
-        <div className="press">{d.projects.map((p, i) => <article className="spec" key={p.slug || i}><div className="fig"><Cover p={p} view={view} art={<svg viewBox="0 0 500 370" preserveAspectRatio="xMidYMax slice">{[60, 160, 255, 350, 445].map((x, k) => <g key={x} transform={`translate(${x} 385)`}><Plant seed={`${p.title}${k}`} h={150 + ((k * 73) % 130)} big={1.05} /></g>)}</svg>} />{p.cover ? <svg viewBox="-90 -500 180 510" aria-hidden="true"><Plant seed={p.title} h={400} big={1.25} ink={INKS[i % 3]} /></svg> : null}</div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="See it" /></div></article>)}</div>
+        <div className="press">{d.projects.map((p, i) => <article className="spec" key={i}><div className="fig"><Cover p={p} view={view} art={<svg viewBox="0 0 500 370" preserveAspectRatio="xMidYMax slice">{[60, 160, 255, 350, 445].map((x, k) => <g key={x} transform={`translate(${x} 385)`}><Plant seed={`${p.title}${k}`} h={150 + ((k * 73) % 130)} big={1.05} /></g>)}</svg>} />{p.cover ? <svg viewBox="-90 -500 180 510" aria-hidden="true"><Plant seed={p.title} h={400} big={1.25} ink={INKS[i % 3]} /></svg> : null}</div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="See it" /></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="How I grew"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}>{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}<Story d={d} /></div></Sec> : null,

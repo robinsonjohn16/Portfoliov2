@@ -4,7 +4,7 @@
 /** Deskmate: a 1990s computer desktop. Sections are windows you can drag, the menu is the task bar. */
 import { useEffect, useRef, useState } from "react";
 import {
-  Available, Contact, Cover, Go, Level, Pic, ProjectBits, Resume, Sec, Sections, Shell, SkillIcon, Story, XpBits, Brand,
+  Available, Contact, Cover, Cta, Go, Level, Pic, ProjectBits, Resume, Sec, Sections, Shell, SkillIcon, Story, XpBits, Brand,
   displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
@@ -12,6 +12,7 @@ import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 const UP = "box-shadow:inset -2px -2px 0 #000,inset 2px 2px 0 #fff,inset -4px -4px 0 var(--cardBorder)";
 const IN = "box-shadow:inset 2px 2px 0 #000,inset -2px -2px 0 #fff";
 const CSS = `
+.deskmate{--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .deskmate{font-family:"IBM Plex Sans",sans-serif;font-size:1.0625rem;background-color:var(--background);background-image:radial-gradient(color-mix(in srgb,var(--background),#fff 22%) 18%,transparent 20%);background-size:6px 6px;padding-bottom:56px;--ink:#111}
 .deskmate h1,.deskmate h2,.deskmate .bar,.deskmate .px{font-family:var(--display),"Pixelify Sans",monospace;font-weight:600}
 .deskmate .sec{padding:clamp(1.4rem,3vw,2.6rem) clamp(.7rem,4vw,4rem)}
@@ -21,6 +22,7 @@ const CSS = `
 .deskmate .drag .bar{cursor:grab;touch-action:pan-y}
 .deskmate .bar i{width:22px;height:20px;background:var(--cardBackground);${UP};flex:none;position:relative}
 .deskmate .bar i::after{content:"";position:absolute;background:#111}
+.deskmate .lbl{width:max-content;max-width:100%;background:var(--cardBackground);color:var(--ink);${UP};padding:.6rem 1.3rem .7rem;font-size:clamp(1.5rem,2.4vw,2.2rem);line-height:1.1;margin-bottom:1.6rem}
 .deskmate .bar i:nth-of-type(1)::after{left:6px;bottom:5px;width:8px;height:3px}
 .deskmate .bar i:nth-of-type(2)::after{left:5px;top:4px;width:11px;height:10px;background:none;border:2px solid #111;border-top-width:3px}
 .deskmate .menu{display:flex;gap:1.3rem;padding:.35rem .7rem;font-size:.98rem}
@@ -45,11 +47,11 @@ const CSS = `
 .deskmate :is(.btn,.cta,.svc-cta):active{${IN}}
 .deskmate .thumbs button{padding:4px}
 .deskmate .task{position:fixed;inset:auto 0 0;height:52px;z-index:60;background:var(--cardBackground);color:var(--ink);box-shadow:inset 0 2px 0 #fff;display:flex;align-items:center;gap:.4rem;padding:6px}
-.deskmate .task .brand{${UP};padding:0 .9rem;min-height:40px;font-weight:700}
+.deskmate .task .brand{line-height:1.1;${UP};padding:0 .9rem;min-height:40px;font-weight:700}
 .deskmate .task .brand-mark{height:20px}
 .deskmate .task .tabs{display:flex;gap:.4rem;flex:1;min-width:0;overflow:hidden}
 .deskmate .task .tabs a{${UP};padding:0 1rem;line-height:40px;white-space:nowrap}
-.deskmate .task .clock{${IN};padding:0 1rem;line-height:40px;font-variant-numeric:tabular-nums}
+.deskmate .task .clock{white-space:nowrap;${IN};padding:0 1rem;line-height:40px;font-variant-numeric:tabular-nums}
 .deskmate .start{position:absolute;left:6px;bottom:52px;width:min(20rem,92vw);padding:6px;display:flex;background:var(--cardBackground);${UP}}
 .deskmate .start::before{content:"";width:2.2rem;background:linear-gradient(var(--secondary),var(--primary))}
 .deskmate .start div{flex:1;display:grid;max-height:70vh;overflow:auto}
@@ -111,6 +113,10 @@ const CSS = `
 .deskmate .prog{grid-template-columns:1fr 6rem}
 .deskmate .prog b{grid-column:1/-1}
 .deskmate .task .tabs{visibility:hidden}
+.deskmate .task .nav-cta{display:none}
+.deskmate .task .brand{min-width:0;padding:0 .5rem;font-size:.95rem}
+.deskmate .task .brand span{min-width:0;overflow-wrap:anywhere}
+.deskmate .task .clock{padding:0 .6rem}
 }`;
 
 function Win({ title, as: T = "h2", className = "", drag, menu, children }) {
@@ -155,6 +161,7 @@ function Task({ d }) {
       <button type="button" className="btn px" aria-expanded={open} onClick={() => setOpen(!open)}>Menu</button>
       <Brand d={d} />
       <nav className="tabs" aria-label="Main">{links.slice(0, 7).map((l) => <Go key={l.id} href={l.href} tab={l.openInNewTab}>{l.label}</Go>)}</nav>
+      <Cta d={d} className="btn px nav-cta" />
       <span className="clock">{now || "--:--"}</span>
     </header>
   );
@@ -174,7 +181,7 @@ export function DeskmateTemplateView({ portfolio, customization, previewViewport
           <nav className="icons" aria-label="Shortcuts">{d.nav.navLinks.slice(0, 3).map((l, i) => <Go key={l.id} href={l.href} tab={l.openInNewTab}><Folder c={["var(--accent)", "var(--cardBackground)", "var(--secondary)"][i]} /><span>{l.label}</span></Go>)}</nav>
           <div className="wins">
             <Win title="hello" as="span" className="w-main" drag={drag} menu={["File", "Edit", "View", "Help"]}>
-              <h1>{d.name}</h1>
+              <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
               <p className="role">{d.headline}</p>
               {d.profile.resumeUrl ? <p style={{ marginTop: "1.2rem" }}><Resume d={d} className="btn" /></p> : null}
             </Win>
@@ -186,10 +193,10 @@ export function DeskmateTemplateView({ portfolio, customization, previewViewport
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d}>
-        <h2 className="sr-only">{d.t("projects", "Projects")}</h2>
+        <h2 className="lbl px">{d.t("projects", "Projects")}</h2>
         <div className="files">
           {d.projects.map((p, i) => (
-            <article className="win file" key={p.slug || i}>
+            <article className="win file" key={i}>
               <div className="bar"><span>{p.title}</span><i aria-hidden="true" /><i aria-hidden="true" /></div>
               <div style={{ paddingTop: 5 }}><Cover p={p} view={view} art={<Art i={i} />} /></div>
               <div className="pane"><h3>{p.title}</h3><ProjectBits p={p} view={view} /></div>

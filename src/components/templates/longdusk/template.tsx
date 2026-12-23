@@ -10,6 +10,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.longdusk{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background));--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background))}
 .longdusk{--p:0;font-family:"Hanken Grotesk",sans-serif;font-size:1.1875rem;line-height:1.5;background:var(--cardBackground);color:var(--text)}
 .longdusk .sky{position:absolute;inset:0;background:linear-gradient(var(--low) 0 6%,color-mix(in oklab,var(--primary),var(--night) 22%) 26%,var(--secondary) 54%,color-mix(in oklab,var(--secondary),var(--night) 55%) 74%,var(--night) 90%)}
 .longdusk h1,.longdusk h2,.longdusk h3,.longdusk .brand{font-family:var(--display),"Bricolage Grotesque",sans-serif;font-weight:600;letter-spacing:-.045em}
@@ -95,7 +96,7 @@ export function LongduskTemplateView({ portfolio, customization, previewViewport
         <div className="bot"><div><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}</div><div><Available d={d} /><Resume d={d} className="cta" /></div></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Views along the way"><div className="views">{d.projects.map((p, i) => <article key={p.slug || i}><Cover p={p} view={view} art={<Vista i={i} />} /><div className="tx"><h3>{p.title}</h3><div><ProjectBits p={p} view={view} visit="See more" /></div></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Views along the way"><div className="views">{d.projects.map((p, i) => <article key={i}><Cover p={p} view={view} art={<Vista i={i} />} /><div className="tx"><h3>{p.title}</h3><div><ProjectBits p={p} view={view} visit="See more" /></div></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="No hurry"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" className="wide" /> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Phases of the moon"><div className="moons">{d.skills.map((s, i) => { const v = strength(s); const k = 1 - 2 * v; return <div key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="92" fill="rgba(0,0,0,.28)" /><path d={`M0-92A92 92 0 0 1 0 92A${r1(Math.max(0.1, Math.abs(k) * 92))} 92 0 0 ${k > 0 ? 0 : 1} 0-92Z`} fill="#fff6d5" /><g fill="rgba(120,90,60,.16)"><circle cx="34" cy="-30" r="15" /><circle cx="52" cy="16" r="9" /><circle cx="26" cy="40" r="18" /></g></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="The road so far"><div className="hours">{d.experience.map((x, i) => <article key={i}><div><h3>{x.role}</h3><p>{x.company}, {span(x)}</p></div><XpBits x={x} /></article>)}</div></Sec> : null,

@@ -9,6 +9,7 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.matinee{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background))}
 .matinee{font-family:"Josefin Sans",sans-serif;font-size:1.25rem;line-height:1.42;font-weight:500}
 .matinee h1,.matinee h2,.matinee h3,.matinee .brand,.matinee .ht{font-family:var(--display),"Londrina Solid",sans-serif;font-weight:400;line-height:.9;letter-spacing:.005em}
 .matinee .nav{position:absolute;inset:0 0 auto;z-index:6;padding:.6rem clamp(1rem,3vw,2.6rem);background:var(--text);color:var(--background)}
@@ -109,7 +110,7 @@ export function MatineeTemplateView({ portfolio, customization, previewViewport 
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Now showing">
-        <div className="bill">{d.projects.map((p, i) => { const [pc, pi, pt] = PAPERS[i % 4]; return <article className="film" key={p.slug || i} style={{ "--pc": pc, "--pi": pi, "--pt": pt }}><div className="sheet">{p.cover ? <Cover p={p} view={view} /> : <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Figure i={i} c="var(--pi)" k={PAPERS[(i + 1) % 4][0]} /></svg>}<h3>{p.title}</h3></div><ProjectBits p={p} view={view} visit="See the film" /></article>; })}</div>
+        <div className="bill">{d.projects.map((p, i) => { const [pc, pi, pt] = PAPERS[i % 4]; return <article className="film" key={i} style={{ "--pc": pc, "--pi": pi, "--pt": pt }}><div className="sheet">{p.cover ? <Cover p={p} view={view} /> : <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Figure i={i} c="var(--pi)" k={PAPERS[(i + 1) % 4][0]} /></svg>}<h3>{p.title}</h3></div><ProjectBits p={p} view={view} visit="See the film" /></article>; })}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The plot"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}>{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}<Story d={d} /></div></Sec> : null,

@@ -9,18 +9,19 @@ import {
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
 const CSS = `
+.tillroll{--cardBorder:color-mix(in srgb,var(--text) 28%,var(--background));--textSecondary:color-mix(in srgb,var(--text) 82%,var(--background));--secondary:var(--text);--accent:var(--text)}
 .tillroll{--ink:#19181c;font-family:"DM Mono",monospace;font-size:1.0625rem;line-height:1.5;overflow:clip}
 .tillroll h1,.tillroll .brand{font-family:var(--display),"Anton",sans-serif;font-weight:400;letter-spacing:-.01em}
 .tillroll h2,.tillroll h3{font-family:"DM Mono",monospace;font-weight:500;letter-spacing:-.02em}
 .tillroll .nav{position:absolute;left:0;top:0;width:calc(100% - min(47vw,46rem));z-index:6;padding:1.1rem clamp(1rem,3vw,2.6rem)}
-.tillroll .brand{display:none}
+.tillroll .nav .brand{font-size:1.35rem;line-height:1}
 .tillroll .nav .nav-links{margin:0 auto 0 0;gap:1.2rem}
-.tillroll .nav-cta{display:none}
+.tillroll .nav .nav-cta{padding:.6rem 1rem}
 .tillroll .cta{background:var(--text);color:var(--background);padding:.85rem 1.4rem;font-weight:500;display:inline-block}
 .tillroll main{display:grid;grid-template-columns:minmax(0,1fr) min(47vw,46rem)}
 .tillroll main>*{grid-column:2}
 .tillroll main>.sec-hero{grid-column:1;grid-row:1/span 40;position:sticky;top:0;height:100svh;min-height:40rem;align-self:start;padding:5rem 0 2.2rem clamp(1rem,3vw,2.6rem);display:grid;grid-template-rows:1fr auto;gap:1.4rem;overflow:hidden}
-.tillroll h1{align-self:center;font-size:min(calc(47vw/(var(--n)*.42)),calc(62svh/var(--l)));line-height:.92;color:var(--text)}
+.tillroll h1{padding-right:.12em;align-self:center;font-size:min(calc(47vw/(var(--n)*.42)),calc(62svh/var(--l)));line-height:.92;color:var(--text)}
 .tillroll h1 span{display:block}
 .tillroll .low{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.6rem;align-items:end;padding-right:2rem}
 .tillroll .low img{width:clamp(8rem,13vw,12rem);aspect-ratio:.82;object-fit:cover;filter:grayscale(1) contrast(1.5);mix-blend-mode:multiply}
@@ -66,7 +67,7 @@ const CSS = `
 .tillroll .tear{grid-column:2;height:16px;padding:0!important;margin-bottom:4rem;background:conic-gradient(from 135deg at 50% 0,var(--cardBackground) 90deg,#0000 0) 0 0/22px 16px!important}
 @media(max-width:1360px){.tillroll .nav .nav-links a:nth-child(n+3){display:none}}
 @media(max-width:900px){
-.tillroll .nav{width:100%}.tillroll .brand{display:flex}.tillroll .slot{display:none}
+.tillroll .nav{width:100%}.tillroll .slot{display:none}
 .tillroll main{grid-template-columns:minmax(0,1fr)}
 .tillroll main>*,.tillroll main>.sec-hero{grid-column:1}
 .tillroll main>.sec-hero{grid-row:auto;position:relative;height:auto;min-height:calc(100svh - 3rem);padding:5.4rem 1rem 2.4rem}
@@ -95,7 +96,7 @@ export function TillrollTemplateView({ portfolio, customization, previewViewport
         <div className="low"><Pic src={d.avatar} alt={d.name} eager /><div><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Items">{d.projects.map((p, i) => <article className="item" key={p.slug || i}><div className="ln"><h3>{p.title}</h3>{p.years ? <b>{p.years}</b> : null}</div><Cover p={p} view={view} art={<Print seed={p.title} />} /><ProjectBits p={p} view={view} skip="year" visit="View item" /></article>)}</Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Items">{d.projects.map((p, i) => <article className="item" key={i}><div className="ln"><h3>{p.title}</h3>{p.years ? <b>{p.years}</b> : null}</div><Cover p={p} view={view} art={<Print seed={p.title} />} /><ProjectBits p={p} view={view} skip="year" visit="View item" /></article>)}</Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Served by"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <div className="item" style={{ paddingTop: "1.4rem", paddingBottom: 0 }}><div className="cover" style={{ position: "relative", overflow: "hidden" }}><Pic src={d.about.aboutImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div></div> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="In stock"><div className="codes">{d.skills.map((s, i) => <div className="code" key={i} style={{ "--s": strength(s) }}><div><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div><Bars seed={s.name} n={Math.round(8 + strength(s) * 44)} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Order history">{d.experience.map((x, i) => <article className="job" key={i}><div className="ln"><h3>{x.role}</h3><b>{span(x)}</b></div><p>{x.company}</p><XpBits x={x} /></article>)}</Sec> : null,
@@ -104,7 +105,7 @@ export function TillrollTemplateView({ portfolio, customization, previewViewport
 
   return (
     <Shell name="tillroll" css={CSS} fonts={["DM Mono", merged.displayFont]} vars={displayVars(merged)} view={view} viewport={previewViewport}>
-      <Nav d={d} max={4} />
+      <Nav d={d} max={3} />
       <div className="slot" aria-hidden="true" />
       <Sections d={d} map={{ ...map, contact: <div key="contact">{map.contact}{merged.showBarcode ? <Bars seed={d.name} n={70} className="bars" /> : null}</div> }} />
     </Shell>

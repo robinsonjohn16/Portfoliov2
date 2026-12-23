@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import SampleGuard from "./SampleGuard";
 import { TEMPLATES, getTemplateById } from "@/lib/templates";
 
 // Sample pages for the templates that ship a cover picture, e.g. /template-demo/matchbox
@@ -22,5 +23,9 @@ export default async function TemplateDemoPage({ params }) {
     import(`@/components/templates/${template.machineName}/page`),
     import(`@/components/templates/${template.machineName}/defaultPortfolio`),
   ]);
-  return <Template portfolio={defaultPortfolio} />;
+  return (
+    <SampleGuard>
+      <Template portfolio={defaultPortfolio} />
+    </SampleGuard>
+  );
 }

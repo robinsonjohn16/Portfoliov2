@@ -63,6 +63,7 @@ const CSS = `
 .arcana .flip .back{position:absolute;inset:0;aspect-ratio:auto;transform:rotateY(180deg);margin:0!important}
 .arcana .flip:not(.on) .back,.arcana .flip.on .front{visibility:hidden;transition:visibility 0s .35s}
 .arcana .back .in{display:block;overflow:auto;padding:1.4rem 1.3rem;font-size:1.05rem;line-height:1.42;--textSecondary:var(--ink)}
+.arcana .gist{margin-top:.6rem;text-align:center;line-height:1.45}
 .arcana .turn{justify-self:center;min-height:44px;color:var(--primary);text-decoration:underline;text-underline-offset:5px}
 .arcana .card .cover{height:100%}
 .arcana .deal:nth-child(4n+2){--bgc:var(--accent)}
@@ -89,6 +90,7 @@ const CSS = `
 .arcana .deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.8rem;max-width:74rem;margin:auto}
 .arcana .deck .leaf,.arcana .trio .mini .items{background:var(--cardBackground);color:#231a35;--textSecondary:#4a3d5e;border-radius:16px;box-shadow:inset 0 0 0 9px var(--cardBackground),inset 0 0 0 10.5px #231a35,0 18px 40px rgba(0,0,0,.35);padding:2.4rem 2rem 2.2rem}
 .arcana .deck .svc{align-items:center;text-align:center;height:100%}
+.arcana .deck .leaf{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .arcana .deck .leaf svg.i{width:104px;height:104px;--lc:#231a35;margin:0 auto .5rem;display:block}
 .arcana .sec-testimonials .items{max-width:70rem;margin:auto;gap:3rem 5rem}
 .arcana .quote{text-align:center;justify-items:center}
@@ -125,8 +127,9 @@ function Deal({ p, i, view }) {
     <article className="deal">
       <div className={`flip ${on ? "on" : ""}`}>
         <div className="card front"><div className="in"><p className="cn num">{ROMAN[i] || i + 1}</p><div className="pic"><Cover p={p} view={view} art={<Drawing i={i} />} /></div><h3 className="cn foot-n">{p.title}</h3></div></div>
-        <div className="card back"><div className="in" tabIndex={on ? 0 : -1}><ProjectBits p={p} view={view} visit="See the work" /></div></div>
+        <div className="card back"><div className="in" tabIndex={on ? 0 : -1}><ProjectBits p={p} view={view} skip="description" visit="See the work" /></div></div>
       </div>
+      {p.description ? <p className="gist">{p.description}</p> : null}
       <button type="button" className="turn" aria-pressed={on} onClick={() => setOn(!on)} data-analytics-event="project_click" data-analytics-label={p.title}>{on ? "Turn it back" : "Turn the card"}</button>
     </article>
   );
@@ -149,7 +152,7 @@ export function ArcanaTemplateView({ portfolio, customization, previewViewport }
         <div className="right"><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="The spread"><div className="spread">{d.projects.map((p, i) => <Deal key={p.slug || i} p={p} i={i} view={view} />)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="The spread"><div className="spread">{d.projects.map((p, i) => <Deal key={i} p={p} i={i} view={view} />)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The reader"><div className="g">{d.photo ? <div className="oval"><Pic src={d.photo} alt="" /></div> : null}<Story d={d} /></div></Sec> : null,
     skills: d.skills.length ? (
       <Sec id="skills" d={d} title="Under these stars">

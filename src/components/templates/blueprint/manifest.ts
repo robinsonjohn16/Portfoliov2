@@ -5,7 +5,6 @@ export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   "cardBackgroundColor": "#F7F9FF",
   "cardBorderColor": "#6F8FD9",
   "primaryColor": "#C93A1B",
-  "secondaryColor": "#0B2A73",
   "accentColor": "#FFD23F",
   "displayFont": "Big Shoulders Display",
   "showGrid": true
@@ -49,12 +48,6 @@ export const TEMPLATE_CUSTOMIZATION_FIELDS = [
     "group": "Colours"
   },
   {
-    "key": "secondaryColor",
-    "label": "Second colour",
-    "type": "color",
-    "group": "Colours"
-  },
-  {
     "key": "accentColor",
     "label": "Third colour",
     "type": "color",
@@ -91,7 +84,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#F7F9FF",
       "cardBorderColor": "#6F8FD9",
       "primaryColor": "#C93A1B",
-      "secondaryColor": "#0B2A73",
       "accentColor": "#FFD23F"
     }
   },
@@ -105,7 +97,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#F5FBF8",
       "cardBorderColor": "#5E9A89",
       "primaryColor": "#C2411C",
-      "secondaryColor": "#0A352C",
       "accentColor": "#FFCC47"
     }
   },
@@ -119,7 +110,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#FFF8F5",
       "cardBorderColor": "#C46F60",
       "primaryColor": "#9E2F12",
-      "secondaryColor": "#5A170E",
       "accentColor": "#FFC94D"
     }
   },
@@ -133,7 +123,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#F8F8F6",
       "cardBorderColor": "#6F757F",
       "primaryColor": "#B93A17",
-      "secondaryColor": "#17191C",
       "accentColor": "#FF9A3D"
     }
   },
@@ -147,7 +136,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#FBF8FF",
       "cardBorderColor": "#8F68B4",
       "primaryColor": "#A32C5C",
-      "secondaryColor": "#32154E",
       "accentColor": "#FFC64A"
     }
   },
@@ -161,7 +149,6 @@ export const TEMPLATE_COLOR_PRESETS = [
       "cardBackgroundColor": "#F4FBFD",
       "cardBorderColor": "#5798A9",
       "primaryColor": "#BF3E1B",
-      "secondaryColor": "#073542",
       "accentColor": "#FFD05A"
     }
   }

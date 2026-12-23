@@ -123,7 +123,7 @@ export function BlueprintTemplateView({ portfolio, customization, previewViewpor
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Drawings">
-        <div className="sheets">{d.projects.map((p, i) => <article className="sheet" key={p.slug || i}><div className="fr"><Cover p={p} view={view} art={<svg viewBox="0 -60 900 500" preserveAspectRatio="xMidYMid meet" style={{ "--background": "#fff" }}><House seed={p.title} /></svg>} /><div className="tb"><h3>{p.title}</h3><div><ProjectBits p={p} view={view} visit="View the project" /></div></div></div></article>)}</div>
+        <div className="sheets">{d.projects.map((p, i) => <article className="sheet" key={i}><div className="fr"><Cover p={p} view={view} art={<svg viewBox="0 -60 900 500" preserveAspectRatio="xMidYMid meet" style={{ "--background": "#fff" }}><House seed={p.title} /></svg>} /><div className="tb"><h3>{p.title}</h3><div><ProjectBits p={p} view={view} visit="View the project" /></div></div></div></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The architect"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,

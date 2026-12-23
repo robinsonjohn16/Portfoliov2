@@ -163,7 +163,7 @@ export function DeparturesTemplateView({ portfolio, customization, previewViewpo
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Now boarding">
         {d.projects.map((p, i) => (
-          <article className="pass" id={`flight-${i}`} key={p.slug || i}>
+          <article className="pass" id={`flight-${i}`} key={i}>
             <Cover p={p} view={view} art={<svg className="tail" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><path d="M-10 300L150 40Q165 15 200 15H290L240 300Z" fill="var(--primary)" /><path d="M60 300L205 65H278L238 300Z" fill={i % 2 ? "var(--accent)" : "var(--secondary)"} /></svg>} />
             <div className="body"><h3>{p.title}</h3><ProjectBits p={p} view={view} skip="type year" /></div>
             <div className="stub"><div><small>{p.category || "Project"}</small><b>{p.years.slice(0, 4) || "Open"}</b></div><div className="bars" aria-hidden="true" /></div>

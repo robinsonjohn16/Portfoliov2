@@ -51,10 +51,12 @@ const CSS = `
 .rosewindow .sec{padding:clamp(4.5rem,8vw,7.5rem) clamp(1rem,5vw,5rem)}
 .rosewindow .sec-hero{min-height:max(100svh,44rem);padding-block:6rem 3rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:2rem;overflow:hidden}
 .rosewindow .light{position:absolute;right:-10%;top:-20%;width:90%;height:140%;background:conic-gradient(from 230deg at 72% 45%,transparent 0 2%,color-mix(in srgb,var(--accent) 34%,transparent) 5%,transparent 8% 11%,color-mix(in srgb,var(--primary) 38%,transparent) 14%,transparent 17% 19%,color-mix(in srgb,var(--secondary) 45%,transparent) 22%,transparent 26%);filter:blur(18px);-webkit-mask:linear-gradient(90deg,#0000 4%,#000 45%);mask:linear-gradient(90deg,#0000 4%,#000 45%);pointer-events:none}
-.rosewindow .rose{position:relative;width:min(100%,86vh);justify-self:end;filter:drop-shadow(0 0 50px color-mix(in srgb,var(--primary) 55%,transparent));margin-right:-3vw}
+.rosewindow .rose{position:relative;width:min(100%,86vh);justify-self:end;margin-right:-3vw}
 .rosewindow .rose svg{display:block;width:100%}
-.rosewindow .spin{animation:rosewindow-turn 240s linear infinite}
-@keyframes rosewindow-turn{to{rotate:360deg}}
+.rosewindow .rose::before{content:"";position:absolute;inset:3%;border-radius:50%;box-shadow:0 0 90px 10px color-mix(in srgb,var(--primary) 60%,transparent)}
+.rosewindow .rose svg{position:relative}
+.rosewindow .spin{will-change:transform;animation:rosewindow-turn 240s linear infinite}
+@keyframes rosewindow-turn{to{transform:rotate(360deg)}}
 .rosewindow .rose img{position:absolute;inset:31.5%;width:37%;height:37%;object-fit:cover;border-radius:50%}
 .rosewindow h1{font-size:clamp(4rem,10.5vw,10.8rem);line-height:.82;margin-bottom:1.6rem;position:relative}
 .rosewindow .who{position:relative;z-index:2}
@@ -121,13 +123,13 @@ export function RosewindowTemplateView({ portfolio, customization, previewViewpo
     hero: (
       <Sec id="hero" d={d}>
         <div className="light" aria-hidden="true" />
-        <div className="who"><h1>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+        <div className="who"><h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
         <div className="rose"><svg viewBox="-302 -302 604 604" className={merged.turning ? "spin" : ""} aria-hidden="true"><Rose seed={d.name} open={Boolean(d.avatar)} /></svg><Pic src={d.avatar} alt={d.name} eager /></div>
       </Sec>
     ),
     projects: d.projects.length ? (
       <Sec id="projects" d={d} title="Windows">
-        <div className="bays">{d.projects.map((p, i) => <article className="bay" key={p.slug || i}><div className="lancet"><div className="shape"><svg viewBox="0 0 600 810" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><Panes seed={p.title} h={810} nx={6} ny={9} /></svg></div>{p.cover ? <Cover p={p} view={view} /> : null}</div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Look closer" /></article>)}</div>
+        <div className="bays">{d.projects.map((p, i) => <article className="bay" key={i}><div className="lancet"><div className="shape"><svg viewBox="0 0 600 810" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><Panes seed={p.title} h={810} nx={6} ny={9} /></svg></div>{p.cover ? <Cover p={p} view={view} /> : null}</div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Look closer" /></article>)}</div>
       </Sec>
     ) : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The glazier"><div className="g"><Story d={d} />{d.photo ? <div className="arch"><Pic src={d.photo} alt="" /></div> : null}</div></Sec> : null,

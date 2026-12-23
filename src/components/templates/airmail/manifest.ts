@@ -1,7 +1,6 @@
 export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   "backgroundColor": "#CFE0EE",
   "textColor": "#15223A",
-  "textSecondaryColor": "#3B4B68",
   "cardBackgroundColor": "#FFFDF6",
   "cardBorderColor": "#8FA3BF",
   "primaryColor": "#D2322D",
@@ -21,12 +20,6 @@ export const TEMPLATE_CUSTOMIZATION_FIELDS = [
   {
     "key": "textColor",
     "label": "Text",
-    "type": "color",
-    "group": "Colours"
-  },
-  {
-    "key": "textSecondaryColor",
-    "label": "Quiet text",
     "type": "color",
     "group": "Colours"
   },
@@ -87,7 +80,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#CFE0EE",
       "textColor": "#15223A",
-      "textSecondaryColor": "#3B4B68",
       "cardBackgroundColor": "#FFFDF6",
       "cardBorderColor": "#8FA3BF",
       "primaryColor": "#D2322D",
@@ -101,7 +93,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#EBD9BE",
       "textColor": "#2A1A12",
-      "textSecondaryColor": "#5C4433",
       "cardBackgroundColor": "#FFFBF1",
       "cardBorderColor": "#B79A78",
       "primaryColor": "#B8431F",
@@ -115,7 +106,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#F4CFD0",
       "textColor": "#2C1424",
-      "textSecondaryColor": "#64405A",
       "cardBackgroundColor": "#FFFAF7",
       "cardBorderColor": "#C895A0",
       "primaryColor": "#C01F4B",
@@ -129,7 +119,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#C9E6D6",
       "textColor": "#10261F",
-      "textSecondaryColor": "#3A5A4E",
       "cardBackgroundColor": "#FCFFF8",
       "cardBorderColor": "#8DB9A4",
       "primaryColor": "#D1431F",
@@ -143,7 +132,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#BFE6EA",
       "textColor": "#0C2733",
-      "textSecondaryColor": "#365764",
       "cardBackgroundColor": "#FFFEF8",
       "cardBorderColor": "#82B7BF",
       "primaryColor": "#D63C2A",
@@ -157,7 +145,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#DCD3F0",
       "textColor": "#1E1638",
-      "textSecondaryColor": "#4E4570",
       "cardBackgroundColor": "#FFFDFA",
       "cardBorderColor": "#AA9CCB",
       "primaryColor": "#B92B6B",

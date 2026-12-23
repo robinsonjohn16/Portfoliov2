@@ -1,9 +1,7 @@
 export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   "backgroundColor": "#F49A6A",
   "textColor": "#1A1236",
-  "textSecondaryColor": "#3A2F5C",
   "cardBackgroundColor": "#FFE9D6",
-  "cardBorderColor": "#C98B8B",
   "primaryColor": "#C8443F",
   "secondaryColor": "#5A2A78",
   "accentColor": "#FFC27A",
@@ -25,20 +23,8 @@ export const TEMPLATE_CUSTOMIZATION_FIELDS = [
     "group": "Colours"
   },
   {
-    "key": "textSecondaryColor",
-    "label": "Quiet text",
-    "type": "color",
-    "group": "Colours"
-  },
-  {
     "key": "cardBackgroundColor",
     "label": "Panel",
-    "type": "color",
-    "group": "Colours"
-  },
-  {
-    "key": "cardBorderColor",
-    "label": "Panel border",
     "type": "color",
     "group": "Colours"
   },
@@ -87,9 +73,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#F49A6A",
       "textColor": "#1A1236",
-      "textSecondaryColor": "#3A2F5C",
       "cardBackgroundColor": "#FFE9D6",
-      "cardBorderColor": "#C98B8B",
       "primaryColor": "#C8443F",
       "secondaryColor": "#5A2A78",
       "accentColor": "#FFC27A"
@@ -101,9 +85,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#E9A0B4",
       "textColor": "#101B3D",
-      "textSecondaryColor": "#2F3B63",
       "cardBackgroundColor": "#FFE8EE",
-      "cardBorderColor": "#B18AA8",
       "primaryColor": "#B8416B",
       "secondaryColor": "#34408F",
       "accentColor": "#FFC9B0"
@@ -115,9 +97,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#F2A541",
       "textColor": "#2A1210",
-      "textSecondaryColor": "#5B342A",
       "cardBackgroundColor": "#FFEBC8",
-      "cardBorderColor": "#CF9A5B",
       "primaryColor": "#B94419",
       "secondaryColor": "#6E2438",
       "accentColor": "#FFD56B"
@@ -129,9 +109,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#8FC1CF",
       "textColor": "#0B1B2E",
-      "textSecondaryColor": "#2B4159",
       "cardBackgroundColor": "#E4F4F8",
-      "cardBorderColor": "#86A9BA",
       "primaryColor": "#2A6B8F",
       "secondaryColor": "#27407F",
       "accentColor": "#F6D7A8"
@@ -143,9 +121,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#C5A5E3",
       "textColor": "#1B1138",
-      "textSecondaryColor": "#40336A",
       "cardBackgroundColor": "#F3EAFC",
-      "cardBorderColor": "#A78CC8",
       "primaryColor": "#7A3E9E",
       "secondaryColor": "#3B3390",
       "accentColor": "#FFC4C9"
@@ -157,9 +133,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#EF7F5A",
       "textColor": "#210B1C",
-      "textSecondaryColor": "#4C2137",
       "cardBackgroundColor": "#FFE2D3",
-      "cardBorderColor": "#C2736A",
       "primaryColor": "#A82A3E",
       "secondaryColor": "#4E1D57",
       "accentColor": "#FFB35C"

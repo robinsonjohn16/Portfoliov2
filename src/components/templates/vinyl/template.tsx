@@ -27,7 +27,7 @@ const CSS = `
 .vinyl .disc .lab img{width:100%;height:100%;object-fit:cover;filter:sepia(.45) saturate(1.5) contrast(1.05)}
 @keyframes vinyl-spin{to{rotate:360deg}}
 .vinyl .intro{position:relative;max-width:min(46rem,56vw);display:grid;gap:1.1rem;justify-items:start}
-.vinyl h1{font-size:clamp(3.6rem,10.4vw,10.5rem);line-height:.86;color:var(--cardBackground);margin-left:-.04em}
+.vinyl h1{font-size:min(clamp(3.6rem,10.4vw,10.5rem),calc(104vw/var(--n)));line-height:.86;color:var(--cardBackground);margin-left:-.04em}
 .vinyl .intro .role{font-size:clamp(1.3rem,2.2vw,1.9rem);font-weight:600;line-height:1.2}
 .vinyl .intro .row{display:flex;flex-wrap:wrap;gap:1rem 1.6rem;align-items:center}
 .vinyl h2{font-size:clamp(2.7rem,7vw,6.2rem);line-height:.95;margin-bottom:clamp(2rem,4vw,3.5rem);color:var(--accent)}
@@ -92,7 +92,7 @@ const CSS = `
 .vinyl .stage path:nth-child(n){opacity:0}
 .vinyl .sec-hero{padding-top:92vw}
 .vinyl .intro{max-width:none}
-.vinyl h1{font-size:clamp(3.4rem,18vw,6rem)}
+.vinyl h1{font-size:min(clamp(3.4rem,18vw,6rem),calc(150vw/var(--n)))}
 .vinyl .rec,.vinyl .rec:nth-child(even),.vinyl .sec-about .g,.vinyl .track{grid-template-columns:1fr}
 .vinyl .rec:nth-child(even) .sleeve{order:0}
 .vinyl .sleeve,.vinyl .rec:nth-child(even) .sleeve{width:78%}
@@ -122,7 +122,7 @@ export function VinylTemplateView({ portfolio, customization, previewViewport }:
         </svg>
         <div className={`disc ${merged.spin ? "" : "still"}`} aria-hidden="true"><div className="lab"><Pic src={d.avatar} eager /></div></div>
         <div className="intro">
-          <h1>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
           <p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <div className="row"><Resume d={d} className="cta" /><Available d={d} /></div>
@@ -133,7 +133,7 @@ export function VinylTemplateView({ portfolio, customization, previewViewport }:
       <Sec id="projects" d={d} title="Pull one out">
         <div className="crate">
           {d.projects.map((p, i) => (
-            <article className="rec" key={p.slug || i} style={{ "--c": tone(i) }}>
+            <article className="rec" key={i} style={{ "--c": tone(i) }}>
               <div className="sleeve"><div className="lp" aria-hidden="true" /><Cover p={p} view={view} art={<Art i={i} />}>{p.cover ? <span className="spine" /> : null}</Cover></div>
               <div><h3 className="disp">{p.title}</h3><ProjectBits p={p} view={view} /></div>
             </article>
