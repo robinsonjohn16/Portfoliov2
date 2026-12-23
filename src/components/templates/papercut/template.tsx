@@ -5,7 +5,7 @@
 import { cloneElement, useEffect, useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -98,7 +98,8 @@ const CSS = `
 .papercut .face{bottom:14%;width:11rem}
 .papercut .plant{flex-basis:27%}
 .papercut .path article{padding:1.4rem}
-}`;
+}
+.papercut .cta,.papercut .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 88%,#000)}`;
 
 const Plant = ({ s, i }) => {
   const h = Math.round(70 + strength(s) * 130);
@@ -148,7 +149,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
           {HILLS.map((h, i) => <g key={i} data-depth={[0.26, 0.19, 0.12, 0.06, 0][i]}><path d={h} fill={`var(--l${i + 1})`} />{i > 0 && i < 4 ? [0, 1, 2, 3].map((n) => <path key={n} transform={`translate(${140 + n * 370 + i * 70} ${(i === 1 ? 560 : i === 2 ? 655 : 760) + (n % 2) * 14}) scale(${0.6 + i * 0.16})`} d="M0-120L38-50H20L52 10H8V40H-8V10H-52L-20-50H-38Z" fill={`var(--l${i + 2})`} />) : null}</g>)}
         </svg>
         <div className="intro">
-          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>
+          <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <Resume d={d} className="cta" /><Available d={d} />
         </div>
@@ -163,7 +164,7 @@ export function PapercutTemplateView({ portfolio, customization, previewViewport
     about: hasAbout(d) ? <Sec id="about" d={d} title="Hello"><div className="g">{d.photo ? <div className="ph"><Pic src={d.photo} alt={d.name} /></div> : null}<Story d={d} /></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="In the garden"><div className="garden">{d.skills.map((s, i) => <Plant key={i} s={s} i={i} />)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="The path so far"><div className="path">{d.experience.map((x, i) => <article key={i}><h3>{x.role}</h3><p className="at">{[x.company, span(x)].filter(Boolean).join(", ")}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Write to me" look="center" />,
+    contact: <Contact send="Post the letter" d={d} title="Write to me" look="center" />,
   };
   // each layer gets its own torn-paper top edge
   for (const [i, id] of d.order.entries()) if (id !== "hero" && map[id] && !SMALL.includes(id)) map[id] = cloneElement(map[id], { before: edge(i) });

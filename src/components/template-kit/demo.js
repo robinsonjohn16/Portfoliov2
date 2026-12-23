@@ -1,6 +1,6 @@
 /** Builds a complete sample portfolio from a short description. Used by template demos only. */
 const pic = (id, w = 1200) => (id ? `https://images.unsplash.com/photo-${id}?w=${w}&q=75&auto=format&fit=crop` : "");
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export function makeDemo(key, x) {
   const order = (list = []) => list.map((v, i) => ({ ...v, order: i }));
@@ -15,7 +15,7 @@ export function makeDemo(key, x) {
     sectionTitles: x.titles || {},
     profile: {
       name: x.name, headline: x.headline, tagline: x.tagline, avatar: pic(x.avatar, 900), logo: null,
-      location: x.place, email: `hello@${slug(x.name)}.example`, phone: "+00 0000 000000", website: "",
+      location: x.place, email: `hello@${slug(x.name)}.example`, phone: "", website: "",
       resumeUrl: "https://example.com/resume.pdf", availability: x.open || "", languages: (x.langs || []).map(([name, level]) => ({ name, level })),
     },
     about: {

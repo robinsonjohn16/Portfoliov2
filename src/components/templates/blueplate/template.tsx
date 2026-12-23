@@ -4,7 +4,7 @@
 /** Blue Plate: a roadside diner. A bulb sign, a checker floor, plates for projects and a real menu for services. */
 import {
   Available, Contact, Cover, Go, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, hrefOf, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, hrefOf, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { SavedMedia } from "@/components/ui/SavedMedia";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
@@ -86,7 +86,16 @@ const CSS = `
 .blueplate .sec-about .g{grid-template-columns:minmax(0,1fr)}
 .blueplate .shakes{grid-template-columns:repeat(2,minmax(0,1fr))}
 .blueplate .dish{flex-wrap:wrap}.blueplate .dish::before{display:none}
-}`;
+}
+/* testimonials */
+.blueplate .sec-testimonials .items{border-top:16px solid #d9dcdf;box-shadow:inset 0 3px 0 #9ea4a8;gap:0 2.6rem;align-items:start;padding-inline:1rem}
+.blueplate .sec-testimonials .quote{background:#fffef4 linear-gradient(#b8d6c6 0 0) 0 4.3rem/100% 2px no-repeat;color:#20302a;--textSecondary:#42554c;padding:1.5rem 1.5rem 2.4rem;margin-top:-9px;-webkit-mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 9px) no-repeat,conic-gradient(from 135deg at 50% 0,#0000,#000 1deg 89deg,#0000 90deg) 0 100%/18px 9px repeat-x;mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 9px) no-repeat,conic-gradient(from 135deg at 50% 0,#0000,#000 1deg 89deg,#0000 90deg) 0 100%/18px 9px repeat-x;gap:1.6rem}
+.blueplate .sec-testimonials .quote:nth-child(even){rotate:.8deg;transform-origin:50% 0}
+.blueplate .sec-testimonials .stars{color:var(--primary);padding:.3rem 0 .6rem}
+@media(max-width:800px){.blueplate .sec-testimonials .items{row-gap:1.6rem}}
+.blueplate .sec-hero .role{color:#fff}
+/* contact form */
+.blueplate .sec-contact .form{background:#fffef4;color:#20302a;--formText:#20302a;--formMuted:#20302a;--cardBackground:#fff;--cardBorder:#20302a;padding:2.6rem clamp(1.4rem,3vw,2.4rem) 2.2rem;border-top:26px solid var(--secondary);border-radius:8px 8px 0 0;box-shadow:0 8px 0 #e6e2cc,0 16px 0 #d0cbb0}`;
 
 const Food = ({ i }) => [
   <g key="pie"><path d="M20 130L180 86V126L24 164Z" fill="#c98a4b" /><path d="M20 130L180 86C176 62 142 44 112 50Z" fill="var(--primary)" /><path d="M20 130L112 50M60 118L140 58M96 108L166 72" stroke="#f1c27d" strokeWidth="9" /><circle cx="116" cy="54" r="19" fill="#fff" /></g>,
@@ -119,19 +128,19 @@ export function BlueplateTemplateView({ portfolio, customization, previewViewpor
         <div className="sign">
           <div className="board">
             {merged.bulbs ? <svg className="bulbs" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">{Array.from({ length: 44 }, (_, i) => { const t = (i / 44) * Math.PI * 2; const q = (v) => Math.sign(v) * Math.abs(v) ** 0.86; return <ellipse key={i} rx="3.2" ry="3.7" cx={r1(200 + q(Math.cos(t)) * 189)} cy={r1(130 + q(Math.sin(t)) * 118)} fill={i % 2 ? "#fff6cf" : "var(--accent)"} />; })}</svg> : null}
-            <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>
+            <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>
           </div>
           {d.tagline || d.profile.availability ? <div className="under">{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /></div> : null}
           <div className="post"><Resume d={d} className="cta" /></div>
         </div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="House specials"><div className="plates">{d.projects.map((p, i) => <article key={i} style={{ "--pc": pcs[(i + (i >> 1)) % 2] }}><div className="plate"><Cover p={p} view={view} art={<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><Food i={i} /></svg>} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Taste it" /></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="House specials"><div className="plates">{d.projects.map((p, i) => <article key={i} style={{ "--pc": pcs[(i + (i >> 1)) % 2] }}><div className="plate"><Cover p={p} view={view} art={<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><Food i={i + 3} /></svg>} /></div><div><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="Taste it" /></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Who's cooking"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
     services: lists.services && d.services.length ? <Sec id="services" d={d}><div className="menu"><h2>{d.raw.sectionTitles?.services || "The menu"}</h2><div className="items">{d.services.map((x, i) => <article className="svc" key={i}><div className="dish"><h3>{x.icon ? <><SavedMedia value={x.icon} label={x.title} size={24} />{" "}</> : null}{x.title}</h3>{x.price ? <b>{[x.price, x.priceUnit].filter(Boolean).join(" ")}</b> : null}</div><p>{[x.description, x.timeline].filter(Boolean).join(" ")}</p><Go className="svc-cta" href={x.ctaUrl ? hrefOf(x.ctaUrl) : "#contact"} event="service_click" label={x.title}>Order this</Go></article>)}</div></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Milkshake bar"><div className="shakes">{d.skills.map((s, i) => { const h = 34 + strength(s) * 132; const c = ["var(--primary)", "var(--secondary)", "var(--accent)", "#7a4a2b"][i % 4]; const y = 214 - h; const half = 34 + ((214 - y) / 180) * 26; return <div className="shake" key={i}><svg viewBox="0 0 140 250" aria-hidden="true"><path d="M92 4L78 120" stroke={i % 2 ? "var(--primary)" : "var(--secondary)"} strokeWidth="10" /><path d={`M${r1(70 - half)} ${r1(y)}L36 214H104L${r1(70 + half)} ${r1(y)}Z`} fill={c} />{strength(s) > 0.8 ? <><path d={`M${r1(70 - half)} ${r1(y + 2)}q-4-24 24-24q14-22 38-6q30-8 30 30Z`} fill="#fff" stroke="var(--ink)" strokeWidth="4" /><circle cx="66" cy={r1(y - 32)} r="11" fill="var(--primary)" stroke="var(--ink)" strokeWidth="4" /></> : <ellipse cx="70" cy={r1(y)} rx={r1(half)} ry="7" fill="#fff" opacity=".65" />}<path d="M8 30L36 214H104L132 30" fill="rgba(255,255,255,.18)" stroke="var(--ink)" strokeWidth="5" strokeLinejoin="round" /><path d="M58 214H82V230H58ZM36 230H104V242H36Z" fill="#fff" stroke="var(--ink)" strokeWidth="5" /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Order up"><div className="counter">{d.experience.map((x, i) => <article className="slip" key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Open late" look="flip" before={<div className="chk" style={{ position: "absolute", inset: "0 0 auto" }} aria-hidden="true" />} />,
+    contact: <Contact send="Place your order" d={d} title="Open late" look="flip" before={<div className="chk" style={{ position: "absolute", inset: "0 0 auto" }} aria-hidden="true" />} />,
   };
 
   return (

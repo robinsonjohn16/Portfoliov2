@@ -4,7 +4,7 @@
 /** Block Print: a cloth merchant's bolt of hand-printed cotton. Each section is a new length of fabric. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -112,7 +112,7 @@ export function BlockprintTemplateView({ portfolio, customization, previewViewpo
     hero: (
       <Sec id="hero" d={d}>
         {hem(true)}
-        <div className="label"><div className="in"><div><h1 style={{ "--n": Math.max(5, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div><div className={`frame ${d.avatar ? "" : "bare"}`}><Pic src={d.avatar} alt={d.name} eager /></div></div></div>
+        <div className="label"><div className="in"><div><h1 style={{ "--n": Math.max(5, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div><div className={`frame ${d.avatar ? "" : "bare"}`}><Pic src={d.avatar} alt={d.name} eager /></div></div></div>
         {hem(false)}
       </Sec>
     ),
@@ -120,7 +120,7 @@ export function BlockprintTemplateView({ portfolio, customization, previewViewpo
     about: hasAbout(d) ? <Sec id="about" d={d} title="The printer"><div className={d.photo ? "g" : ""}><Story d={d} />{d.photo ? <div className="frame"><Pic src={d.photo} alt="" /></div> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Carved blocks"><div className="stampset">{d.skills.map((s, i) => <div key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><Flower seed={s.name} v={strength(s)} a={i % 2 ? "var(--secondary)" : "var(--primary)"} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="One long thread"><div className="thread">{d.experience.map((x, i) => <article key={i}><p className="t">{span(x)}</p><div className="n" aria-hidden="true"><svg viewBox="-100 -100 200 200" style={{ "--fb": "var(--accent)" }}><circle r="99" fill="var(--accent)" /><Flower seed={x.company || `x${i}`} v={0.5} a={i % 2 ? "var(--primary)" : "var(--secondary)"} b="var(--cardBackground)" /></svg></div><div className="b"><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></div></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Send a swatch" look="wide" />,
+    contact: <Contact send="Press and send" d={d} title="Send a swatch" look="wide" />,
   };
 
   return (

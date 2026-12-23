@@ -4,7 +4,7 @@
 /** Risograph: three spot inks, printed slightly out of line. Colours mix where they overlap. */
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach, Resume,
-  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, fitWords, seeded, r1, span, strength, usePortfolio, useViewer, words,
+  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, fitWords, seeded, r1, span, strength, usePortfolio, useViewer, words, Contact, canContact,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -94,7 +94,17 @@ const CSS = `
 .risograph .print,.risograph .print:nth-child(n){grid-column:1/-1;margin-top:0}
 .risograph .sec-about .g,.risograph .job{grid-template-columns:1fr}
 .risograph .blob{width:calc(6.6rem + var(--s)*4.4rem);font-size:.92rem;padding:.5rem}
-}`;
+}
+/* testimonials */
+.risograph .sec-testimonials .items{gap:2rem 0;padding:1rem 0 2rem}
+.risograph .sec-testimonials .quote{background:#ffe94a;color:var(--text);--textSecondary:var(--text);padding:clamp(1.8rem,3.4vw,3rem);rotate:-2deg}
+.risograph .sec-testimonials .quote:nth-child(even){background:#fff;rotate:1.6deg;margin-left:-1rem;margin-top:2.4rem}
+.risograph .sec-testimonials blockquote{font-family:var(--display),"Bagel Fat One",sans-serif;font-size:clamp(1.6rem,2.7vw,2.4rem);line-height:1.05}
+@media(max-width:800px){.risograph .sec-hero:not(:has(.ht img)) .shapes{height:62svh;top:0;bottom:auto}}
+@media(max-height:480px){.risograph .sec-hero{display:block;padding:0;min-height:24rem}.risograph .sec-hero .ht{height:88vh;width:auto;max-height:none;top:6vh;right:5vw}.risograph h1{position:absolute;left:1rem;bottom:8.5rem;margin:0;font-size:min(13vw,30vh)!important}.risograph .hero-foot{position:absolute;inset:auto 1rem 1rem;grid-template-columns:1fr 1fr auto}}
+.risograph .sec-experience time,.risograph .yrs b{color:var(--secondary)}
+/* contact form */
+.risograph .sec-contact .form{background:var(--accent);color:#17164a;--formText:#17164a;--formMuted:#17164a;--cardBackground:#fff;--cardBorder:#17164a;padding:clamp(1.5rem,3vw,2.6rem);rotate:-1.2deg;box-shadow:12px 12px 0 var(--primary)}`;
 
 function Art({ seed }) {
   const rnd = seeded(seed);
@@ -161,9 +171,9 @@ export function RisographTemplateView({ portfolio, customization, previewViewpor
     credentials: credits(d).length ? <Sec id="credentials" className="mini" d={d} title="Stamped"><div className="row">{credits(d).map((c, i) => <CredItem key={i} c={c} />)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="They said"><div className="row">{d.testimonials.map((x, i) => <Quote key={i} x={x} />)}</div></Sec> : null,
     publications: d.publications.length ? <Sec id="publications" className="mini" d={d} title="Zines"><div className="row">{d.publications.map((x, i) => <PubItem key={i} x={x} />)}</div></Sec> : null,
-    contact: (
+    contact: !canContact(d) ? <Contact d={d} /> : (
       <Sec id="contact" d={d} title="Say hi">
-        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} send="Print it and send" /></div>
         <Foot d={d} />
       </Sec>
     ),

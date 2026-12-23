@@ -4,7 +4,7 @@
 /** Summit: a contour map drawn from the customer's name. Projects are camps on one route. */
 import {
   Available, Contact, Cover, Go, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -116,7 +116,7 @@ const CSS = `
 @media(max-width:900px){
 .summit .nav{position:relative;left:auto;top:auto;width:auto;flex-direction:row;align-items:center;margin:1rem 1rem 0;padding:.3rem 1rem}
 .summit .sec-hero{min-height:86svh;margin-top:-4.5rem}
-.summit h1{font-size:min(30vw,calc(100vw/(var(--n)*.58)));white-space:normal;line-height:.82}
+.summit h1{font-size:min(30vw,max(calc(100vw/(var(--n)*.58)),min(3.4rem,calc(88vw/(var(--w)*.58)))));white-space:normal;line-height:.82}
 .summit .under{grid-template-columns:1fr}
 .summit .chart{left:-60%;width:170%;height:72%}
 .summit .camp text{display:none}
@@ -128,7 +128,19 @@ const CSS = `
 .summit .climb article{padding-bottom:0}
 .summit .sec-services .svc>*{grid-column:1!important}
 }
-@media(max-height:480px){.summit .sec-hero{margin-top:0;min-height:26rem}}`;
+@media(max-height:480px){.summit .sec-hero{margin-top:0;min-height:26rem}}
+/* testimonials */
+.summit .sec-testimonials .items{gap:2.5rem 3rem;align-items:end}
+.summit .sec-testimonials .quote{position:relative;background:var(--cardBackground);border:2px solid var(--text);border-radius:4px;padding:2.4rem 1.7rem 1.6rem;margin-top:4.5rem}
+.summit .sec-testimonials .quote:nth-child(3n+2){margin-bottom:3.5rem;margin-top:1rem}
+.summit .sec-testimonials .quote::before{content:"";position:absolute;left:1.5rem;top:-46px;width:64px;height:48px;background:var(--primary);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.summit .sec-testimonials blockquote{font-size:clamp(1.35rem,2vw,1.8rem);line-height:1.2;font-weight:700}
+.summit .climb time{color:color-mix(in srgb,var(--primary) 62%,#000)}
+.summit .sec-hero .camp text{paint-order:stroke;stroke:var(--background);stroke-width:5px}
+@media(max-height:480px){.summit .sec-hero{margin-top:1rem}.summit h1{font-size:min(15vw,34vh);white-space:nowrap}}
+.summit .cta,.summit .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 86%,#000)}
+.summit .nav-btn{min-height:44px}
+.summit .sec-skills{background-color:color-mix(in srgb,var(--secondary) 86%,#000)}`;
 
 export function SummitTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
@@ -145,10 +157,10 @@ export function SummitTemplateView({ portfolio, customization, previewViewport }
           <Contours seed={d.name} peaks={PEAKS} />
           <defs><mask id="summit-route" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="1000"><path d={ROUTE} fill="none" stroke="#fff" strokeWidth="14" className={merged.drawRoute ? "draw" : ""} /></mask></defs>
           <path className="route" d={ROUTE} mask="url(#summit-route)" />
-          {d.projects.slice(0, 6).map((p, i) => <Go key={i} href={`#camp-${i}`} className="camp" aria-label={p.title}><path d={`M${CAMPS[i][0]} ${CAMPS[i][1] - 30}l22 34h-44z`} /><text x={CAMPS[i][0] + (i > 3 ? -30 : 32)} y={CAMPS[i][1]} textAnchor={i > 3 ? "end" : "start"}>{p.title.length > 24 ? `${p.title.slice(0, 23)}…` : p.title}</text></Go>)}
+          {d.projects.slice(0, 6).map((p, i) => <Go key={i} href={`#camp-${i}`} className="camp" aria-label={p.title}><circle cx={CAMPS[i][0]} cy={CAMPS[i][1] - 12} r="52" fill="transparent" /><path d={`M${CAMPS[i][0]} ${CAMPS[i][1] - 30}l22 34h-44z`} /><text x={CAMPS[i][0] + (i > 3 ? -30 : 32)} y={CAMPS[i][1]} textAnchor={i > 3 ? "end" : "start"}>{p.title.length > 24 ? `${p.title.slice(0, 23)}…` : p.title}</text></Go>)}
         </svg>
         <div className="plate">
-          <h1 style={{ "--n": longest }}>{d.name}</h1>
+          <h1 style={{ "--n": longest, "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
           <div className="under"><div className="me"><Pic src={d.avatar} alt={d.name} eager /><p className="role">{d.headline}</p></div><div>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /></div><Resume d={d} className="cta" /></div>
         </div>
       </Sec>
@@ -179,7 +191,7 @@ export function SummitTemplateView({ portfolio, customization, previewViewport }
         <svg className="profile" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 200V170L180 150L330 165L520 112L640 128L820 76L960 92L1180 26L1290 48L1440 8V200Z" fill="var(--accent)" /><path d="M0 170L180 150L330 165L520 112L640 128L820 76L960 92L1180 26L1290 48L1440 8" fill="none" stroke="var(--primary)" strokeWidth="6" vectorEffect="non-scaling-stroke" /></svg>
       </Sec>
     ) : null,
-    contact: <Contact d={d} title="Meet at the trailhead" before={<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Contours seed={`${d.name}c`} levels={8} /></svg>} />,
+    contact: <Contact send="Send from base camp" d={d} title="Meet at the trailhead" before={<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Contours seed={`${d.name}c`} levels={8} /></svg>} />,
   };
 
   return (

@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -65,7 +65,15 @@ const CSS = `
 .longdusk .moons{grid-template-columns:repeat(2,minmax(0,1fr))}
 .longdusk .ridge{height:46%}
 .longdusk .sun{top:26%}
-}`;
+}
+/* testimonials */
+.longdusk .sec-testimonials .items{grid-template-columns:minmax(0,1fr);gap:clamp(1.6rem,3vw,2.6rem)}
+.longdusk .sec-testimonials .quote{background:#0b0613;padding:clamp(3rem,8vw,7rem) 1.4rem clamp(1.5rem,2.6vw,2.4rem);justify-items:center;text-align:center;background-image:linear-gradient(180deg,#000 0 13%,transparent 13% 100%),radial-gradient(90% 90% at 50% 120%,color-mix(in srgb,var(--primary),transparent 45%),transparent)}
+.longdusk .sec-testimonials .quote:nth-child(even){background-image:linear-gradient(180deg,#000 0 13%,transparent 13% 100%),radial-gradient(90% 90% at 20% 120%,color-mix(in srgb,var(--accent),transparent 50%),transparent)}
+.longdusk .sec-testimonials .stars{order:3}
+.longdusk .sec-testimonials blockquote{font-size:clamp(1.5rem,3.1vw,2.8rem);line-height:1.18;text-shadow:0 2px 6px #000;max-width:24ch;text-wrap:balance}
+.longdusk .sec-testimonials .quote figcaption{text-align:left}
+@media(max-width:800px){.longdusk .sec-hero :is(.role,p){text-shadow:0 0 14px #2a0f33,0 1px 3px #2a0f33}}`;
 
 const ridge = (seed, y, amp, w = 1440, h = 420) => { const rnd = seeded(seed); const f = [1, 2.3, 4.7, 9].map((k) => [k, rnd() * 6.3, 1 / k]); return `M0 ${h + 300}V${r1(y)}${Array.from({ length: 73 }, (_, i) => { const t = i / 72; const q = f.reduce((s, [k, p, m]) => s + Math.sin(t * k * 6.3 + p) * m, 0); return `L${r1(t * w)} ${r1(y - q * amp)}`; }).join("")}V${h + 300}Z`; };
 const Vista = ({ i }) => <svg viewBox="0 0 1440 690" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id={`longdusk-v${i}`} x2="0" y2="1"><stop stopColor={["var(--accent)", "var(--secondary)", "var(--primary)"][i % 3]} /><stop offset="1" stopColor={["var(--primary)", "var(--accent)", "var(--accent)"][i % 3]} /></linearGradient></defs><rect width="1440" height="690" fill={`url(#longdusk-v${i})`} /><circle cx={420 + ((i * 317) % 640)} cy="280" r="120" fill="#fff6d5" />{[0, 1, 2].map((k) => <path key={k} d={ridge(`v${i}${k}`, 400 + k * 90, 90 - k * 16, 1440, 700)} fill={`color-mix(in oklab,var(--night) ${40 + k * 28}%,var(--primary))`} />)}</svg>;
@@ -91,7 +99,7 @@ export function LongduskTemplateView({ portfolio, customization, previewViewport
     hero: (
       <Sec id="hero" d={d}>
         <div className="sun"><Pic src={d.avatar} alt={d.name} eager /></div>
-        <h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+        <h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
         <svg className="ridge" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">{[["a", 150, 46, 26, 20], ["b", 214, 40, 52, 50], ["c", 280, 30, 78, 90], ["e", 330, 18, 100, 130]].map(([k, y, a, m, dd]) => <path key={k} d={ridge(`${d.name}${k}`, y, a)} style={{ "--d": dd }} fill={k === "e" ? "var(--low)" : `color-mix(in oklab,var(--low) ${m}%,var(--primary))`} />)}</svg>
         <div className="bot"><div><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}</div><div><Available d={d} /><Resume d={d} className="cta" /></div></div>
       </Sec>
@@ -100,7 +108,7 @@ export function LongduskTemplateView({ portfolio, customization, previewViewport
     about: hasAbout(d) ? <Sec id="about" d={d} title="No hurry"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" className="wide" /> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Phases of the moon"><div className="moons">{d.skills.map((s, i) => { const v = strength(s); const k = 1 - 2 * v; return <div key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="92" fill="rgba(0,0,0,.28)" /><path d={`M0-92A92 92 0 0 1 0 92A${r1(Math.max(0.1, Math.abs(k) * 92))} 92 0 0 ${k > 0 ? 0 : 1} 0-92Z`} fill="#fff6d5" /><g fill="rgba(120,90,60,.16)"><circle cx="34" cy="-30" r="15" /><circle cx="52" cy="16" r="9" /><circle cx="26" cy="40" r="18" /></g></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="The road so far"><div className="hours">{d.experience.map((x, i) => <article key={i}><div><h3>{x.role}</h3><p>{x.company}, {span(x)}</p></div><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Leave a light on" look="wide" />,
+    contact: <Contact send="Send message" d={d} title="Leave a light on" look="wide" />,
   };
 
   return (

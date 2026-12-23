@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { TEMPLATES } from "@/lib/templates";
 
+// Templates with a drawn cover are the newest, so they open the gallery.
+const isNew = (t) => Boolean(t.image?.startsWith("/templates/covers/"));
+const GALLERY = [...TEMPLATES.filter(isNew), ...TEMPLATES.filter((t) => !isNew(t))];
+
 const PERKS = [
   { icon: Zap, label: "Instant setup" },
   { icon: Layout, label: "Fully customizable" },
@@ -45,7 +49,7 @@ export default function TemplatesClient() {
 
       <div className="mk-wrap">
         <div className="mk-tpl-grid">
-          {TEMPLATES.map((template) => (
+          {GALLERY.map((template) => (
             <article key={template.id} className="mk-tpl">
               <div className="mk-tpl-media">
                 <img src={template.image} alt={template.name} loading="lazy" />
@@ -68,8 +72,8 @@ export default function TemplatesClient() {
                   <span>
                     <Check size={13} strokeWidth={2.5} aria-hidden="true" /> Fully customizable
                   </span>
-                  {template.image?.startsWith("/templates/covers/") ? (
-                    <a href={`/template-demo/${template.machineName}`} target="_blank" rel="noopener noreferrer" aria-label={`See a sample of ${template.name}`}>
+                  {isNew(template) ? (
+                    <a href={`/template-demo/${template.machineName}`} target="_blank" rel="noopener noreferrer" aria-label={`See a sample of ${template.name}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
                       See sample
                     </a>
                   ) : null}

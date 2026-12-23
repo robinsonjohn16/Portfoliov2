@@ -5,7 +5,7 @@
 import { useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -119,7 +119,10 @@ const CSS = `
 .mosaic .job .xb{grid-column:2}
 .mosaic .sec-services .svc:nth-child(3n){padding-left:1.8rem;padding-top:4rem}
 .mosaic .hem{grid-template-columns:repeat(6,1fr)}
-}`;
+}
+.mosaic .sec-hero a{display:inline-flex;align-items:center;min-height:44px}
+/* contact form */
+.mosaic :is(.cta,.get),.mosaic .sec-services .svc:nth-child(3n+1){background-color:color-mix(in srgb,var(--primary) 86%,#000)}`;
 
 /** One tile. `seed` picks shape and colours, so the same name always gives the same wall. */
 function Tile({ seed, live }) {
@@ -142,7 +145,7 @@ export function MosaicTemplateView({ portfolio, customization, previewViewport }
   const view = useViewer();
   const live = merged.tilesMove;
   const tiles = (key, n) => Array.from({ length: n }, (_, i) => <Tile key={i} seed={`${key}-${i}`} live={live} />);
-  const longest = Math.max(4, ...d.name.split(/\s+/).map((w) => w.length));
+  const longest = Math.max(4, ...words(d.name).map((w) => w.length));
 
   const map = {
     ...listSections(d, { services: "Offers", education: "School", credentials: "Prizes", testimonials: "Echoes", publications: "Print" }, { cta: "Start here" }),
@@ -177,7 +180,7 @@ export function MosaicTemplateView({ portfolio, customization, previewViewport }
     experience: d.experience.length ? (
       <Sec id="experience" d={d} title="Before"><div className="jobs">{d.experience.map((x, i) => <article className="job" key={i}><Tile seed={`${x.company}${i}`} live={live} /><div><h3>{x.role}</h3><p>{x.company}</p><time>{span(x)}</time></div><XpBits x={x} /></article>)}</div></Sec>
     ) : null,
-    contact: <Contact d={d} title="Talk" look="wide" />,
+    contact: <Contact send="Send" d={d} title="Talk" look="wide" />,
   };
 
   return (

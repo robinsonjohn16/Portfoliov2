@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -80,7 +80,11 @@ const CSS = `
 .patchbay .sec-about .g{grid-template-columns:minmax(0,1fr)}
 .patchbay .knobs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .patchbay .cable{display:none}.patchbay .chain{gap:16px;padding-top:0}
-}`;
+}
+/* testimonials */
+.patchbay .sec-testimonials .items{gap:1.8rem}
+.patchbay .sec-testimonials .quote{background:#14201a;color:#a6f5c0;--textSecondary:#7fd19a;border-radius:10px;padding:1.7rem;box-shadow:inset 0 0 0 5px #0b110e,inset 0 8px 30px #000a,0 2px 0 #fff6;background-image:repeating-linear-gradient(#0003 0 1px,transparent 1px 4px);text-shadow:0 0 12px #6df09a66}
+.patchbay .sec-testimonials .stars{color:#a6f5c0}`;
 
 const wave = (seed, w = 600, h = 200, k = 1) => { const rnd = seeded(seed); const a = [1, 2, 3, 5].map((n) => [n * (1 + Math.floor(rnd() * 3)), rnd() * k, rnd() * 6]); const sum = a.reduce((t, x) => t + x[1], 0) || 1; return `M${Array.from({ length: 121 }, (_, i) => { const t = (i / 120) * Math.PI * 2; const y = a.reduce((v, [n, m, p]) => v + Math.sin(t * n + p) * m, 0) / sum; return `${r1((i / 120) * w)} ${r1(h / 2 - y * h * 0.42)}`; }).join("L")}`; };
 const SKINS = [["var(--primary)", "var(--onp)"], ["var(--accent)", "#1b1c1e"], ["var(--cardBackground)", "#1b1c1e"], ["var(--secondary)", "#fff"]];
@@ -122,7 +126,7 @@ export function PatchbayTemplateView({ portfolio, customization, previewViewport
     hero: (
       <Sec id="hero" d={d}>
         <div className="top">
-          <div><h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+          <div><h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
           <div className="crt"><div className="scr"><Pic src={d.avatar} alt={d.name} eager /><svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"><path d={wave(d.name)} vectorEffect="non-scaling-stroke" /></svg></div></div>
         </div>
         <div className="keys" role="group" aria-label="Playable keyboard" style={{ "--w": 14 }}>
@@ -139,7 +143,7 @@ export function PatchbayTemplateView({ portfolio, customization, previewViewport
     about: hasAbout(d) ? <Sec id="about" d={d} title="Signal path"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Turned up"><div className="knobs">{d.skills.map((s, i) => { const v = strength(s); const deg = -135 + v * 270; const c = ["var(--primary)", "var(--secondary)", "#1b1c1e"][i % 3]; return <div className="knob" key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true">{Array.from({ length: 21 }, (_, k) => <path key={k} d="M0-94V-80" stroke={k / 20 <= v ? c : "currentColor"} strokeOpacity={k / 20 <= v ? 1 : 0.28} strokeWidth="5" strokeLinecap="round" transform={`rotate(${-135 + k * 13.5})`} />)}<circle r="70" cy="5" fill="rgba(0,0,0,.28)" /><circle r="68" fill="#1b1c1e" />{Array.from({ length: 24 }, (_, k) => <path key={k} d="M0-68V-60" stroke="#55565a" strokeWidth="5" transform={`rotate(${k * 15})`} />)}<circle r="52" fill={c === "#1b1c1e" ? "#d8d5cc" : c} /><path d="M0-50V-20" stroke={c === "#1b1c1e" ? "#1b1c1e" : "#fff"} strokeWidth="8" strokeLinecap="round" transform={`rotate(${r1(deg)})`} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Patched together"><div className="chain">{d.experience.map((x, i) => <article className="mod" key={i}><i className="jack" /><i className="jack" />{i < d.experience.length - 1 ? <svg className="cable" viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 84C-6-22 106-22 100 84" fill="none" stroke={["var(--accent)", "var(--primary)"][i % 2]} strokeWidth="9" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg> : null}<p>{span(x)}</p><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Line in" look="wide" />,
+    contact: <Contact send="Send signal" d={d} title="Line in" look="wide" />,
   };
 
   return (

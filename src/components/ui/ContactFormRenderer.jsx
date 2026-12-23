@@ -131,7 +131,7 @@ function FieldInput({ field, value, onChange, error }) {
   );
 }
 
-export default function ContactFormRenderer({ portfolioId, contactForm }) {
+export default function ContactFormRenderer({portfolioId, contactForm, submitLabel = "" }) {
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -263,8 +263,8 @@ export default function ContactFormRenderer({ portfolioId, contactForm }) {
         disabled={submitting}
         className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        <Send className="w-4 h-4" />
-        {submitting ? "Sending…" : "Send Message"}
+        {submitLabel ? null : <Send className="w-4 h-4" />}
+        {submitting ? "Sending…" : submitLabel || "Send Message"}
       </button>
     </form>
   );

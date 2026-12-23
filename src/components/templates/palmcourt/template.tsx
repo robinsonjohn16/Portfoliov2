@@ -4,7 +4,7 @@
 /** Palm Court: a mid-century house by the pool, drawn in flat colour, with breeze-block walls between the rooms. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -90,7 +90,16 @@ const CSS = `
 .palmcourt .stepsd article{grid-template-columns:minmax(0,1fr);width:auto;margin-left:calc(var(--i)*4%)}
 .palmcourt .clock{grid-template-columns:repeat(2,minmax(0,1fr))}
 .palmcourt .wall{height:92px}
-}`;
+}
+/* testimonials */
+.palmcourt .sec-testimonials .items{gap:0;max-width:70rem;margin-inline:auto;background:var(--cardBackground);background:#fff8ea;color:#3a2230;--textSecondary:#6a4a58;border-radius:10px;box-shadow:0 0 0 12px color-mix(in srgb,var(--secondary),#000 12%),0 26px 40px #0003}
+.palmcourt .sec-testimonials .quote{padding:clamp(1.8rem,4vw,3.4rem);min-height:19rem;align-content:center;background:repeating-linear-gradient(transparent 0 2.3rem,#3a22301c 2.3rem calc(2.3rem + 1px))}
+.palmcourt .sec-testimonials .quote:nth-child(odd){box-shadow:inset -26px 0 26px -22px #3a223066}
+.palmcourt .sec-testimonials .quote:nth-child(even){box-shadow:inset 26px 0 26px -22px #3a223066}
+.palmcourt .sec-testimonials .stars{color:var(--primary)}
+@media(max-width:800px){.palmcourt .sec-hero{display:flex;flex-direction:column}}
+@media(max-width:800px){.palmcourt .scene{top:auto;bottom:0;height:54%}}
+.palmcourt .cta,.palmcourt .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 94%,#000)}`;
 
 const Villa = ({ i }) => <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMax slice"><circle cx={i % 2 ? 110 : 360} cy="96" r="50" fill="var(--sun)" /><path d="M0 220L120 132L210 196L330 118L480 216V300H0Z" fill="color-mix(in srgb,var(--rc),#000 14%)" />{i % 3 === 0 ? <><path d="M96 190L250 142L404 190V204H96Z" fill="#fff" /><rect x="118" y="204" width="264" height="66" fill="var(--sun)" /><path d="M150 204h60v66h-60ZM226 204h60v66h-60Z" fill="color-mix(in srgb,var(--secondary),#fff 45%)" /></> : i % 3 === 1 ? <><path d="M90 176H410L384 192H116Z" fill="#fff" />{[130, 178, 226, 274, 322, 366].map((x) => <path key={x} d={`M${x} 192V270`} stroke="#fff" strokeWidth="8" />)}<rect x="150" y="200" width="190" height="70" fill="var(--palm)" /></> : <><path d="M80 206Q160 116 240 206Q320 116 400 206Z" fill="#fff" /><rect x="110" y="206" width="260" height="64" fill="var(--sun)" /></>}<rect y="270" width="480" height="30" fill="var(--rc)" /><Palm x={i % 2 ? 400 : 62} y={282} h={150} s={0.62} lean={i % 2 ? -14 : 16} /><Cactus x={i % 2 ? 56 : 430} y={280} s={0.5} /></svg>;
 
@@ -114,14 +123,14 @@ export function PalmcourtTemplateView({ portfolio, customization, previewViewpor
           <path d="M426 750v-44h34v44M426 726h34" fill="none" stroke="var(--primary)" strokeWidth="9" />
           <path d="M360 812C380 780 1010 772 1090 806C1170 846 1050 892 720 892C420 892 330 860 360 812Z" fill="#fff" /><path d="M384 814C420 790 1000 784 1066 812C1130 846 1020 880 720 880C450 880 360 852 384 814Z" fill="color-mix(in srgb,var(--secondary),#fff 34%)" /><path d="M520 830q30-12 60 0t60 0M780 852q30-12 60 0t60 0M860 818q24-10 48 0t48 0" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
         </svg>
-        <div className="hd"><h1 style={{ "--n": Math.max(8, d.name.length), "--w": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+        <div className="hd"><h1 style={{ "--n": Math.max(8, d.name.length), "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
       </Sec>
     ),
     projects: d.projects.length ? <Sec id="projects" d={d} title="Rooms with a view"><div className="rooms">{d.projects.map((p, i) => <article className="room" key={i} style={{ "--rc": rcs[i % 3], "--sun": i % 3 ? "var(--accent)" : "var(--primary)" }}><div className="win"><Cover p={p} view={view} art={<Villa i={i} />} /></div><div className="tx"><h3>{p.title}</h3><div><ProjectBits p={p} view={view} visit="Step inside" /></div></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="The host"><div className={d.photo ? "g" : ""}><div className="pics"><Pic src={d.avatar || d.photo} alt={d.name} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" className="sm" /> : null}</div><Story d={d} /></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Sunburst clocks"><div className="clock">{d.skills.map((s, i) => { const v = strength(s); const n = 24; const c = rcs[(i + 2) % 3]; return <div key={i}><svg viewBox="-104 -104 208 208" aria-hidden="true">{Array.from({ length: n }, (_, k) => { const on = k < Math.round(v * n); return <g key={k} transform={`rotate(${k * 15})`}><path d={`M-3-40L0-${k % 2 ? 78 : 94}L3-40Z`} fill={on ? "var(--trunk)" : "color-mix(in srgb,var(--text) 16%,transparent)"} />{k % 2 ? null : <circle cy="-94" r="6" fill={on ? c : "color-mix(in srgb,var(--text) 16%,transparent)"} />}</g>; })}<circle r="43" fill={c} /><circle r="33" fill="var(--cardBackground)" /><path d="M0 4V-24M0 0L16 10" stroke="var(--ink)" strokeWidth="5" strokeLinecap="round" transform={`rotate(${i * 47})`} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Up the garden steps"><div className="stepsd">{d.experience.map((x, i) => <article key={i} style={{ "--i": Math.min(i, 4) }}><div><h3>{x.role}</h3><p>{x.company}</p><p>{span(x)}</p></div><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Poolside" look="center" before={<svg className="pool" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: 30 }, (_, i) => { const x = (i % 6) * 250 + ((i * 71) % 130) - 40; const y = 60 + Math.floor(i / 6) * 180 + ((i * 47) % 90); const w = 34 + ((i * 53) % 30); return <path key={i} d={`M${x} ${y}q${r1(w / 2)}-16 ${w} 0t${w} 0`} fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="7" strokeLinecap="round" />; })}</svg>} />,
+    contact: <Contact send="Drop a postcard" d={d} title="Poolside" look="center" before={<svg className="pool" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: 30 }, (_, i) => { const x = (i % 6) * 250 + ((i * 71) % 130) - 40; const y = 60 + Math.floor(i / 6) * 180 + ((i * 47) % 90); const w = 34 + ((i * 53) % 30); return <path key={i} d={`M${x} ${y}q${r1(w / 2)}-16 ${w} 0t${w} 0`} fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="7" strokeLinecap="round" />; })}</svg>} />,
   };
   const order = ["projects", "services", "skills"];
   let n = 0;

@@ -4,7 +4,7 @@
 /** Airmail: an envelope, a sheet of perforated stamps and postcards from every job. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -87,7 +87,12 @@ const CSS = `
 .airmail .sec-about .g{grid-template-columns:minmax(0,1fr)}
 .airmail .pc{grid-template-columns:minmax(0,1fr)}.airmail .pc::before{display:none}.airmail .pc .addr{order:-1}
 .airmail .set{grid-template-columns:repeat(2,minmax(0,1fr))}
-}`;
+}
+/* testimonials */
+.airmail .sec-testimonials .items{gap:2.5rem 3rem;padding-top:.5rem}
+.airmail .sec-testimonials .quote{background:#fffdf6;color:#22283a;--textSecondary:#4a5063;padding:1.8rem;box-shadow:0 14px 30px rgba(30,40,70,.18);rotate:-1.3deg;grid-template-columns:minmax(0,1fr);position:relative;border:10px solid #fff;min-height:17rem;align-content:space-between;background-image:linear-gradient(#cfd5e2 0 0),linear-gradient(#cfd5e2 0 0);background-size:42% 1px,42% 1px;background-position:92% calc(100% - 2rem),92% calc(100% - 4.2rem);background-repeat:no-repeat}
+.airmail .sec-testimonials .quote:nth-child(even){rotate:1.4deg;margin-top:1.6rem}
+@media(max-width:800px){.airmail .sec-testimonials .quote{background-image:none}}`;
 
 const INKS = ["var(--primary)", "var(--secondary)", "#0f6b5c"];
 /** Engraved rosette, like the security pattern on old stamps. */
@@ -116,7 +121,7 @@ export function AirmailTemplateView({ portfolio, customization, previewViewport 
           <div className="from">{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /></div>
           <div className="hs drop"><div className="stamp"><div className="duo">{d.avatar ? <Pic src={d.avatar} alt={d.name} eager /> : <svg className="none" viewBox="-100 -120 200 240" aria-hidden="true"><Rosette seed={d.name} k={1} c="var(--secondary)" /></svg>}</div><p><span>{place}</span>{d.about.yearsOfExperience ? <span>{d.about.yearsOfExperience}</span> : null}</p></div></div>
           {merged.showPostmark ? <svg className="mark" viewBox="0 0 420 190" aria-hidden="true"><defs><path id="airmail-arc" d="M28 95a67 67 0 0 1 134 0" /></defs><g fill="none" stroke="currentColor" strokeWidth="4"><circle cx="95" cy="95" r="88" /><circle cx="95" cy="95" r="54" strokeWidth="2.5" />{[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M186 ${45 + i * 25}q28-16 56 0t56 0 56 0 56 0`} />)}</g><text><textPath href="#airmail-arc" startOffset="50%" textAnchor="middle">{place.split(",")[0].slice(0, 18)}</textPath></text><text x="95" y="103" textAnchor="middle" style={{ fontSize: 26 }}>{new Date().getFullYear()}</text></svg> : null}
-          <h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
           <div className="to"><p className="role">{d.headline}</p><Resume d={d} className="cta" /></div>
         </div></div>
       </Sec>
@@ -129,7 +134,7 @@ export function AirmailTemplateView({ portfolio, customization, previewViewport 
     about: hasAbout(d) ? <Sec id="about" d={d} title="Dear reader,"><div className={d.photo ? "g" : ""}><Story d={d} />{d.photo ? <div className="shots drop"><div className="stamp"><Pic src={d.photo} alt="" /></div></div> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="The full set"><div className="set">{d.skills.map((s, i) => <div className="drop" key={i} style={{ "--ac": INKS[i % 3] }}><div className="stamp"><svg viewBox="-104 -104 208 208" aria-hidden="true"><Rosette seed={s.name} k={strength(s)} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Postcards"><div className="cards">{d.experience.map((x, i) => <article className="pc" key={i} style={{ "--ac": INKS[i % 3] }}><XpBits x={x} /><div className="addr"><Postmark year={(String(x.startDate || "").match(/\d{4}/) || [""])[0]} /><h3>{x.role}</h3><p>{x.company}</p><p>{span(x)}</p></div></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Write back" before={<><svg className="flap" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1440L760 240Q720 262 680 240Z" fill="var(--background)" /></svg><svg className="seal" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-92C30-98 52-78 74-60C100-40 90-10 92 14C94 44 66 60 48 78C26 98-8 90-34 86C-66 82-78 54-90 28C-102-4-84-32-66-56C-48-80-26-88 0-92Z" fill="var(--primary)" /><circle r="62" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="5" /><text textAnchor="middle" y="27" fill="#fff" style={{ font: "700 78px var(--display),serif" }}>{(d.name.trim()[0] || "").toUpperCase()}</text></svg></>} />,
+    contact: <Contact send="Post it" d={d} title="Write back" before={<><svg className="flap" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1440L760 240Q720 262 680 240Z" fill="var(--background)" /></svg><svg className="seal" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-92C30-98 52-78 74-60C100-40 90-10 92 14C94 44 66 60 48 78C26 98-8 90-34 86C-66 82-78 54-90 28C-102-4-84-32-66-56C-48-80-26-88 0-92Z" fill="var(--primary)" /><circle r="62" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="5" /><text textAnchor="middle" y="27" fill="#fff" style={{ font: "700 78px var(--display),serif" }}>{(d.name.trim()[0] || "").toUpperCase()}</text></svg></>} />,
   };
 
   return (

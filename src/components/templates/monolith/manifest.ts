@@ -1,7 +1,7 @@
 export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
   "backgroundColor": "#BDB9B2",
   "textColor": "#1D1C1A",
-  "textSecondaryColor": "#45423D",
+  "textSecondaryColor": "#35322E",
   "cardBorderColor": "#8C8880",
   "primaryColor": "#E9D21B",
   "secondaryColor": "#7D7972",
@@ -80,7 +80,7 @@ export const TEMPLATE_COLOR_PRESETS = [
     "customization": {
       "backgroundColor": "#BDB9B2",
       "textColor": "#1D1C1A",
-      "textSecondaryColor": "#45423D",
+      "textSecondaryColor": "#35322E",
       "cardBorderColor": "#8C8880",
       "primaryColor": "#E9D21B",
       "secondaryColor": "#7D7972",

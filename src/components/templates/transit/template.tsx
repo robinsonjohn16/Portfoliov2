@@ -4,7 +4,7 @@
 /** Transit: a city metro map drawn from the customer's own projects. Jobs are stops, services are lines. */
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Go, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach, Resume,
-  Sec, Sections, Shell, SkillIcon, Socials, SvcItem, XpBits, Years, colorVars, credits, span, strength, usePortfolio, useViewer,
+  Sec, Sections, Shell, SkillIcon, Socials, SvcItem, XpBits, Years, colorVars, credits, span, strength, usePortfolio, useViewer, Contact, canContact, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -105,7 +105,18 @@ const CSS = `
 .transit .proj .cover{order:-1}
 .transit .fares .svc-cta{grid-column:auto}
 .transit .stop-row{padding-top:.2rem}
-}`;
+}
+/* testimonials */
+.transit .sec-testimonials .items{gap:0;padding-top:.5rem}
+.transit .sec-testimonials .quote{position:relative;padding:3.4rem 2.4rem 0 0;border-top:14px solid var(--primary)}
+.transit .sec-testimonials .quote:nth-child(even){border-color:var(--secondary)}
+.transit .sec-testimonials .quote::before{content:"";position:absolute;left:0;top:-29px;width:44px;height:44px;border-radius:50%;background:var(--background);border:8px solid var(--text)}
+.transit .sec-testimonials blockquote{font-size:clamp(1.4rem,2.2vw,2rem);line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.transit .sec-hero a.stop{min-height:44px}
+/* contact form */
+.transit .sec-contact .form{background:#fff;color:#14161c;--formText:#14161c;--formMuted:#14161c;--cardBackground:#f1f3f7;--cardBorder:#14161c;padding:clamp(1.5rem,3vw,2.6rem);border-radius:0 0 18px 18px;border-top:14px solid var(--accent);position:relative}
+.transit .sec-contact .form::before{content:"";position:absolute;left:clamp(1.5rem,3vw,2.6rem);top:-29px;width:44px;height:44px;border-radius:50%;background:#fff;border:8px solid #14161c}
+.transit .sec-contact .form form{padding-top:1.2rem}`;
 
 const short = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
 const place = { n: [0, -28, "middle"], s: [0, 44, "middle"], e: [28, 7, "start"], w: [-28, 7, "end"] };
@@ -135,7 +146,7 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
           })}
         </svg>
         <div className="sign">
-          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
           <p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <div className="row"><Resume d={d} className="cta" /><Available d={d} /></div>
@@ -184,9 +195,9 @@ export function TransitTemplateView({ portfolio, customization, previewViewport 
     credentials: credits(d).length ? <Sec id="credentials" className="mini" d={d} title="Passes"><div className="cards">{credits(d).map((c, i) => <CredItem key={i} c={c} />)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="Fellow passengers"><div className="cards">{d.testimonials.map((x, i) => <Quote key={i} x={x} />)}</div></Sec> : null,
     publications: d.publications.length ? <Sec id="publications" className="mini" d={d} title="Reading for the ride"><div className="cards">{d.publications.map((x, i) => <PubItem key={i} x={x} />)}</div></Sec> : null,
-    contact: (
+    contact: !canContact(d) ? <Contact d={d} /> : (
       <Sec id="contact" d={d} title="Get on">
-        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} send="Send down the line" /></div>
         <Foot d={d} />
       </Sec>
     ),

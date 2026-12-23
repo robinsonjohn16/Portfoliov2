@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Available, Contact, Cover, Cta, Go, Level, Pic, ProjectBits, Resume, Sec, Sections, Shell, SkillIcon, Story, XpBits, Brand,
-  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -181,7 +181,7 @@ export function DeskmateTemplateView({ portfolio, customization, previewViewport
           <nav className="icons" aria-label="Shortcuts">{d.nav.navLinks.slice(0, 3).map((l, i) => <Go key={l.id} href={l.href} tab={l.openInNewTab}><Folder c={["var(--accent)", "var(--cardBackground)", "var(--secondary)"][i]} /><span>{l.label}</span></Go>)}</nav>
           <div className="wins">
             <Win title="hello" as="span" className="w-main" drag={drag} menu={["File", "Edit", "View", "Help"]}>
-              <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+              <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
               <p className="role">{d.headline}</p>
               {d.profile.resumeUrl ? <p style={{ marginTop: "1.2rem" }}><Resume d={d} className="btn" /></p> : null}
             </Win>
@@ -214,7 +214,7 @@ export function DeskmateTemplateView({ portfolio, customization, previewViewport
       </Sec>
     ) : null,
     experience: d.experience.length ? <Sec id="experience" d={d}><Win title={d.t("experience", "work_history")} menu={["File", "Tree", "Window"]}><div className="tree">{d.experience.map((x, i) => <article key={i}><h3>{x.role}</h3><p>{[x.company, span(x)].filter(Boolean).join(", ")}</p><XpBits x={x} /></article>)}</div></Win></Sec> : null,
-    contact: <Contact d={d} title="New message" />,
+    contact: <Contact send="Send" d={d} title="New message" />,
   };
 
   return (

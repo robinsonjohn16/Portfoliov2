@@ -5,7 +5,7 @@
 import { useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -76,7 +76,18 @@ const CSS = `
 .elastic .pan .body{position:static;width:auto;padding:0;display:block}
 .elastic .pan .cover{height:auto;aspect-ratio:4/3;margin-bottom:1rem}
 .elastic .cv article{grid-template-columns:minmax(0,1fr)}
-}`;
+}
+/* testimonials */
+.elastic .sec-testimonials .items{grid-template-columns:minmax(0,1fr);gap:0}
+.elastic .sec-testimonials .quote{border-top:3px solid currentColor;padding:1.4rem 0 2.6rem}
+.elastic .sec-testimonials blockquote{font-size:clamp(2rem,6.6vw,6.8rem);line-height:.86;font-stretch:70%;transition:font-stretch .5s}
+.elastic .sec-testimonials .quote:nth-child(even) blockquote{font-stretch:115%}
+.elastic .sec-testimonials .quote:hover blockquote{font-stretch:95%}
+.elastic .pan .v{font-size:min(clamp(2.6rem,5.4vw,5.4rem),calc(min(78svh,44rem)/(var(--n)*.5)))}
+.elastic .pan .full{display:none}
+@media(min-width:801px){.elastic .pan{container-type:inline-size}.elastic .pan .body>div{transition:opacity .3s}@container (max-width:340px){.elastic .pan .body>div{opacity:0}}.elastic .pan .full{display:block;font-size:clamp(1.7rem,2.6vw,2.6rem);margin-bottom:.8rem}}
+@media(max-width:800px){.elastic .pan .v{font-size:13vw}}
+.elastic .cta{white-space:nowrap}`;
 
 /** One glyph run scaled to fill its box exactly, whatever the box becomes. */
 const Fit = ({ children, wdth = 100 }) => { const n = String(children).length; const w = n * (30 + wdth * 0.42); return <svg viewBox={`0 0 ${w} 74`} preserveAspectRatio="none" aria-hidden="true"><text y="73" textLength={w} lengthAdjust="spacingAndGlyphs" style={{ fontSize: 100, fontStretch: `${wdth}%` }}>{children}</text></svg>; };
@@ -87,7 +98,7 @@ export function ElasticTemplateView({ portfolio, customization, previewViewport 
   const d = usePortfolio(portfolio);
   const view = useViewer();
   const name = useRef(null);
-  const parts = d.name.toUpperCase().split(/\s+/).filter(Boolean).slice(0, 4);
+  const parts = words(d.name.toUpperCase()).slice(0, 4);
   const cols = [["var(--primary)", "var(--onp)"], ["var(--accent)", "var(--text)"], ["var(--background)", "var(--text)"], ["var(--secondary)", "#fff"]];
   const rest = (k, n) => 0.7 + Math.abs(Math.sin((k + 1) * 1.7 + n)) * 1.1;
 
@@ -109,11 +120,11 @@ export function ElasticTemplateView({ portfolio, customization, previewViewport 
         <div className="base"><div><p className="role">{d.headline}</p></div><div>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div><Pic src={d.avatar} alt={d.name} eager /></div>
       </Sec>
     ),
-    projects: d.projects.length ? <Sec id="projects" d={d} title="Work"><div className="fold">{d.projects.map((p, i) => <article className="pan" key={i} style={{ "--c": cols[i % 4][0], "--ci": cols[i % 4][1] }}><h3 className="v">{p.title}</h3><div className="body"><Cover p={p} view={view} art={<Loops i={i} />} /><div><ProjectBits p={p} view={view} visit="Open" /></div></div></article>)}</div></Sec> : null,
+    projects: d.projects.length ? <Sec id="projects" d={d} title="Work"><div className="fold">{d.projects.map((p, i) => <article className="pan" key={i} style={{ "--c": cols[i % 4][0], "--ci": cols[i % 4][1] }}><h3 className="v" style={{ "--n": Math.max(8, p.title.length) }}>{p.title}</h3><div className="body"><Cover p={p} view={view} art={<Loops i={i} />} /><div><p className="full" aria-hidden="true">{p.title}</p><ProjectBits p={p} view={view} visit="Open" /></div></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Me"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" style={{ width: "100%", aspectRatio: "21/9", objectFit: "cover", marginTop: "3rem", filter: "grayscale(1) contrast(1.2)", mixBlendMode: "multiply" }} /> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Range"><div className="stretch">{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s) }}><span className="sr-only">{s.name}</span><Fit wdth={Math.round(50 + strength(s) * 100)}>{s.name}</Fit><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Jobs"><div className="cv">{d.experience.map((x, i) => <article key={i}><div><h3>{x.role}</h3></div><div><p>{x.company}, {span(x)}</p><XpBits x={x} /></div></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Say it" look="wide" />,
+    contact: <Contact send="Send it far" d={d} title="Say it" look="wide" />,
   };
 
   return (

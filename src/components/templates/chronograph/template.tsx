@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -84,7 +84,14 @@ const CSS = `
 .chronograph .gl li{display:grid;grid-template-columns:4.4rem 1fr;gap:1rem;align-items:center;font-weight:600;font-size:1.2rem}
 .chronograph .gl svg{width:100%}
 .chronograph .trio>.mini{aspect-ratio:auto;border-radius:2rem;padding:2.2rem 1.6rem}
-}`;
+}
+/* testimonials */
+.chronograph .sec-testimonials .items{gap:2.4rem}
+.chronograph .sec-testimonials .quote{position:relative;padding:3rem 2.6rem 2.6rem;color:#1c2222;--textSecondary:#39413f;border-radius:14px;background:radial-gradient(circle at 1.3rem 1.3rem,#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at calc(100% - 1.3rem) 1.3rem,#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at 1.3rem calc(100% - 1.3rem),#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at calc(100% - 1.3rem) calc(100% - 1.3rem),#6c7274 0 6px,transparent 6.6px),linear-gradient(115deg,#e9ebea,#bfc5c5 32%,#f4f5f4 52%,#c3c9c9 78%,#e2e5e4);box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #8b9293,0 16px 26px #0002;text-shadow:0 1px 0 #fff9}
+.chronograph .sec-testimonials .stars{color:#1c2222}
+@media(max-width:800px){.chronograph .nav{position:relative;inset:auto;background:var(--background)}.chronograph .sec-hero{padding-top:0;min-height:0}}
+/* contact form */
+.chronograph .sec-contact .form{color:#1c2222;--formText:#1c2222;--formMuted:#1c2222;--cardBackground:#fbfbfa;--cardBorder:#6c7274;padding:3rem clamp(1.8rem,3.4vw,3rem);border-radius:14px;background:radial-gradient(circle at 1.3rem 1.3rem,#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at calc(100% - 1.3rem) 1.3rem,#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at 1.3rem calc(100% - 1.3rem),#6c7274 0 6px,transparent 6.6px),radial-gradient(circle at calc(100% - 1.3rem) calc(100% - 1.3rem),#6c7274 0 6px,transparent 6.6px),linear-gradient(115deg,#e9ebea,#bfc5c5 32%,#f4f5f4 52%,#c3c9c9 78%,#e2e5e4)}`;
 
 const cog = (r, n, t = 9) => `M${Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; const s = Math.PI / n; return [[a - s * 0.62, r - t], [a - s * 0.36, r], [a + s * 0.36, r], [a + s * 0.62, r - t]].map(([q, k]) => `${r1(Math.cos(q) * k)} ${r1(Math.sin(q) * k)}`).join("L"); }).join("L")}Z`;
 const Cog = ({ r, fill = "var(--ink)", hole = "var(--accent)" }) => <g><path d={cog(r, Math.max(10, Math.round(r / 4.2)))} fill={fill} />{r > 44 ? [0, 72, 144, 216, 288].map((a) => <circle key={a} r={r1(r * 0.19)} cx={r1(Math.cos((a * Math.PI) / 180) * r * 0.56)} cy={r1(Math.sin((a * Math.PI) / 180) * r * 0.56)} fill={hole} />) : null}<circle r={r1(r * 0.17)} fill={hole} /></g>;
@@ -124,7 +131,7 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
     ...listSections(d, { services: "Complications", education: "Apprenticed", credentials: "Hallmarks", testimonials: "Kept time", publications: "Engraved" }, { cta: "Commission" }),
     hero: (
       <Sec id="hero" d={d}>
-        <div><h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+        <div><h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
         <div className="watch">
           <div className="strap" aria-hidden="true" />
           <svg className="face" viewBox="-300 -300 600 600" aria-hidden="true">
@@ -138,7 +145,7 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
             <text x="-116" y="17" textAnchor="middle" style={{ fontSize: 46 }}>{years || today}</text>
             <path d="M116 0L148-32" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" /><circle cx="116" r="6" fill="var(--accent)" />
             {d.avatar ? null : <g transform="translate(0 116)"><circle r="64" fill="var(--ink)" stroke="var(--accent)" strokeWidth="3" /><path d="M0 0V-46" stroke="var(--mk)" strokeWidth="5" /></g>}
-            <text y="-108" textAnchor="middle" style={{ fontSize: 25 }}>{d.name.split(/\s+/).pop().slice(0, 14)}</text>
+            <text y="-108" textAnchor="middle" style={{ fontSize: 25 }}>{(words(d.name).pop() || "").slice(0, 14)}</text>
           </svg>
           {d.avatar ? <div className="ph"><Pic src={d.avatar} alt={d.name} eager /></div> : null}
           <svg className="hands" viewBox="-300 -300 600 600" aria-hidden="true" ref={hands}><path d="M-9 26L-11-96L0-138L11-96L9 26Z" fill="var(--mk)" stroke="var(--ink)" strokeWidth="2" transform="rotate(304)" /><path d="M-7 30L-9-170L0-222L9-170L7 30Z" fill="var(--mk)" stroke="var(--ink)" strokeWidth="2" transform="rotate(50)" /><path d="M-2.5 62L-1.5-250H1.500L2.5 62ZM-7 36H7V66H-7Z" fill="var(--accent)" transform="rotate(200)" /><circle r="13" fill="var(--accent)" /><circle r="5" fill="var(--ink)" /></svg>
@@ -154,7 +161,7 @@ export function ChronographTemplateView({ portfolio, customization, previewViewp
       </Sec>
     ) : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Every notch"><div className="holes">{d.experience.map((e, i) => <article key={i}><p>{span(e)}</p><h3>{e.role}</h3><p>{e.company}</p><XpBits x={e} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Make the time" />,
+    contact: <Contact send="Send on time" d={d} title="Make the time" />,
   };
 
   return (

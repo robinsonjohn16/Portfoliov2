@@ -4,7 +4,7 @@
 /** Pow: a printed comic. Sections are panels, facts are captions, clients speak in balloons. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Stars, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -104,7 +104,9 @@ const CSS = `
 .pow .talk .balloon{padding:2rem 1.7rem;border-radius:2.4rem}
 .pow .power{width:calc(7.4rem + var(--s)*3.4rem)}
 .pow .power b{font-size:1.15rem}
-}`;
+}
+.pow .foot{margin-top:1.6rem}
+.pow .contact-grid{position:relative}`;
 
 const Tail = () => <svg width="50" height="42" viewBox="0 0 50 42" aria-hidden="true"><path d="M2 0C10 18 24 32 46 40C34 26 32 12 34 0Z" fill="#fff" stroke="var(--text)" strokeWidth="4" /><rect x="4" y="-4" width="28" height="7" fill="#fff" /></svg>;
 const Balloon = ({ children }) => <div className="balloon">{children}<Tail /></div>;
@@ -113,7 +115,7 @@ export function PowTemplateView({ portfolio, customization, previewViewport }: a
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();
-  const longest = Math.max(4, ...d.name.split(/\s+/).map((w) => w.length));
+  const longest = Math.max(4, ...words(d.name).map((w) => w.length));
 
   const map = {
     ...listSections(d, { services: "Hire a hero", education: "Origin", credentials: "Medals", publications: "Back issues" }, { cta: "Send the signal" }),
@@ -121,7 +123,7 @@ export function PowTemplateView({ portfolio, customization, previewViewport }: a
       <Sec id="hero" d={d}>
         <div className="panel p1">
           <svg viewBox="-720 -450 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d={SPEED} fill="var(--text)" /></svg>
-          <div className="in"><h1 style={{ "--n": longest }}>{d.name.split(/\s+/).map((w, i) => <span key={i}>{w} </span>)}</h1><p className="cap">{d.headline}</p><Resume d={d} className="cta" /></div>
+          <div className="in"><h1 style={{ "--n": longest }}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1><p className="cap">{d.headline}</p><Resume d={d} className="cta" /></div>
         </div>
         <div className="panel p2"><Pic src={d.avatar} alt={d.name} eager fallback={<svg viewBox="-160 -120 320 240" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}><path d={burst(12, 95, 58)} fill="var(--accent)" stroke="var(--text)" strokeWidth="6" /></svg>} /></div>
         <div className="panel p3"><Balloon>{d.tagline ? <p>{d.tagline}</p> : <p>Hello!</p>}<Available d={d} /></Balloon></div>
@@ -136,7 +138,7 @@ export function PowTemplateView({ portfolio, customization, previewViewport }: a
     skills: d.skills.length ? <Sec id="skills" d={d} title="Powers"><div className="powers">{d.skills.map((s, i) => <div className="power" key={i} style={{ "--s": strength(s) }}><svg viewBox="-125 -100 250 200" aria-hidden="true"><path d={burst(10 + (i % 4), 88, 62, i)} fill={["#fff", "var(--accent)", "color-mix(in srgb,var(--secondary) 35%,#fff)"][i % 3]} stroke="var(--text)" strokeWidth="5" /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Meanwhile"><div className="strips">{d.experience.map((x, i) => <article key={i}><time>{span(x) || "Then"}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="The crowd roars"><div className="talk">{d.testimonials.map((x, i) => <figure key={i}><Balloon><Stars n={x.rating} /><blockquote>{x.message}</blockquote></Balloon><figcaption><span><b>{x.name}</b><br />{[x.role, x.company].filter(Boolean).join(", ")}</span><Pic src={x.avatar} /></figcaption></figure>)}</div></Sec> : null,
-    contact: <Contact d={d} title="To be continued" />,
+    contact: <Contact send="Send it! Pow!" d={d} title="To be continued" />,
   };
 
   return (

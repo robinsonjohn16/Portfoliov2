@@ -4,7 +4,7 @@
 /** Blueprint: working drawings. A house is drawn from the customer's data, one storey per skill. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -79,7 +79,14 @@ const CSS = `
 .blueprint .floors{display:grid;gap:8px}
 .blueprint .floors li{border:2px solid var(--text);padding:.8rem 1rem;width:calc(56% + var(--s)*44%);margin:auto;text-align:center}
 .blueprint .phase{grid-template-columns:minmax(0,1fr)}
-}`;
+}
+/* testimonials */
+.blueprint .sec-testimonials .items{gap:3rem;padding:1rem 1px}
+.blueprint .sec-testimonials .quote{position:relative;border:2px dashed var(--textSecondary);padding:2.2rem 1.9rem 1.7rem}
+.blueprint .sec-testimonials .quote::before{content:"";position:absolute;inset:-9px;pointer-events:none;--c:linear-gradient(var(--accent) 0 0);background:var(--c) 0 0/26px 4px,var(--c) 0 0/4px 26px,var(--c) 100% 0/26px 4px,var(--c) 100% 0/4px 26px,var(--c) 0 100%/26px 4px,var(--c) 0 100%/4px 26px,var(--c) 100% 100%/26px 4px,var(--c) 100% 100%/4px 26px;background-repeat:no-repeat}
+/* contact form */
+.blueprint .sec-contact .form{border:2px dashed #ffffff90;padding:clamp(1.5rem,3vw,2.6rem);position:relative}
+.blueprint .sec-contact .form::before{content:"";position:absolute;inset:-9px;pointer-events:none;--c:linear-gradient(var(--accent) 0 0);background:var(--c) 0 0/26px 4px,var(--c) 0 0/4px 26px,var(--c) 100% 0/26px 4px,var(--c) 100% 0/4px 26px,var(--c) 0 100%/26px 4px,var(--c) 0 100%/4px 26px,var(--c) 100% 100%/26px 4px,var(--c) 100% 100%/4px 26px;background-repeat:no-repeat}`;
 
 /** A house in elevation. Windows, roof and trees come from the seed. */
 function House({ seed, w = 900, h = 380 }) {
@@ -117,7 +124,7 @@ export function BlueprintTemplateView({ portfolio, customization, previewViewpor
     ...listSections(d, { services: "Schedule of works", education: "Groundwork", credentials: "Permits", testimonials: "Site reports", publications: "On paper" }, { cta: "Request this" }),
     hero: (
       <Sec id="hero" d={d}>
-        <div className="nm"><h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><div className="dim"><span>{d.profile.location || d.headline}</span></div></div>
+        <div className="nm"><h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><div className="dim"><span>{d.profile.location || d.headline}</span></div></div>
         <div className="low"><div><Pic src={d.avatar} alt={d.name} className="me" eager /><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div><svg className="house" viewBox="0 0 900 560" aria-hidden="true"><House seed={d.name} h={530} /></svg></div>
       </Sec>
     ),
@@ -140,7 +147,7 @@ export function BlueprintTemplateView({ portfolio, customization, previewViewpor
       </Sec>
     ) : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Phases">{d.experience.map((x, i) => <article className="phase" key={i}><p className="yr">{(String(x.startDate || "").match(/\d{4}/) || [""])[0]}</p><div><h3>{x.role}</h3><p>{x.company}</p><p>{span(x)}</p></div><XpBits x={x} /></article>)}</Sec> : null,
-    contact: <Contact d={d} title="Break ground" />,
+    contact: <Contact send="Send the brief" d={d} title="Break ground" />,
   };
 
   return (

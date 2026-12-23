@@ -4,7 +4,7 @@
 /** Matinee: film titles cut from paper with blunt scissors. Every shape is drawn from a seed, so no two are alike. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -73,7 +73,17 @@ const CSS = `
 .matinee .bill,.matinee .sec-about .g{grid-template-columns:minmax(0,1fr)}
 .matinee .film h3{font-size:15vw}
 .matinee .strip{width:calc(62% + var(--s)*38%)}
-}`;
+}
+/* testimonials */
+.matinee .sec-testimonials .items{grid-template-columns:minmax(0,1fr);gap:1.6rem}
+.matinee .sec-testimonials .quote{background:var(--text);color:var(--cardBackground);--textSecondary:var(--cardBackground);padding:1.7rem clamp(1.6rem,5vw,5rem);clip-path:polygon(0 8%,99% 0,100% 90%,1.5% 100%);width:min(100%,64rem);rotate:-.7deg}
+.matinee .sec-testimonials .quote:nth-child(even){margin-left:auto;background:var(--accent);color:#17110c;--textSecondary:#17110c;clip-path:polygon(1.5% 0,100% 7%,98.5% 100%,0 93%);rotate:.6deg}
+.matinee .sec-testimonials .stars{color:inherit}
+.matinee .sec-testimonials blockquote{font-size:clamp(1.8rem,4vw,3.4rem);line-height:1}
+@media(max-height:480px){.matinee h1{font-size:min(14vw,30vh,calc(70vw/var(--n)))}.matinee .sec-hero{min-height:24rem}}
+@media(max-height:480px){.matinee .sec-hero>svg{height:44%}.matinee .hd{max-width:62vw}}
+/* contact form */
+.matinee .sec-contact .form{background:var(--text);background:#f6e9cf;color:#17110c;--formText:#17110c;--formMuted:#17110c;--cardBackground:#fff;--cardBorder:#17110c;padding:3rem clamp(1.8rem,5vw,4rem);clip-path:polygon(0 2.5%,98.5% 0,100% 98%,1.5% 100%)}`;
 
 const PAPERS = [["var(--primary)", "var(--text)", "var(--cardBackground)"], ["var(--accent)", "var(--text)", "var(--text)"], ["var(--cardBackground)", "var(--text)", "var(--primary)"], ["var(--secondary)", "var(--text)", "var(--cardBackground)"]];
 /** Uneven bars that hang down or stand up, like a title sequence. */
@@ -93,7 +103,7 @@ export function MatineeTemplateView({ portfolio, customization, previewViewport 
   const d = usePortfolio(portfolio);
   const view = useViewer();
   const rnd = seeded(d.name);
-  const longest = Math.max(5, ...d.name.split(/\s+/).map((w) => w.length));
+  const longest = Math.max(5, ...words(d.name).map((w) => w.length));
 
   const map = {
     ...listSections(d, { services: "Tickets", education: "Prequel", credentials: "Awards", testimonials: "Reviews", publications: "Scripts" }, { cta: "Reserve" }),
@@ -102,7 +112,7 @@ export function MatineeTemplateView({ portfolio, customization, previewViewport 
         <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><Bars seed={`${d.name}bars`} n={10} fill={(i) => (i % 4 === 2 ? "var(--accent)" : "var(--text)")} /></svg>
         {d.avatar ? <div className="cut"><Pic src={d.avatar} alt={d.name} eager /></div> : null}
         <div className="hd">
-          <h1 style={{ "--n": longest }} aria-label={d.name}>{d.name.split(/\s+/).map((w, i) => <span key={i} aria-hidden="true">{[...w].map((c, k) => <i key={k} style={merged.jitter ? { transform: `rotate(${r1((rnd() - 0.5) * 9)}deg) translateY(${r1((rnd() - 0.5) * 0.09)}em)` } : undefined}>{c}</i>)}</span>)}</h1>
+          <h1 style={{ "--n": longest }} aria-label={d.name}>{words(d.name).map((w, i) => <span key={i} aria-hidden="true">{[...w].map((c, k) => <i key={k} style={merged.jitter ? { transform: `rotate(${r1((rnd() - 0.5) * 9)}deg) translateY(${r1((rnd() - 0.5) * 0.09)}em)` } : undefined}>{c}</i>)}</span>)}</h1>
           <p className="role">{d.headline}</p>
           <div className="row">{d.tagline ? <p>{d.tagline}</p> : null}<Resume d={d} className="cta" /><Available d={d} /></div>
         </div>
@@ -116,7 +126,7 @@ export function MatineeTemplateView({ portfolio, customization, previewViewport 
     about: hasAbout(d) ? <Sec id="about" d={d} title="The plot"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}>{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}<Story d={d} /></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="The cast"><div className="reel">{d.skills.map((s, i) => { const [c, , ci] = PAPERS[(i * 3) % 4]; const q = seeded(s.name); return <div className="strip" key={i} style={{ "--s": strength(s), "--c": i % 4 === 2 ? "var(--text)" : c, "--ci": i % 4 === 2 ? "var(--background)" : c === "var(--secondary)" ? "#fff" : "var(--text)", clipPath: `polygon(${r1(q() * 1.4)}% ${r1(q() * 12)}%,${r1(98.6 + q() * 1.4)}% ${r1(q() * 9)}%,${r1(97 + q() * 3)}% ${r1(90 + q() * 10)}%,${r1(q() * 1.5)}% ${r1(88 + q() * 12)}%)` }}><span>{s.name}</span><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Credits"><div className="roll">{d.experience.map((x, i) => <article key={i}><p>{x.role}</p><h3>{x.company}</h3><p>{span(x)}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="The end" look="flip" />,
+    contact: <Contact send="Send to the director" d={d} title="The end" look="flip" />,
   };
 
   return (

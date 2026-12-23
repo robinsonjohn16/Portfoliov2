@@ -94,7 +94,15 @@ const CSS = `
 .departures .top .window{width:6rem;max-height:7.5rem;border-width:7px}
 .departures .top{gap:.8rem}
 .departures .board{padding:.9rem}
-}`;
+}
+/* testimonials */
+.departures .sec-testimonials .quote{position:relative;background:var(--cardBackground);background:#fffdf5;color:#17181b;--textSecondary:#4c4d52;border-radius:14px;padding:1.7rem 1.7rem 1.5rem;gap:1.4rem;grid-template-rows:auto 1fr auto}
+.departures .sec-testimonials .stars{color:#17181b}
+.departures .sec-testimonials .quote figcaption{border-top:3px dashed #b9b3a0;padding-top:1.3rem}
+.departures .sec-testimonials .quote::before,.departures .sec-testimonials .quote::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:var(--primary);bottom:4.9rem;display:none}
+.departures .sec-testimonials blockquote{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.12}
+/* contact form */
+.departures .sec-contact .form{background:#fffdf5;color:#17181b;--formText:#17181b;--formMuted:#17181b;--cardBackground:#f3efe2;--cardBorder:#17181b;padding:clamp(1.5rem,3vw,2.6rem);border-radius:14px;padding-right:calc(clamp(1.5rem,3vw,2.6rem) + 3.4rem);background-image:repeating-linear-gradient(#17181b 0 3px,#0000 3px 6px,#17181b 6px 11px,#0000 11px 13px);background-size:1.7rem calc(100% - 3rem);background-position:calc(100% - 1.3rem) 50%;background-repeat:no-repeat}`;
 
 const WHEEL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 function Flaps({ text, min = 0, delay = 0, live, size }) {
@@ -124,6 +132,12 @@ function Flaps({ text, min = 0, delay = 0, live, size }) {
 const Plane = ({ size = 34 }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" transform="rotate(90 12 12)" d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z" /></svg>;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trim()}.` : s);
 
+/** The board says what stage a project is at, from its own dates. */
+const flightState = (p) => {
+  if (!p.endDate) return "Now boarding";
+  return Number(p.years.slice(-4)) >= new Date().getFullYear() - 1 ? "Just landed" : "Landed";
+};
+
 export function DeparturesTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
@@ -151,7 +165,7 @@ export function DeparturesTemplateView({ portfolio, customization, previewViewpo
                     <td><Flaps text={p.years.slice(-4) || "NEW"} min={4} delay={6 + i * 3} live={merged.flapMotion} /></td>
                     <td><Go href={`#flight-${i}`}>{cut(p.title, 32)}</Go></td>
                     <td>{p.category}</td>
-                    <td><Go href={`#flight-${i}`} className="on" aria-label={`See ${p.title}`}>Now boarding</Go></td>
+                    <td><Go href={`#flight-${i}`} className="on" aria-label={`See ${p.title}`}>{flightState(p)}</Go></td>
                   </tr>
                 ))}
               </tbody>
@@ -186,7 +200,7 @@ export function DeparturesTemplateView({ portfolio, customization, previewViewpo
         <div className="legs">{d.experience.map((x, i) => <article className="leg" key={i}><time>{span(x)}</time><div className="rail"><Plane /></div><div><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></div></article>)}</div>
       </Sec>
     ) : null,
-    contact: <Contact d={d} title="Final call" look="wide" />,
+    contact: <Contact send="Check in message" d={d} title="Final call" look="wide" />,
   };
 
   return (

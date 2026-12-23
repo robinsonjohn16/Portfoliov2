@@ -5,7 +5,7 @@
 import { useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -74,7 +74,7 @@ const CSS = `
 .paintchip .sec-contact{background:var(--secondary);color:#fff;--textSecondary:#fff;--cardBorder:rgba(255,255,255,.75);padding-top:clamp(8rem,15vw,14rem)}
 .paintchip .form{--cardBackground:#fff;--formText:var(--ink);--formMuted:#5a5662;--formRadius:12px}
 .paintchip .form form button[type=submit]{background:var(--accent);color:var(--ink)}
-@media(max-width:1360px){.paintchip .hd .row{flex-direction:column;align-items:flex-start}}
+@media(max-width:1600px){.paintchip .hd .row{flex-direction:column;align-items:flex-start}}
 @media(max-width:800px){
 .paintchip .sec-hero{min-height:max(calc(100svh - 70px),44rem)}
 .paintchip .hd{max-width:none;padding-top:1rem}
@@ -84,7 +84,16 @@ const CSS = `
 .paintchip .sec-about .g,.paintchip .roll{grid-template-columns:minmax(0,1fr)}
 .paintchip .roll{width:auto}
 .paintchip .cans{grid-template-columns:repeat(2,minmax(0,1fr))}
-}`;
+}
+/* testimonials */
+.paintchip .sec-testimonials .items{gap:2.2rem}
+.paintchip .sec-testimonials .quote{background:var(--c);color:#fff;--textSecondary:#4a4a4a;--c:#1f6f6b;padding:0;gap:0;border-radius:6px;overflow:hidden;box-shadow:0 14px 24px #0003;grid-template-rows:auto 1fr auto}
+.paintchip .sec-testimonials .quote:nth-child(3n+2){--c:#3b3a8f}.paintchip .sec-testimonials .quote:nth-child(3n){--c:#8a3b12}
+.paintchip .sec-testimonials .stars{color:#fff;padding:1.8rem 1.8rem 0}
+.paintchip .sec-testimonials blockquote{padding:.8rem 1.8rem 3.4rem}
+.paintchip .sec-testimonials .quote figcaption{background:#fff;color:#1b1b1b;padding:1rem 1.8rem}
+/* contact form */
+.paintchip .sec-contact .form{background:#fff;color:#1b1b1b;--formText:#1b1b1b;--formMuted:#1b1b1b;--cardBackground:#f5f4f1;--cardBorder:#1b1b1b;padding:7rem clamp(1.4rem,3vw,2.4rem) 2rem;border-radius:8px;box-shadow:0 16px 30px #0004;background-image:radial-gradient(circle at 50% 1.7rem,#0006 0 9px,#0000 10px),linear-gradient(90deg,var(--accent) 0 33.4%,var(--primary) 33.4% 66.7%,#1f6f6b 66.7%);background-size:100% 5.4rem;background-repeat:no-repeat}`;
 
 const Strokes = ({ seed }) => { const rnd = seeded(seed); return <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice"><rect width="600" height="400" fill="color-mix(in srgb,var(--c),#fff 82%)" />{Array.from({ length: 5 }, (_, i) => <path key={i} d={`M${r1(110 + rnd() * 60)} ${60 + i * 72}Q${r1(300 + rnd() * 80)} ${r1(30 + i * 72 + rnd() * 50)} ${r1(420 + rnd() * 190)} ${r1(60 + i * 72 - rnd() * 24)}`} fill="none" stroke={i % 2 ? "color-mix(in srgb,var(--c),#fff 34%)" : "var(--c)"} strokeWidth={r1(50 + rnd() * 22)} strokeLinecap="round" />)}</svg>; };
 
@@ -102,14 +111,14 @@ export function PaintchipTemplateView({ portfolio, customization, previewViewpor
     hero: (
       <Sec id="hero" d={d}>
         <div className="fan">{base.map((c, i) => <button type="button" tabIndex={merged.paintable ? 0 : -1} aria-label={`Paint the wall, colour ${i + 1}`} className="chip" key={i} onClick={() => merged.paintable && setWall(wall === c ? "" : c)} style={{ "--a": `${r1(-74 + i * 13.4)}deg`, "--c": c, animationDelay: `${i * 0.03}s` }}><i /><i style={{ "--c": `color-mix(in srgb,${c},#fff 32%)` }} /><i style={{ "--c": `color-mix(in srgb,${c},#fff 62%)` }} /><i style={{ background: "#fff", flex: 0.7 }} /></button>)}{d.avatar ? <div className="chip me" style={{ "--a": "0deg" }}><Pic src={d.avatar} alt={d.name} eager /></div> : null}<span className="rivet" aria-hidden="true" /></div>
-        <div className="hd"><h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name.split(/\s+/).map((w, i) => <span key={i}>{w} </span>)}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+        <div className="hd"><h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
       </Sec>
     ),
     projects: d.projects.length ? <Sec id="projects" d={d} title="Colour cards"><div className="cards">{d.projects.map((p, i) => <article className="card" key={i} style={{ "--c": cols[i % 4] }}><Cover p={p} view={view} art={<Strokes seed={p.title} />} /><div className="tx"><h3>{p.title}</h3><ProjectBits p={p} view={view} visit="See it dry" /></div></article>)}</div></Sec> : null,
     about: hasAbout(d) ? <Sec id="about" d={d} title="Two coats" before={<Drip seed="a" c="var(--background)" />}><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g" : ""}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <div><Pic src={d.about.aboutImage} alt="" /></div> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Full tins"><div className="cans">{d.skills.map((s, i) => { const h = 20 + strength(s) * 118; const c = [...cols, "var(--plum)"][i % 5]; return <div key={i}><svg viewBox="0 0 170 210" aria-hidden="true"><path d="M20 46C20-18 150-18 150 46" fill="none" stroke="#8a8d92" strokeWidth="6" /><path d="M16 46V184C16 208 154 208 154 184V46Z" fill="#e6e7e9" /><path d={`M16 ${r1(190 - h)}V184C16 208 154 208 154 184V${r1(190 - h)}C154 ${r1(212 - h)} 16 ${r1(212 - h)} 16 ${r1(190 - h)}Z`} fill={c} /><ellipse cx="85" cy="46" rx="69" ry="17" fill="#b9bcc0" /><ellipse cx="85" cy="46" rx="60" ry="12" fill={c} /><path d={`M40 52C40 ${r1(70 + (i * 31) % 40)} 58 ${r1(70 + (i * 31) % 40)} 58 56Z`} fill={c} /><path d="M28 74V178" stroke="#fff" strokeWidth="7" opacity=".5" strokeLinecap="round" /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Layers" before={<Drip seed="x" c="var(--background)" />}><div className="rolls">{d.experience.map((x, i) => <article className="roll" key={i} style={{ "--i": Math.min(i, 4), "--c": ["var(--accent)", "#fff", "var(--mint)"][i % 3], "--ci": "var(--ink)" }}><div><h3>{x.role}</h3><p>{x.company}, {span(x)}</p></div><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Pick a colour" look="flip" before={<Drip seed="c" c="var(--background)" />} />,
+    contact: <Contact send="Send a swatch" d={d} title="Pick a colour" look="flip" before={<Drip seed="c" c="var(--background)" />} />,
   };
 
   return (

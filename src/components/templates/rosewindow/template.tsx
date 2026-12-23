@@ -4,7 +4,7 @@
 /** Rose Window: stained glass. A round window is built from the customer's name; light falls through onto the page. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -105,7 +105,13 @@ const CSS = `
 .rosewindow .sec-about .g{grid-template-columns:1fr}
 .rosewindow .ladder article{grid-template-columns:3.6rem minmax(0,1fr)}
 .rosewindow .ladder .xb{grid-column:2}
-}`;
+}
+/* testimonials */
+.rosewindow .sec-testimonials .items{gap:2.4rem;max-width:66rem;margin-inline:auto}
+.rosewindow .sec-testimonials .quote{background:var(--background);color:var(--text);--textSecondary:var(--textSecondary0,#d9cfe6);border-radius:50% 50% 0 0/38% 38% 0 0;padding:clamp(5rem,9vw,8rem) clamp(1.8rem,3.5vw,3.2rem) 2.4rem;box-shadow:inset 0 0 0 8px var(--background),inset 0 0 0 14px var(--primary),inset 0 0 0 20px var(--background),inset 0 0 0 23px var(--accent);align-content:center;min-height:27rem}
+.rosewindow .sec-testimonials .quote:nth-child(even){box-shadow:inset 0 0 0 8px var(--background),inset 0 0 0 14px var(--secondary),inset 0 0 0 20px var(--background),inset 0 0 0 23px var(--accent)}
+.rosewindow .sec-testimonials .stars{color:var(--accent)}
+@media(max-height:480px){.rosewindow .sec-hero{grid-template-columns:minmax(0,1fr) auto;padding-top:4.2rem;min-height:0}.rosewindow .rose{order:2;width:min(46vw,84vh);margin:0}}`;
 
 const Gem = ({ s, i }) => {
   const n = 6 + (i % 3) * 2;
@@ -123,7 +129,7 @@ export function RosewindowTemplateView({ portfolio, customization, previewViewpo
     hero: (
       <Sec id="hero" d={d}>
         <div className="light" aria-hidden="true" />
-        <div className="who"><h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
+        <div className="who"><h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<div className="row"><Resume d={d} className="cta" /><Available d={d} /></div></div>
         <div className="rose"><svg viewBox="-302 -302 604 604" className={merged.turning ? "spin" : ""} aria-hidden="true"><Rose seed={d.name} open={Boolean(d.avatar)} /></svg><Pic src={d.avatar} alt={d.name} eager /></div>
       </Sec>
     ),
@@ -135,7 +141,7 @@ export function RosewindowTemplateView({ portfolio, customization, previewViewpo
     about: hasAbout(d) ? <Sec id="about" d={d} title="The glazier"><div className="g"><Story d={d} />{d.photo ? <div className="arch"><Pic src={d.photo} alt="" /></div> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Lit from within"><div className="gems">{d.skills.map((s, i) => <div className="gem" key={i}><Gem s={s} i={i} /><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Years of light"><div className="ladder">{d.experience.map((x, i) => <article key={i} style={{ "--c": GLASS[i % 3], "--n": GLASS[(i + 1) % 3] }}><svg viewBox="-104 -104 208 208" aria-hidden="true"><circle r="102" fill="var(--lead)" stroke="var(--c)" strokeWidth="6" />{[0, 1, 2, 3].map((k) => <path key={k} d={wedge(k, 4, 10, 88)} fill={k % 2 ? "var(--c)" : "var(--n)"} stroke="var(--lead)" strokeWidth="9" />)}</svg><div><h3>{x.role}</h3><p>{x.company}</p><time>{span(x)}</time></div><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Write" look="wide" before={<svg className="band" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true"><Panes seed="band" w={1440} h={44} nx={26} ny={1} /></svg>} />,
+    contact: <Contact send="Send the letter" d={d} title="Write" look="wide" before={<svg className="band" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true"><Panes seed="band" w={1440} h={44} nx={26} ny={1} /></svg>} />,
   };
 
   return (

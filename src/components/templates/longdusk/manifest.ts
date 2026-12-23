@@ -1,5 +1,4 @@
 export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
-  "backgroundColor": "#F49A6A",
   "textColor": "#1A1236",
   "cardBackgroundColor": "#FFE9D6",
   "primaryColor": "#C8443F",
@@ -10,12 +9,6 @@ export const TEMPLATE_DEFAULT_CUSTOMIZATION = {
 };
 
 export const TEMPLATE_CUSTOMIZATION_FIELDS = [
-  {
-    "key": "backgroundColor",
-    "label": "Background",
-    "type": "color",
-    "group": "Colours"
-  },
   {
     "key": "textColor",
     "label": "Text",
@@ -71,7 +64,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "aegean",
     "name": "Aegean",
     "customization": {
-      "backgroundColor": "#F49A6A",
       "textColor": "#1A1236",
       "cardBackgroundColor": "#FFE9D6",
       "primaryColor": "#C8443F",
@@ -83,7 +75,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "alpine-glow",
     "name": "Alpine glow",
     "customization": {
-      "backgroundColor": "#E9A0B4",
       "textColor": "#101B3D",
       "cardBackgroundColor": "#FFE8EE",
       "primaryColor": "#B8416B",
@@ -95,7 +86,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "savannah",
     "name": "Savannah",
     "customization": {
-      "backgroundColor": "#F2A541",
       "textColor": "#2A1210",
       "cardBackgroundColor": "#FFEBC8",
       "primaryColor": "#B94419",
@@ -107,7 +97,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "fjord",
     "name": "Fjord",
     "customization": {
-      "backgroundColor": "#8FC1CF",
       "textColor": "#0B1B2E",
       "cardBackgroundColor": "#E4F4F8",
       "primaryColor": "#2A6B8F",
@@ -119,7 +108,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "lavender-hour",
     "name": "Lavender hour",
     "customization": {
-      "backgroundColor": "#C5A5E3",
       "textColor": "#1B1138",
       "cardBackgroundColor": "#F3EAFC",
       "primaryColor": "#7A3E9E",
@@ -131,7 +119,6 @@ export const TEMPLATE_COLOR_PRESETS = [
     "id": "ember",
     "name": "Ember",
     "customization": {
-      "backgroundColor": "#EF7F5A",
       "textColor": "#210B1C",
       "cardBackgroundColor": "#FFE2D3",
       "primaryColor": "#A82A3E",

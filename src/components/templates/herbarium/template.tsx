@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -149,7 +149,7 @@ export function HerbariumTemplateView({ portfolio, customization, previewViewpor
     ...listSections(d, { services: "What I offer", education: "Roots", credentials: "In bloom", testimonials: "Kind words", publications: "Leaves" }, { cta: "Plant this idea" }),
     hero: (
       <Sec id="hero" d={d}>
-        <h1 style={{ "--n": Math.max(11, d.name.length), "--w": Math.max(5, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+        <h1 style={{ "--n": Math.max(11, d.name.length), "--w": Math.max(5, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
         <p className="role">{d.headline}</p>
         {d.tagline ? <p>{d.tagline}</p> : null}
         <div className="row"><Resume d={d} className="cta" /><Available d={d} /></div>
@@ -172,7 +172,7 @@ export function HerbariumTemplateView({ portfolio, customization, previewViewpor
         </div>
       </Sec>
     ) : null,
-    contact: <Contact d={d} title="Say hello" look="flip" before={<Bed seed={`${d.name}end`} n={19} gap={0} tall={420} still={!merged.breeze} />} />,
+    contact: <Contact send="Send a seed" d={d} title="Say hello" look="flip" before={<Bed seed={`${d.name}end`} n={19} gap={0} tall={420} still={!merged.breeze} />} />,
   };
 
   return (

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, SvcItem, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -147,7 +147,7 @@ export function ArcanaTemplateView({ portfolio, customization, previewViewport }
     hero: (
       <Sec id="hero" d={d}>
         <svg className="halo" viewBox="-300 -300 600 600" aria-hidden="true"><g style={merged.slowSky ? undefined : { animation: "none" }} className="line" ><g style={{ stroke: "currentColor", strokeWidth: 1 }}><circle r="292" /><circle r="284" /><circle r="236" /><path d={spokes(120, 240, 282)} /><path d={rays(24, 200, 234)} /></g></g></svg>
-        <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+        <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
         <div className="card me"><div className="in"><p className="cn num">{d.profile.location || "0"}</p><div className="pic"><Pic src={d.avatar} alt={d.name} eager fallback={<Drawing i={0} />} /></div><p className="cn foot-n">{d.name}</p></div></div>
         <div className="right"><p className="role">{d.headline}</p>{d.tagline ? <p>{d.tagline}</p> : null}<Available d={d} /><Resume d={d} className="cta" /></div>
       </Sec>
@@ -165,7 +165,7 @@ export function ArcanaTemplateView({ portfolio, customization, previewViewport }
     ) : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="The path"><div className="wheel">{d.experience.map((x, i) => <article key={i}><div className="h"><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p></div><svg viewBox="-40 -30 80 200" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><path d="M0 34V400" stroke="currentColor" strokeDasharray="2 7" /><circle r="24" fill="var(--background)" stroke="currentColor" strokeWidth="1.5" /><path d="M8-15A16 16 0 1 0 8 15A12 12 0 1 1 8-15Z" fill="currentColor" transform={`rotate(${i * 60})`} /></svg><XpBits x={x} /></article>)}</div></Sec> : null,
     services: d.services.length ? <Sec id="services" d={d} title="Ask the deck"><div className="deck">{d.services.map((x, i) => <div className="leaf" key={i}><svg className="i" viewBox="-110 -110 220 220" aria-hidden="true"><g className="line">{ART[(i + 1) % 6]}</g></svg><SvcItem x={x} cta="Draw this card" /></div>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Knock three times" look="center" />,
+    contact: <Contact send="Seal and send" d={d} title="Knock three times" look="center" />,
   };
 
   return (

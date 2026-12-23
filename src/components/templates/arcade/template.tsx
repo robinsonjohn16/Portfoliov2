@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -116,7 +116,15 @@ const CSS = `
 .arcade .stairs article{padding:0 0 1.4rem}
 .arcade .sec-hero{min-height:100svh}
 }
-@media(max-height:480px){.arcade .sec-hero{min-height:42rem}.arcade .blocks{display:none}}`;
+@media(max-height:480px){.arcade .sec-hero{min-height:42rem}.arcade .blocks{display:none}}
+/* testimonials */
+.arcade .sec-testimonials .items{gap:3rem 2.6rem;padding:.5rem}
+.arcade .sec-testimonials .quote{background:#fff;color:#14121f;--textSecondary:#3d3856;padding:1.6rem;position:relative;box-shadow:0 -6px 0 var(--accent),0 6px 0 var(--accent),-6px 0 0 var(--accent),6px 0 0 var(--accent)}
+.arcade .sec-testimonials .quote::after{content:"";position:absolute;right:1.2rem;bottom:1.1rem;border:10px solid transparent;border-top:12px solid var(--primary);border-bottom:0}
+.arcade .sec-testimonials .stars{color:var(--primary)}
+.arcade :is(.copy p,.pb-text,.xb p,.xb li,.svc-text,.edu-text,.pub-text,.cred-text,.pb-case p,.sec-testimonials blockquote){font-family:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:1.02rem;line-height:1.6;letter-spacing:-.01em}
+.arcade .sec-testimonials blockquote{font-size:clamp(1.15rem,1.6vw,1.4rem)}
+.arcade .cta,.arcade .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 92%,#000)}`;
 
 const hills = (seed, w, h) => {
   const rnd = seeded(seed);
@@ -153,7 +161,7 @@ export function ArcadeTemplateView({ portfolio, customization, previewViewport }
     hero: (
       <Sec id="hero" d={d}>
         <div className="title">
-          <h1 style={{ "--n": Math.max(8, d.name.length), "--w": Math.max(6, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(8, d.name.length), "--w": Math.max(6, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
           <p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <Resume d={d} className="cta" /><Available d={d} />
@@ -174,7 +182,7 @@ export function ArcadeTemplateView({ portfolio, customization, previewViewport }
     about: hasAbout(d) ? <Sec id="about" d={d} title="Player one"><div className="dialog"><Pic src={d.photo} alt="" fallback={<Sprite rows={HERO} size={12} />} /><Story d={d} /></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Stats"><div className="stats">{d.skills.map((s, i) => <div className="stat" key={i}><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /><span className="hearts" aria-hidden="true">{Array.from({ length: 8 }, (_, n) => <Sprite key={n} rows={HEART} size={4} className={strength(s) * 8 > n + 0.4 ? "on" : ""} />)}</span></div>)}</div></Sec> : null,
     experience: jobs.length ? <Sec id="experience" d={d} title="Save points"><div className="stairs">{jobs.map((x, i) => <article key={i} style={{ "--i": Math.min(i, 4) }}><Sprite rows={i === jobs.length - 1 ? FLAG : COIN} size={6} /><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Insert coin" look="flip" before={<Sprite rows={TROPHY} size={8} />} />,
+    contact: <Contact send="Press start" d={d} title="Insert coin" look="flip" before={<Sprite rows={TROPHY} size={8} />} />,
   };
 
   return (

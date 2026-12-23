@@ -13,7 +13,8 @@ export const KIT_CSS = `
 .tk :where(a,button,summary,input,textarea,select):focus-visible{outline:3px solid var(--primary);outline-offset:3px}
 .tk section[id]{scroll-margin-top:80px;position:relative}
 .tk .nav{display:flex;align-items:center;gap:1.5rem}
-.tk .brand{display:inline-flex;align-items:center;gap:.6rem;min-height:44px;line-height:1.1}
+.tk .brand{display:inline-flex;align-items:center;gap:.6rem;min-height:44px;line-height:1.1;min-width:0}
+.tk .brand>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:.25em}
 .tk .brand-mark{height:26px;width:auto;max-width:90px;object-fit:contain}
 .tk .nav-links{display:flex;gap:1.4rem;margin-left:auto}
 .tk .nav-links a{padding:.6rem 0;white-space:nowrap}
@@ -23,7 +24,7 @@ export const KIT_CSS = `
 .tk .nav-panel{position:fixed;inset:0;z-index:90;background:var(--background);color:var(--text);padding:1.25rem;overflow:auto;display:flex;flex-direction:column}
 .tk .nav-close{align-self:flex-end;min-height:44px;padding:0 .6rem}
 .tk .nav-list{margin:auto 0;display:grid;gap:.35rem;justify-items:start;font-size:clamp(1.6rem,7vw,2.6rem);line-height:1.2}
-.tk .nav-list a{padding:.25rem 0}
+.tk .nav-list a{padding:.25rem 0;min-height:44px}
 .tk .nav-list .cta{margin-top:1.2rem;font-size:1.05rem;padding:.8rem 1.3rem}
 @media(max-width:900px){.tk .nav .nav-links,.tk .nav .nav-cta{display:none}.tk .nav-btn{display:inline-block;margin-left:auto}}
 .tk .cover{display:block;position:relative;overflow:hidden;width:100%}
@@ -41,6 +42,8 @@ export const KIT_CSS = `
 .tk .pb-feat{font-weight:700}
 .tk .pb-links{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem}
 .tk .pb-links a,.tk .cred-link{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;text-decoration-color:var(--primary);padding:.35rem 0;font-weight:600}
+.tk .pb-links a,.tk .cred-link,.tk .svc-cta{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:900px){.tk .reach a,.tk :is(h3,td) a{display:inline-flex;align-items:center;min-height:44px}}
 .tk .pb-case summary{cursor:pointer;padding:.3rem 0}
 .tk .pb-case p{white-space:pre-line;margin-top:.5rem}
 .tk .xb{display:grid;gap:.6rem}

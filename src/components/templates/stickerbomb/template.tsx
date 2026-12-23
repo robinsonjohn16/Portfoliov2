@@ -5,7 +5,7 @@
 import { useState } from "react";
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -107,7 +107,12 @@ const CSS = `
 .stickerbomb .hello .g{grid-template-columns:minmax(0,1fr)}
 .stickerbomb .sheet .sn{font-size:min(calc(1.15rem + var(--s)*var(--s)*2.500rem),10vw)}.stickerbomb .sheet>div{max-width:100%}
 .stickerbomb .strew{display:none}
-}`;
+}
+/* testimonials */
+.stickerbomb .sec-testimonials .items{gap:2.4rem 3rem;padding:1rem .5rem}
+.stickerbomb .sec-testimonials .quote{background:var(--secondary);color:#fff;--textSecondary:#fff;border:9px solid #fff;border-radius:2.6rem 2.6rem 2.6rem .5rem;padding:1.7rem 1.8rem;rotate:-1.8deg;filter:drop-shadow(0 6px 5px rgba(20,10,40,.32))}
+.stickerbomb .sec-testimonials .quote:nth-child(even){background:var(--primary);border-radius:2.6rem 2.6rem .5rem 2.6rem;rotate:1.5deg;margin-top:2rem}
+.stickerbomb .sec-testimonials .stars{color:#fff}`;
 
 const SPOTS = [["star", "2vw", "19%", "9vw", -12], ["smile", "11vw", "12%", "11vw", 10], ["bolt", "28vw", "8%", "8vw", 14], ["cherry", "76vw", "17%", "11vw", -8], ["burst", "88vw", "14%", "10vw", 12], ["drip", "87vw", "43%", "10vw", 9], ["eye", "1.500vw", "42%", "12vw", 12], ["mush", "79vw", "68%", "13vw", 11], ["rainbow", "28vw", "80%", "12vw", -7], ["heart", "62vw", "80%", "10vw", -11]];
 
@@ -132,7 +137,7 @@ export function StickerbombTemplateView({ portfolio, customization, previewViewp
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();
-  const parts = d.name.split(/\s+/).filter(Boolean);
+  const parts = words(d.name);
   const cols = [["var(--primary)", "#fff"], ["var(--accent)", "var(--ink)"], ["var(--secondary)", "#fff"], ["var(--pop)", "var(--ink)"]];
   const pic = d.about.aboutImage && d.about.aboutImage !== d.avatar;
 
@@ -149,7 +154,7 @@ export function StickerbombTemplateView({ portfolio, customization, previewViewp
     about: hasAbout(d) ? <Sec id="about" d={d}><div className="hello"><p className="sn">{d.raw.sectionTitles?.about || "Hello, I'm"}</p><div className={`g ${pic ? "" : "one"}`}><Story d={d} />{pic ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="The full sheet"><div className="sheet">{d.skills.map((s, i) => <div key={i} style={{ "--s": strength(s), "--c": cols[i % 4][0], "--ci": cols[i % 4][1], "--r": `${[-4, 3, -2, 5, -3, 2][i % 6]}deg` }}><span className="sn">{s.name}</span><small>{s.category}</small><Level s={s} bar={false} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Where I stuck"><div className="strip">{d.experience.map((x, i) => <article key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Swap stickers?" look="flip" before={<Sticker kind="smile" className="strew" style={{ right: "-6vw", bottom: "-8vw", rotate: "-14deg" }} />} />,
+    contact: <Contact send="Stick it in the post" d={d} title="Swap stickers?" look="flip" before={<Sticker kind="smile" className="strew" style={{ right: "-6vw", bottom: "-8vw", rotate: "-14deg" }} />} />,
   };
 
   return (

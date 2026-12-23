@@ -4,7 +4,7 @@
 /** Pole Position: a race car livery. Stripes sweep across the page and a drawn car crosses the start line. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -86,7 +86,16 @@ const CSS = `
 .poleposition .sec-about::before{opacity:0}
 .poleposition .sec-about .g{max-width:none}
 .poleposition .ph{position:relative;right:auto;top:auto;translate:none;width:88%;margin:2rem auto 0}
-}`;
+}
+/* testimonials */
+.poleposition .sec-testimonials .items{grid-template-columns:minmax(0,1fr);gap:1.1rem}
+.poleposition .sec-testimonials .quote{background:var(--background);color:var(--text);--textSecondary:var(--text);width:min(100%,62rem);padding:1.7rem clamp(2rem,6vw,6rem);clip-path:polygon(2.6rem 0,100% 0,calc(100% - 2.6rem) 100%,0 100%);border-top:8px solid var(--primary)}
+.poleposition .sec-testimonials .quote:nth-child(even){margin-left:auto;border-color:var(--accent)}
+.poleposition .sec-testimonials .stars{color:var(--primary)}
+.poleposition .sec-testimonials blockquote{font-size:clamp(1.4rem,2.6vw,2.3rem);line-height:1.12}
+@media(max-width:800px){.poleposition .sec-testimonials .quote{padding-inline:2.6rem 2.8rem;clip-path:polygon(1.4rem 0,100% 0,calc(100% - 1.4rem) 100%,0 100%)}}
+/* contact form */
+.poleposition .sec-contact .form{background:var(--background);color:var(--text);--formText:var(--text);--formMuted:var(--text);--cardBackground:#fff;--cardBorder:var(--text);padding:3.4rem clamp(1.6rem,4vw,3.6rem) 2.4rem;background-image:conic-gradient(#111 25%,#fff 0 50%,#111 0 75%,#fff 0);background-size:28px 28px;background-repeat:repeat-x;clip-path:polygon(0 0,100% 0,100% calc(100% - 2.6rem),calc(100% - 2.6rem) 100%,0 100%)}`;
 
 /** Side view of an original endurance car. `no` is the start number on the door. */
 const Car = ({ no }) => (
@@ -116,7 +125,7 @@ export function PolepositionTemplateView({ portfolio, customization, previewView
     hero: (
       <Sec id="hero" d={d}>
         <Sweep />
-        <div className="ttl"><h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1><div className="bar"><p className="role">{d.headline}{d.tagline ? <><br /><span style={{ fontWeight: 500, fontSize: ".72em" }}>{d.tagline}</span></> : null}</p><Resume d={d} className="cta" /></div></div>
+        <div className="ttl"><h1 style={{ "--n": Math.max(9, d.name.length), "--w": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1><div className="bar"><p className="role">{d.headline}{d.tagline ? <><br /><span style={{ fontWeight: 500, fontSize: ".72em" }}>{d.tagline}</span></> : null}</p><Resume d={d} className="cta" /></div></div>
         {d.avatar || d.profile.availability ? <div className="pilot"><Pic src={d.avatar} alt={d.name} eager /><Available d={d} /></div> : null}
         <svg className="car" viewBox="0 0 1200 370" aria-hidden="true"><g className={merged.driveIn ? "in" : ""}><Car no={no} /></g></svg>
       </Sec>
@@ -125,7 +134,7 @@ export function PolepositionTemplateView({ portfolio, customization, previewView
     about: hasAbout(d) ? <Sec id="about" d={d} title="In the cockpit"><div className="g"><Story d={d} /></div>{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <div className="ph"><Pic src={d.about.aboutImage} alt="" /></div> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Rev counter"><div className="dials">{d.skills.map((s, i) => { const v = strength(s); const at = (t, r) => { const a = Math.PI * (0.85 + t * 1.3); return `${r1(Math.cos(a) * r)} ${r1(Math.sin(a) * r)}`; }; return <div className="dial" key={i}><svg viewBox="-110 -106 220 176" aria-hidden="true"><path d={`M${at(0, 92)}A92 92 0 0 1 ${at(0.8, 92)}`} fill="none" stroke="var(--text)" strokeWidth="13" /><path d={`M${at(0.82, 92)}A92 92 0 0 1 ${at(1, 92)}`} fill="none" stroke="var(--primary)" strokeWidth="13" />{Array.from({ length: 9 }, (_, k) => <path key={k} d={`M${at(k / 8, 80)}L${at(k / 8, 64)}`} stroke={k > 6 ? "var(--primary)" : "var(--text)"} strokeWidth="5" />)}<path d={`M${at(v, 78)}L${at(v - 0.36, 9)}L${at(v + 0.36, 9)}Z`} fill="var(--primary)" /><circle r="13" fill="var(--text)" /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Lap times"><div className="laps">{d.experience.map((x, i) => <article className="lap" key={i}><div><h3>{x.role}</h3><p>{x.company}</p></div><time>{span(x)}</time><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Box, box" look="wide" before={<Sweep flat />} />,
+    contact: <Contact send="Send it flat out" d={d} title="Box, box" look="wide" before={<Sweep flat />} />,
   };
 
   return (

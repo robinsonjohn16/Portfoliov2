@@ -4,7 +4,7 @@
 /** Vinyl: a 1970s record shop. The stripes run into the record, projects are sleeves, jobs are a track list. */
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach, Resume,
-  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, span, strength, usePortfolio, useViewer,
+  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, span, strength, usePortfolio, useViewer, Contact, canContact, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -99,7 +99,21 @@ const CSS = `
 .vinyl .rec:nth-child(even) .lp{translate:27% 0}
 .vinyl .sec-projects{overflow:hidden}
 .vinyl .slot{height:9rem}
-}`;
+}
+/* testimonials */
+.vinyl .sec-testimonials .items{grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:3rem clamp(3rem,9vw,9rem);padding-right:clamp(2.5rem,7vw,7rem)}
+.vinyl .sec-testimonials .quote{position:relative;background:var(--cardBackground);color:var(--background);--textSecondary:var(--background);padding:clamp(1.6rem,3vw,2.6rem);min-height:19rem;align-content:space-between}
+.vinyl .sec-testimonials .quote::before{content:"";position:absolute;z-index:-1;top:4%;right:-19%;height:92%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--primary) 0 16%,transparent 16.5%),repeating-radial-gradient(circle,#0c0806 0 3px,#57483d 3px 4px);box-shadow:0 0 0 2px #6b5a4c}
+.vinyl .sec-testimonials .stars{color:currentColor}
+.vinyl .sec-testimonials .quote:nth-child(even){background:var(--accent)}
+.vinyl .sec-testimonials{z-index:0}
+.vinyl .sec-testimonials blockquote{font-family:var(--display),"Shrikhand",serif;font-size:clamp(1.5rem,2.3vw,2.1rem);line-height:1.15}
+.vinyl .sec-experience{background:color-mix(in srgb,var(--primary) 80%,#000)}
+@media(max-height:480px){.vinyl .sec-hero{padding-top:4.5rem;min-height:0;align-items:end}.vinyl h1{font-size:min(13vw,34vh,calc(80vw/var(--n)))}}
+@media(max-height:480px){.vinyl .sec-hero{padding-top:5.5rem}.vinyl .stage path{opacity:.35}.vinyl h1{font-size:min(9vw,21vh)}}
+.vinyl .form form button[type=submit]{background-color:color-mix(in srgb,var(--primary) 82%,#000)}
+/* contact form */
+.vinyl .sec-contact .form{color:var(--background);--formText:var(--background);--formMuted:var(--background);--cardBackground:#fff;--cardBorder:var(--background);padding:4.6rem clamp(1.4rem,3vw,2.6rem) 2rem;background:linear-gradient(var(--primary) 0 25%,var(--accent) 25% 50%,var(--secondary) 50% 75%,#fff0 75%) 0 0/100% 3.2rem no-repeat,#ffe9c9}`;
 
 const Art = ({ i }) => (
   <svg className="art" viewBox="0 0 400 400" aria-hidden="true">
@@ -122,7 +136,7 @@ export function VinylTemplateView({ portfolio, customization, previewViewport }:
         </svg>
         <div className={`disc ${merged.spin ? "" : "still"}`} aria-hidden="true"><div className="lab"><Pic src={d.avatar} eager /></div></div>
         <div className="intro">
-          <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+          <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
           <p className="role">{d.headline}</p>
           {d.tagline ? <p>{d.tagline}</p> : null}
           <div className="row"><Resume d={d} className="cta" /><Available d={d} /></div>
@@ -168,9 +182,9 @@ export function VinylTemplateView({ portfolio, customization, previewViewport }:
     credentials: credits(d).length ? <Sec id="credentials" className="mini" d={d} title="Gold discs"><div className="row">{credits(d).map((c, i) => <CredItem key={i} c={c} />)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="Fan mail"><div className="row">{d.testimonials.map((x, i) => <Quote key={i} x={x} />)}</div></Sec> : null,
     publications: d.publications.length ? <Sec id="publications" className="mini" d={d} title="Press"><div className="row">{d.publications.map((x, i) => <PubItem key={i} x={x} />)}</div></Sec> : null,
-    contact: (
+    contact: !canContact(d) ? <Contact d={d} /> : (
       <Sec id="contact" d={d} title="Request line">
-        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} send="Send the request" /></div>
         <Foot d={d} />
       </Sec>
     ),

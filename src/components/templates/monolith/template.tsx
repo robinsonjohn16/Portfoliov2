@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach,
-  Resume, Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, fitWords, span, strength, usePortfolio, useViewer, words,
+  Resume, Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, fitWords, span, strength, usePortfolio, useViewer, words, Contact, canContact,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -84,7 +84,16 @@ const CSS = `
 .monolith .sec-hero{min-height:88svh}
 .monolith h1 span+span{text-align:left}
 .monolith .pillar{flex-basis:28%}
-}`;
+}
+/* testimonials */
+.monolith .sec-testimonials .items{grid-template-columns:minmax(0,1fr);gap:clamp(2.5rem,5vw,4.5rem)}
+.monolith .sec-testimonials .quote{border:0;padding:0;gap:1.2rem;max-width:62rem}
+.monolith .sec-testimonials .quote:nth-child(even){margin-left:auto;text-align:right;justify-items:end}
+.monolith .sec-testimonials blockquote{font-family:var(--display),"Archivo",sans-serif;font-stretch:115%;font-weight:800;font-size:clamp(1.7rem,3.9vw,3.5rem);line-height:1.04;letter-spacing:-.03em;text-wrap:balance}
+@media(max-width:800px){.monolith .sec-hero{min-height:0;padding-top:5.6rem}.monolith h1{padding-block:clamp(1.5rem,9svh,5rem) 2.5rem}.monolith .pillar{flex:0 0 calc(50% - .5rem);max-width:none}}
+.monolith .sec-services{background-color:color-mix(in srgb,var(--secondary) 86%,#000)}
+/* contact form */
+.monolith .sec-contact .form{background:color-mix(in srgb,var(--background),#fff 8%);color:#1d1c1a;--formText:#1d1c1a;--formMuted:#1d1c1a;--cardBackground:#ffffffb0;--cardBorder:#1d1c1a;padding:clamp(1.5rem,3vw,2.6rem);box-shadow:1px 1px 0 #000,2px 2px 0 #0b0b0a,4px 4px 0 #0b0b0a,6px 6px 0 #0b0b0a,8px 8px 0 #0b0b0a,10px 10px 0 #0b0b0a,12px 12px 0 #0b0b0a,14px 14px 0 #0b0b0a,16px 16px 0 #0b0b0a}`;
 
 export function MonolithTemplateView({ portfolio, customization, previewViewport }: any) {
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
@@ -152,9 +161,9 @@ export function MonolithTemplateView({ portfolio, customization, previewViewport
     credentials: credits(d).length ? <Sec id="credentials" className="mini" d={d} title="Recognition"><div className="walls">{credits(d).map((c, i) => <CredItem key={i} c={c} />)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="Echo"><div className="walls">{d.testimonials.map((x, i) => <Quote key={i} x={x} />)}</div></Sec> : null,
     publications: d.publications.length ? <Sec id="publications" className="mini" d={d} title="In print"><div className="walls">{d.publications.map((x, i) => <PubItem key={i} x={x} />)}</div></Sec> : null,
-    contact: (
+    contact: !canContact(d) ? <Contact d={d} /> : (
       <Sec id="contact" d={d} title="Contact">
-        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} send="Send it" /></div>
         <Foot d={d} />
         <p className="giant" aria-hidden="true" style={fitWords(d.name, { w: 92, ratio: 0.8, h: 70, stack: false })}>{d.name}</p>
       </Sec>

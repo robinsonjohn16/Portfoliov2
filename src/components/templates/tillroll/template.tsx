@@ -4,7 +4,7 @@
 /** Till Roll: the name stays fixed on the counter while one long printed receipt scrolls past it. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, r1, seeded, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -86,7 +86,7 @@ export function TillrollTemplateView({ portfolio, customization, previewViewport
   const merged = { ...TEMPLATE_DEFAULT_CUSTOMIZATION, ...customization };
   const d = usePortfolio(portfolio);
   const view = useViewer();
-  const parts = d.name.split(/\s+/).filter(Boolean);
+  const parts = words(d.name);
 
   const map = {
     ...listSections(d, { services: "Price list", education: "Paid in study", credentials: "Bonus points", testimonials: "Customer notes", publications: "In print" }, { cta: "Add to order" }),
@@ -100,7 +100,7 @@ export function TillrollTemplateView({ portfolio, customization, previewViewport
     about: hasAbout(d) ? <Sec id="about" d={d} title="Served by"><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <div className="item" style={{ paddingTop: "1.4rem", paddingBottom: 0 }}><div className="cover" style={{ position: "relative", overflow: "hidden" }}><Pic src={d.about.aboutImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div></div> : null}</Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="In stock"><div className="codes">{d.skills.map((s, i) => <div className="code" key={i} style={{ "--s": strength(s) }}><div><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div><Bars seed={s.name} n={Math.round(8 + strength(s) * 44)} /></div>)}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Order history">{d.experience.map((x, i) => <article className="job" key={i}><div className="ln"><h3>{x.role}</h3><b>{span(x)}</b></div><p>{x.company}</p><XpBits x={x} /></article>)}</Sec> : null,
-    contact: <Contact d={d} title="Thank you" />,
+    contact: <Contact send="Print and send" d={d} title="Thank you" />,
   };
 
   return (

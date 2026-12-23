@@ -4,7 +4,7 @@
 /** Matchbox: every block is a printed matchbox label. Trays slide open, skills are matches in a row. */
 import {
   Available, Cover, CredItem, EduItem, Foot, Form, Highlights, Languages, Level, Nav, Pic, ProjectBits, PubItem, Quote, Reach, Resume,
-  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, r1, span, strength, usePortfolio, useViewer,
+  Sec, Sections, Shell, Socials, SvcItem, XpBits, Years, colorVars, credits, r1, span, strength, usePortfolio, useViewer, Contact, canContact, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -106,7 +106,11 @@ const CSS = `
 .matchbox h1{font-size:min(clamp(3rem,17vw,6rem),calc(140vw/var(--n)));text-shadow:-1px -1px 0 var(--cardBackground),1px -1px 0 var(--cardBackground),-1px 1px 0 var(--cardBackground),1px 1px 0 var(--cardBackground),4px 4px 0 var(--text)}
 .matchbox .boxes,.matchbox .sec-about .g,.matchbox .job{grid-template-columns:1fr}
 .matchbox .stick{flex-basis:26%}
-}`;
+}
+.matchbox .stick small{color:inherit}
+.matchbox .cta{min-height:44px}
+/* contact form */
+.matchbox .sec-contact .form{background:var(--cardBackground);color:var(--text);--formText:var(--text);--formMuted:var(--text);--cardBackground:#fff;--cardBorder:var(--text);padding:clamp(1.5rem,3vw,2.6rem);border:4px solid var(--primary);outline:3px solid var(--accent);outline-offset:6px;margin:9px}`;
 
 const Motif = ({ n }) => (
   <svg className="motif" viewBox="-150 -100 300 200" preserveAspectRatio="xMidYMid slice">
@@ -140,7 +144,7 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
         <div className="label">
           {merged.sunRays ? <svg className="rays" viewBox="-720 -420 1440 840" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d={RAYS} fill="var(--cardBackground)" opacity=".75" /></svg> : null}
           <div className="lab-in">
-            <h1 style={{ "--n": Math.max(4, ...d.name.split(/\s+/).map((w) => w.length)) }}>{d.name}</h1>
+            <h1 style={{ "--n": Math.max(4, ...words(d.name).map((w) => w.length)) }}>{d.name}</h1>
             <div className="side"><p className="disp">{d.headline}</p></div>
             <div className="medal">
               <svg viewBox="-100 -100 200 200" aria-hidden="true">
@@ -199,9 +203,9 @@ export function MatchboxTemplateView({ portfolio, customization, previewViewport
     credentials: credits(d).length ? <Sec id="credentials" className="mini" d={d} title="Marks of quality"><div className="packs">{credits(d).map((c, i) => <CredItem key={i} c={c} />)}</div></Sec> : null,
     testimonials: d.testimonials.length ? <Sec id="testimonials" d={d} title="Warm words"><div className="packs">{d.testimonials.map((x, i) => <Quote key={i} x={x} />)}</div></Sec> : null,
     publications: d.publications.length ? <Sec id="publications" className="mini" d={d} title="In print"><div className="packs">{d.publications.map((x, i) => <PubItem key={i} x={x} />)}</div></Sec> : null,
-    contact: (
+    contact: !canContact(d) ? <Contact d={d} /> : (
       <Sec id="contact" d={d} title="Strike here">
-        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+        <div className="g"><div><Reach d={d} /><Socials d={d} /></div><Form d={d} send="Strike up a chat" /></div>
         <Foot d={d} />
       </Sec>
     ),

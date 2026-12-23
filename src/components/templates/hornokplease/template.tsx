@@ -4,7 +4,7 @@
 /** Horn OK Please: a painted Indian truck. Loud lettering, lotus borders and tailgates for projects. */
 import {
   Available, Contact, Cover, Level, Nav, Pic, ProjectBits, Resume, Sec, Sections, Shell, Story, XpBits,
-  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer,
+  displayVars, hasAbout, listSections, span, strength, usePortfolio, useViewer, words,
 } from "@/components/template-kit";
 import { TEMPLATE_DEFAULT_CUSTOMIZATION } from "./manifest";
 
@@ -103,7 +103,8 @@ const CSS = `
 .hornokplease .face{width:8.5rem;margin:1.5rem}
 .hornokplease .lamp{width:30px;height:30px;border-width:3px}
 .hornokplease .convoy,.hornokplease .sec-about .g.two{grid-template-columns:minmax(0,1fr)}
-}`;
+}
+@media(max-width:520px){.hornokplease .bumper{grid-template-columns:auto minmax(0,1fr) auto;flex-wrap:wrap;row-gap:.2rem}.hornokplease .bumper .pt{flex:1 1 0;min-width:0}.hornokplease .bumper .avail{order:9;flex:1 0 100%;grid-column:1/-1;text-align:center}}`;
 
 const Art = ({ i }) => <svg viewBox="-200 -112 400 225" preserveAspectRatio="xMidYMid slice"><rect x="-200" y="-112" width="400" height="225" fill={["var(--accent)", "#fff"][i % 2]} />{Array.from({ length: 24 }, (_, n) => <path key={n} d="M0 0L-26-300H26Z" transform={`translate(0 40) rotate(${n * 15})`} fill={n % 2 ? "transparent" : "color-mix(in srgb,var(--primary) 32%,#fff)"} />)}<Lotus y={52} s={1.55} a={["var(--primary)", "var(--blue)", "var(--secondary)"][i % 3]} /><Lotus x={-150} y={80} s={0.6} /><Lotus x={150} y={80} s={0.6} /></svg>;
 
@@ -112,7 +113,7 @@ export function HornokpleaseTemplateView({ portfolio, customization, previewView
   const d = usePortfolio(portfolio);
   const view = useViewer();
   const trim = enc(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='46'><rect width='60' height='46' fill='${merged.accentColor}'/><path d='M0 46L15 0H45L60 46Z' fill='${merged.secondaryColor}'/><circle cx='30' cy='24' r='13' fill='#fff'/><circle cx='30' cy='24' r='7' fill='${merged.primaryColor}'/><circle cx='0' cy='23' r='7' fill='#fff'/><circle cx='60' cy='23' r='7' fill='#fff'/></svg>`);
-  const longest = Math.max(4, ...d.name.split(/\s+/).map((w) => w.length));
+  const longest = Math.max(4, ...words(d.name).map((w) => w.length));
 
   const map = {
     ...listSections(d, { services: "Goods carrier", education: "First gear", credentials: "National permit", testimonials: "Honk if you agree", publications: "Road stories" }, { cta: "Book this" }),
@@ -121,7 +122,7 @@ export function HornokpleaseTemplateView({ portfolio, customization, previewView
         <div className="trim" aria-hidden="true" />
         <div className="body">
           <div className="bird"><Peacock /></div>
-          <div className="mid"><h1 style={{ "--n": longest }}>{d.name.split(/\s+/).map((w, i) => <span key={i}>{w} </span>)}</h1>{d.avatar ? <div className="face"><Pic src={d.avatar} alt={d.name} eager /></div> : null}<p className="plate">{d.headline}</p><Resume d={d} className="cta" /></div>
+          <div className="mid"><h1 style={{ "--n": longest }}>{words(d.name).map((w, i) => <span key={i}>{w} </span>)}</h1>{d.avatar ? <div className="face"><Pic src={d.avatar} alt={d.name} eager /></div> : null}<p className="plate">{d.headline}</p><Resume d={d} className="cta" /></div>
           <div className="bird"><Peacock flip /></div>
         </div>
         <div className="trim" aria-hidden="true" />
@@ -132,7 +133,7 @@ export function HornokpleaseTemplateView({ portfolio, customization, previewView
     about: hasAbout(d) ? <Sec id="about" d={d} title="At the wheel"><div className={d.about.aboutImage && d.about.aboutImage !== d.avatar ? "g two" : "g"}><Story d={d} />{d.about.aboutImage && d.about.aboutImage !== d.avatar ? <Pic src={d.about.aboutImage} alt="" /> : null}</div></Sec> : null,
     skills: d.skills.length ? <Sec id="skills" d={d} title="Full load"><div className="tins">{d.skills.map((s, i) => { const n = Math.max(3, Math.round(strength(s) * 12)); const c = ["var(--primary)", "var(--blue)", "var(--secondary)"][i % 3]; return <div className="tin" key={i}><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="96" fill="var(--accent)" stroke="var(--ink)" strokeWidth="5" />{Array.from({ length: 12 }, (_, k) => <path key={k} d="M0-28C-18-44-14-74 0-86C14-74 18-44 0-28Z" transform={`rotate(${k * 30})`} fill={k < n ? c : "#fff"} opacity={k < n ? 1 : 0.55} stroke="var(--ink)" strokeWidth="3" />)}<circle r="26" fill="#fff" stroke="var(--ink)" strokeWidth="4" /><circle r="12" fill={c} /></svg><b>{s.name}</b><small>{s.category}</small><Level s={s} bar={false} /></div>; })}</div></Sec> : null,
     experience: d.experience.length ? <Sec id="experience" d={d} title="Milestones"><div className="stones">{d.experience.map((x, i) => <article className="stone" key={i}><time>{span(x)}</time><h3>{x.role}</h3><p>{x.company}</p><XpBits x={x} /></article>)}</div></Sec> : null,
-    contact: <Contact d={d} title="Horn please" look="center" />,
+    contact: <Contact send="Send it down the road" d={d} title="Horn please" look="center" />,
   };
 
   return (

@@ -1,11 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
-/** Sample pages show invented people, so their contact form explains itself and sends nothing. */
+const BAR = { position: "fixed", bottom: 12, left: "50%", transform: "translateX(-50%)", zIndex: 80, display: "flex", padding: 4, borderRadius: 999, background: "#111", color: "#fff", font: "600 15px/1 system-ui, sans-serif", whiteSpace: "nowrap", boxShadow: "0 4px 18px rgba(0,0,0,.35)" };
+const LINK = { display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 1.1rem", borderRadius: 999, color: "inherit", textDecoration: "none" };
+
+/** Sample pages show invented people: the form sends nothing, and a small bar leads back to the app. */
 export default function SampleGuard({ children }) {
   const [note, setNote] = useState(false);
   const stop = (e) => {
+    // Every sample field is required. While one is empty, the form shows its own message and sends nothing.
+    if ([...e.target.querySelectorAll("input,textarea")].some((el) => !el.value)) return;
     e.preventDefault();
     e.stopPropagation();
     setNote(true);
@@ -13,9 +19,13 @@ export default function SampleGuard({ children }) {
   return (
     <div onSubmitCapture={stop}>
       {children}
+      <nav aria-label="Template" style={BAR}>
+        <Link href="/templates" style={LINK}>All templates</Link>
+        <Link href="/builder" style={{ ...LINK, background: "#fff", color: "#111" }}>Use this template</Link>
+      </nav>
       <div role="status" aria-live="polite">
         {note ? (
-          <p style={{ position: "fixed", inset: "auto 1rem 1rem", zIndex: 95, margin: "0 auto", maxWidth: "26rem", padding: "1rem 1.2rem", background: "#111", color: "#fff", font: "500 1rem/1.4 system-ui, sans-serif", display: "flex", gap: "1rem", alignItems: "center", justifyContent: "space-between" }}>
+          <p style={{ position: "fixed", inset: "auto 1rem 76px", zIndex: 95, margin: "0 auto", maxWidth: "26rem", padding: "1rem 1.2rem", background: "#111", color: "#fff", font: "500 1rem/1.4 system-ui, sans-serif", display: "flex", gap: "1rem", alignItems: "center", justifyContent: "space-between" }}>
             This is a sample page, so the message was not sent.
             <button type="button" onClick={() => setNote(false)} style={{ minHeight: 44, padding: "0 .6rem", color: "inherit", background: "none", border: 0, font: "inherit", textDecoration: "underline", cursor: "pointer" }}>Close</button>
           </p>

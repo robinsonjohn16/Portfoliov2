@@ -118,7 +118,7 @@ function useNameFit() {
     };
     set(0, "normal");
     let px = parseFloat(getComputedStyle(h1).fontSize);
-    for (let i = 0; i < 40 && px > 20 && spills(); i++) set((px = Math.floor(px * 95) / 100), "normal");
+    for (let i = 0; i < 40 && px > 26 && spills(); i++) set((px = Math.floor(px * 95) / 100), "normal");
     if (spills()) set(px, "anywhere");
   }, [id]);
   useIsoLayoutEffect(fit);
@@ -531,9 +531,10 @@ export function Reach({ d }) {
     </address>
   );
 }
-export function Form({ d }) {
+/** `send` names the button in the template's own voice. */
+export function Form({ d, send }) {
   if (!d.contactForm?.isEnabled || !d.contactForm?.fields?.length) return null;
-  return <div className="form"><ContactFormRenderer portfolioId={d.id} contactForm={d.contactForm} /></div>;
+  return <div className="form"><ContactFormRenderer portfolioId={d.id} contactForm={d.contactForm} submitLabel={send} /></div>;
 }
 export const Foot = ({ d }) => <footer className="foot">© {new Date().getFullYear()} {d.name}</footer>;
 
@@ -552,12 +553,13 @@ export const r1 = (n) => Math.round(n * 10) / 10;
 
 /** Font size that lets the longest word fill `w` percent of the screen, capped by height. */
 export function fitWords(text, { w = 92, ratio = 0.62, h = 60, stack = true, max = 40 } = {}) {
-  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-  const longest = stack ? Math.max(3, ...words.map((x) => x.length)) : Math.max(4, String(text || "").length);
-  const lines = stack ? Math.max(1, words.length) : 1;
+  const parts = words(text);
+  const longest = stack ? Math.max(3, ...parts.map((x) => x.length)) : Math.max(4, String(text || "").length);
+  const lines = stack ? Math.max(1, parts.length) : 1;
   return { fontSize: `min(${r1(w / (longest * ratio))}vw, ${r1(h / lines)}vh, ${max}vw)` };
 }
-export const words = (text) => String(text || "").trim().split(/\s+/).filter(Boolean);
+/** Words of a name. A long double-barrelled name also breaks after its hyphen, so it can take two lines. */
+export const words = (text) => String(text || "").trim().split(/\s+/).filter(Boolean).flatMap((w) => (w.length > 12 ? w.split(/(?<=-)/) : [w]));
 
 /** The person's own words, facts and languages, in one block. */
 export function Story({ d }) {
@@ -586,15 +588,20 @@ export function listSections(d, titles, { cta } = {}) {
   };
 }
 
-/** `look`: "split" (default), "flip" (form first), "center" (one column) or "wide" (address as one huge line). */
-export function Contact({ d, title, before, children, look = "split" }) {
+/** False when the customer has given no way to reach them, so no heading stands over nothing. */
+export function canContact(d) {
   const { email, phone, location, website } = d.profile;
   const form = d.contactForm?.isEnabled && d.contactForm?.fields?.length;
-  if (![email, phone, location, website].some(has) && !d.socials.length && !d.customLinks.length && !form) return <Sec id="contact" d={d} before={before}><Foot d={d} /></Sec>;
+  return Boolean([email, phone, location, website].some(has) || d.socials.length || d.customLinks.length || form);
+}
+
+/** `look`: "split" (default), "flip" (form first), "center" (one column) or "wide" (address as one huge line). */
+export function Contact({ d, title, before, children, look = "split", send }) {
+  if (!canContact(d)) return <Sec id="contact" d={d} before={before}><Foot d={d} /></Sec>;
   return (
     <Sec id="contact" d={d} title={title} before={before}>
       {children}
-      <div className={`contact-grid look-${look}`}><div className="contact-side"><Reach d={d} /><Socials d={d} /></div><Form d={d} /></div>
+      <div className={`contact-grid look-${look}`}><div className="contact-side"><Reach d={d} /><Socials d={d} /></div><Form d={d} send={send} /></div>
       <Foot d={d} />
     </Sec>
   );
