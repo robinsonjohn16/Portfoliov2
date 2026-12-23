@@ -98,7 +98,14 @@ if (!files.template) {
   process.exit(1);
 }
 
-const src = fs.readFileSync(files.template, "utf8");
+const ownSrc = fs.readFileSync(files.template, "utf8");
+// Templates built on the shared kit read fields and helpers through it, so audit both files together.
+// `<Sec id="about">` sets id and data-section on the section it draws.
+const kitFile = path.join(root, "src", "components", "template-kit", "index.tsx");
+const usesKit = /from ["']@\/components\/template-kit["']/.test(ownSrc);
+const src = usesKit
+  ? ownSrc.replace(/<Sec id="([a-z]+)"/g, '<Sec id="$1" data-section="$1"') + fs.readFileSync(kitFile, "utf8")
+  : ownSrc;
 const pageSrc = files.page ? fs.readFileSync(files.page, "utf8") : "";
 const previewSrc = files.preview ? fs.readFileSync(files.preview, "utf8") : "";
 
@@ -230,7 +237,10 @@ if (!manifestFile) {
 
     const declared = new Set(Object.keys(defaults));
     for (const key of declared) {
-      if (!new RegExp(`merged\\.${key}\\b|merged\\[["']${key}["']\\]`).test(src)) {
+      // The kit's colorVars() turns every xColor key into the CSS variable --x.
+      const asVar = usesKit && key.endsWith("Color") && src.includes("colorVars(merged)")
+        && (ownSrc.includes(`var(--${key.slice(0, -5)}`) || fs.readFileSync(path.join(root, "src/components/template-kit/kit-css.js"), "utf8").includes(`var(--${key.slice(0, -5)}`));
+      if (!asVar && !new RegExp(`merged\\.${key}\\b|merged\\[["']${key}["']\\]`).test(src)) {
         warns.push(`manifest: \`${key}\` is declared but never read as merged.${key} — dead knob.`);
       }
     }
