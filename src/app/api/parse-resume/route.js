@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage } from "@langchain/core/messages";
-import { checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { checkRateLimit, getRateLimitIp } from "@/lib/api-helpers";
+import { extractDocumentText, ExtractorBusyError } from "@/lib/extract-document";
 
 // Supported file extensions (LangChain-typical formats: PDF, DOCX, TXT, CSV)
 const SUPPORTED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt", ".csv"]);
@@ -15,10 +16,15 @@ const SUPPORTED_MIMES = new Set([
 
 const LIMIT = 10;
 const WINDOW_MS = 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+// No login is needed here and every call is billed to us, so cap a visitor and the total.
+const HOURLY_PER_VISITOR = 40;
+const DAILY_TOTAL = 2000;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** An error whose message is written for the user; anything else stays in the logs. */
 class ResumeReadError extends Error {}
+const BUSY_MESSAGE = "Too many requests. Please try again in a minute.";
 
 function getExtension(filename) {
   if (!filename || typeof filename !== "string") return "";
@@ -26,7 +32,7 @@ function getExtension(filename) {
   return i >= 0 ? filename.slice(i).toLowerCase() : "";
 }
 
-async function extractTextFromBuffer(buffer, extension, mimeType) {
+async function extractTextFromBuffer(buffer, extension, mimeType, visitor) {
   const ext = extension || "";
   if (ext === ".txt" || mimeType === "text/plain") {
     return buffer.toString("utf-8");
@@ -36,21 +42,18 @@ async function extractTextFromBuffer(buffer, extension, mimeType) {
   }
   if (ext === ".pdf" || mimeType === "application/pdf") {
     try {
-      const mod = await import("pdf-parse");
-      const pdfParse = mod.default ?? mod;
-      const data = await pdfParse(buffer);
-      return data?.text || "";
+      return await extractDocumentText(buffer, "pdf", visitor);
     } catch (err) {
+      if (err instanceof ExtractorBusyError) throw new ResumeReadError(BUSY_MESSAGE);
       console.warn("[parse-resume] PDF parse failed:", err?.message || err);
       throw new ResumeReadError("This PDF couldn't be read (corrupt or unsupported). Try a different file or paste the text instead.");
     }
   }
   if ([".doc", ".docx"].includes(ext) || mimeType?.includes("wordprocessingml") || mimeType === "application/msword") {
     try {
-      const mammoth = await import("mammoth");
-      const result = await mammoth.extractRawText({ buffer });
-      return result?.value || "";
+      return await extractDocumentText(buffer, "docx", visitor);
     } catch (err) {
+      if (err instanceof ExtractorBusyError) throw new ResumeReadError(BUSY_MESSAGE);
       console.warn("[parse-resume] DOCX parse failed:", err?.message || err);
       throw new ResumeReadError("This document couldn't be read. Try a different file or paste the text instead.");
     }
@@ -103,11 +106,12 @@ Extract from the resume text; if a field is missing, use empty string or empty a
 
 export async function POST(request) {
   try {
-    if (!checkRateLimit(`parse-resume:${getClientIp(request.headers)}`, LIMIT, WINDOW_MS)) {
-      return NextResponse.json(
-        { error: "Too many requests. Please try again in a minute." },
-        { status: 429 }
-      );
+    const ip = getRateLimitIp(request.headers);
+    if (
+      !checkRateLimit(`parse-resume:${ip}`, LIMIT, WINDOW_MS) ||
+      !checkRateLimit(`parse-resume-hour:${ip}`, HOURLY_PER_VISITOR, HOUR_MS)
+    ) {
+      return NextResponse.json({ error: BUSY_MESSAGE }, { status: 429 });
     }
 
     const contentType = request.headers.get("content-type") || "";
@@ -139,7 +143,7 @@ export async function POST(request) {
         }
         const buffer = Buffer.from(await file.arrayBuffer());
         const ext = getExtension(name);
-        fileText = await extractTextFromBuffer(buffer, ext, mime);
+        fileText = await extractTextFromBuffer(buffer, ext, mime, ip);
       }
     } else {
       const body = await request.json().catch(() => ({}));
@@ -164,10 +168,18 @@ export async function POST(request) {
       );
     }
 
+    if (!checkRateLimit("parse-resume-total", DAILY_TOTAL, 24 * HOUR_MS)) {
+      console.warn("[parse-resume] Daily total reached.");
+      return NextResponse.json({ error: BUSY_MESSAGE }, { status: 429 });
+    }
+
     const model = new ChatOpenAI({
       model: "gpt-4o-mini",
       temperature: 0.2,
       apiKey: openaiKey,
+      maxTokens: 6000,
+      timeout: 60_000,
+      maxRetries: 2,
     });
 
     const prompt = `${BUILDER_OUTPUT_SCHEMA}\n\nResume or content to parse:\n\n${combinedInput.slice(0, 12000)}`;

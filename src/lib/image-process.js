@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { isInertSvg } from "@/lib/svg-safety";
 
 const MAX_DIMENSION = 2048;
 const WEBP_QUALITY = 88;
@@ -23,12 +24,21 @@ const EXT_BY_MIME = {
 
 /**
  * Light compression for raster uploads — high visual quality, smaller files.
- * SVG, GIF, and ICO are stored as-is.
+ * GIF, ICO and drawing-only SVG are stored as-is. Any other SVG is stored as a PNG of itself.
  *
  * @returns {Promise<{ buffer: Buffer, mimeType: string, ext: string }>}
  */
 export async function processUploadedImage(buffer, mimeType) {
   const type = String(mimeType || "").toLowerCase();
+
+  if (type === "image/svg+xml" && !isInertSvg(buffer)) {
+    // Throws when it isn't a readable picture: refusing beats storing it.
+    const png = await sharp(buffer, { density: 192 })
+      .resize({ width: MAX_DIMENSION, height: MAX_DIMENSION, fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    return { buffer: png, mimeType: "image/png", ext: "png" };
+  }
 
   if (PASS_THROUGH_TYPES.has(type)) {
     return {

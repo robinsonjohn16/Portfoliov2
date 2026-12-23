@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { Domain } from "@/models/domain.model";
@@ -10,6 +10,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { normalizeSlug } from "@/lib/slug-helpers";
 import { getPublishAccessForUserId } from "@/lib/trial";
 import { activePortfolioFilter } from "@/lib/portfolio-soft-delete";
+import { isSubdomainContested } from "@/lib/claim-subdomain";
 
 function isValidObjectId(v) {
   return v && typeof v === "string" && v.length === 24 && /^[a-f0-9]{24}$/i.test(v);
@@ -19,19 +20,13 @@ function isValidObjectId(v) {
 export async function POST(request) {
   try {
     // ── Auth: verify JWT, extract MongoDB user _id ──────────────────────────
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
       return NextResponse.json(
         { error: "You must be signed in to publish a portfolio." },
         { status: 401 }
       );
     }
-
-    const userId = token.id;
 
     let body;
     try {
@@ -207,6 +202,29 @@ export async function POST(request) {
       verified: true,
     });
 
+    // Parallel requests can all pass the checks above, so look again now that this
+    // one is stored, and undo it if another got in.
+    const secondSite = await Portfolio.exists({
+      userId,
+      ...activePortfolioFilter,
+      _id: { $ne: portfolio._id },
+    });
+    const contested = !secondSite && (await isSubdomainContested(domainStr, portfolio._id));
+    if (secondSite || contested) {
+      await Domain.deleteMany({ portfolioId: portfolio._id });
+      await Portfolio.deleteOne({ _id: portfolio._id });
+      return NextResponse.json(
+        secondSite
+          ? {
+              error: "You already have a portfolio. Edit your existing one instead of creating a new one.",
+              code: "PORTFOLIO_EXISTS",
+              portfolioId: secondSite._id.toString(),
+            }
+          : { error: "That subdomain is already taken. Try another name.", code: "SLUG_TAKEN" },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       portfolio: {
@@ -234,19 +252,15 @@ export async function POST(request) {
 // GET /api/portfolios — list portfolios for the authenticated user
 export async function GET(request) {
   try {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
     await connectDB();
 
     // 1. User's active portfolios (soft-deleted excluded)
-    const portfolios = await Portfolio.find({ userId: token.id, ...activePortfolioFilter })
+    const portfolios = await Portfolio.find({ userId, ...activePortfolioFilter })
       .select("title status visibility templateId createdAt updatedAt")
       .sort({ createdAt: -1 })
       .lean();

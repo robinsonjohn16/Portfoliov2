@@ -7,7 +7,8 @@ import { Portfolio } from "@/models/portfolio.model";
 import { ContactSubmission } from "@/models/contact-submission.model";
 import { User } from "@/models/user.model";
 import { Package } from "@/models/package.model";
-import { getAuthenticatedUserId, apiError, checkRateLimit, getClientIp } from "@/lib/api-helpers";
+import { getAuthenticatedUserId, apiError, checkRateLimit, getClientIp, getRateLimitIp } from "@/lib/api-helpers";
+import { hasDiskSpace } from "@/lib/upload-limits";
 import { sendMail } from "@/lib/mailer";
 import { escapeHtml } from "@/lib/email-templates";
 
@@ -28,6 +29,8 @@ const EXT_BY_MIME = {
 };
 
 const MAX_FILE_SIZE_PER_FILE = 10 * 1024 * 1024; // 10 MB per single file
+const MAX_FILES_PER_MESSAGE = 10;
+const MAX_TEXT_PER_FIELD = 10_000;
 
 // GET /api/portfolios/[id]/contact-form/submissions — owner inbox
 export async function GET(request, { params }) {
@@ -84,7 +87,7 @@ export async function POST(request, { params }) {
   try {
     const { id } = await params;
     const ip = getClientIp(request.headers);
-    if (!checkRateLimit(`contact-form:${id}:${ip}`, 10)) {
+    if (!checkRateLimit(`contact-form:${id}:${getRateLimitIp(request.headers)}`, 10)) {
       return apiError("Too many submissions. Please try again in a minute.", 429);
     }
 
@@ -128,9 +131,11 @@ export async function POST(request, { params }) {
 
     const formData = await request.formData();
 
-    // Build data object and handle files
+    // Check the whole message first, write files after: a refused message must
+    // leave nothing on disk.
     const data = {};
     const files = [];
+    const pending = []; // { file, filename }
     let totalFileSizeBytes = 0;
 
     for (const field of form.fields) {
@@ -139,6 +144,13 @@ export async function POST(request, { params }) {
       if (field.type === "file") {
         const fileList = formData.getAll(field.id);
         const uploaded = [];
+        const attached = fileList.filter((f) => f && typeof f !== "string").length;
+        if (files.length + attached > MAX_FILES_PER_MESSAGE) {
+          return apiError(`Too many files. Max ${MAX_FILES_PER_MESSAGE} per message.`);
+        }
+        if (attached && !(await hasDiskSpace())) {
+          return apiError("Files can't be received right now. Please try again later.", 503);
+        }
 
         for (const file of fileList) {
           if (!file || typeof file === "string") continue;
@@ -160,15 +172,10 @@ export async function POST(request, { params }) {
             );
           }
 
-          const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
-          await fs.mkdir(dir, { recursive: true });
-
           // field.id is free text saved by the owner — "../" must not reach the path
           const safeFieldId = String(field.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || "file";
           const filename = `${safeFieldId}-${crypto.randomUUID()}.${EXT_BY_MIME[file.type]}`;
-          const filepath = path.join(dir, filename);
-          const buffer = Buffer.from(await file.arrayBuffer());
-          await fs.writeFile(filepath, buffer);
+          pending.push({ file, filename });
 
           const url = `/uploads/contact-submissions/${id}/${filename}`;
           files.push({
@@ -191,17 +198,31 @@ export async function POST(request, { params }) {
         return apiError(`"${field.label}" is required.`);
       }
       if (raw !== null && raw !== undefined) {
+        if (raw.toString().length > MAX_TEXT_PER_FIELD) {
+          return apiError(`"${field.label}" is too long.`);
+        }
         data[field.id] = raw.toString().trim();
       }
     }
 
-    const submission = await ContactSubmission.create({
-      portfolioId: id,
-      data,
-      files,
-      totalFileSizeBytes,
-      submitterIp: ip === "unknown" ? "" : ip,
-    });
+    const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
+    let submission;
+    try {
+      if (pending.length) await fs.mkdir(dir, { recursive: true });
+      for (const { file, filename } of pending) {
+        await fs.writeFile(path.join(dir, filename), Buffer.from(await file.arrayBuffer()));
+      }
+      submission = await ContactSubmission.create({
+        portfolioId: id,
+        data,
+        files,
+        totalFileSizeBytes,
+        submitterIp: ip === "unknown" ? "" : ip,
+      });
+    } catch (err) {
+      await Promise.all(pending.map(({ filename }) => fs.rm(path.join(dir, filename), { force: true })));
+      throw err;
+    }
 
     // Email notification — fire and forget, don't block response
     if (user?.email) {

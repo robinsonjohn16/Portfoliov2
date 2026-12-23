@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import path from "path";
 import fs from "fs/promises";
 import connectDB from "@/lib/db";
@@ -25,11 +25,6 @@ const EXT_MAP = {
   "image/x-icon": "ico",
   "image/vnd.microsoft.icon": "ico",
 };
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
 
 // POST /api/portfolios/[id]/upload-logo
 // Saves logo to profile.logo — used for nav, favicon, and Open Graph preview.

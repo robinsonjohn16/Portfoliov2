@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { User } from "@/models/user.model";
 import path from "path";
@@ -8,11 +8,6 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/image-upload-limits";
 import { processUploadedImage } from "@/lib/image-process";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const EXT_MAP = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
 
 // POST /api/user/me/upload-avatar — upload profile image, stored in public/uploads/users/{userId}/
 export async function POST(request) {

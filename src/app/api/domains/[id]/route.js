@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getAuthenticatedUserId } from "@/lib/api-helpers";
 import connectDB from "@/lib/db";
 import { Domain } from "@/models/domain.model";
 import { flushPortfolioCacheForPortfolio } from "@/lib/portfolio-cache";
-
-async function getAuthenticatedUserId(request) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
-}
 
 // PATCH /api/domains/[id] — update domain settings
 export async function PATCH(request, { params }) {

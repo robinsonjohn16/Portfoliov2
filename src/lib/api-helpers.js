@@ -5,19 +5,31 @@ import { User } from "@/models/user.model";
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
+/**
+ * Sessions last 30 days, so every use is checked against the account: a disabled
+ * or deleted account, or a password changed since sign-in, ends the session now.
+ * Returns the account ({ role }) or null.
+ */
+export async function getSessionUser(token) {
+  if (!token?.id) return null;
+  await connectDB();
+  const user = await User.findById(token.id).select("role isActive passwordChangedAt").lean();
+  if (!user || user.isActive === false) return null;
+  if (user.passwordChangedAt && (token.authAt ?? 0) < user.passwordChangedAt.getTime()) return null;
+  return user;
+}
+
 export async function getAuthenticatedUserId(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  return token?.id || null;
+  return (await getSessionUser(token)) ? token.id : null;
 }
 
 export async function requireAdmin(request) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   if (!token?.id) return { ok: false, status: 401, error: "Unauthorized." };
-  // Sessions last 30 days, so read the role from the DB: a demoted or disabled
-  // admin must lose access now, not when their token expires.
-  await connectDB();
-  const user = await User.findById(token.id).select("role isActive").lean();
-  if (user?.role !== "admin" || user.isActive === false) return { ok: false, status: 403, error: "Admin only." };
+  // The role comes from the DB, never the token: a demoted admin loses access now.
+  const user = await getSessionUser(token);
+  if (user?.role !== "admin") return { ok: false, status: 403, error: "Admin only." };
   return { ok: true, userId: token.id };
 }
 
@@ -36,12 +48,15 @@ const RATE_LIMIT_MAX = 30;           // requests per window
 const RATE_LIMIT_PRUNE_SIZE = 5_000;  // sweep expired keys past this size
 
 const _rateLimitStore = new Map();
+let _nextPrune = 0;
 
 export function checkRateLimit(key, max = RATE_LIMIT_MAX, windowMs = RATE_LIMIT_WINDOW_MS) {
   const now = Date.now();
   const entry = _rateLimitStore.get(key);
   if (!entry || now > entry.resetAt) {
-    if (_rateLimitStore.size >= RATE_LIMIT_PRUNE_SIZE) {
+    // At most one sweep a second, or a flood of new keys makes every request scan them all.
+    if (_rateLimitStore.size >= RATE_LIMIT_PRUNE_SIZE && now >= _nextPrune) {
+      _nextPrune = now + 1000;
       for (const [k, e] of _rateLimitStore) if (now > e.resetAt) _rateLimitStore.delete(k);
     }
     _rateLimitStore.set(key, { resetAt: now + windowMs, count: 1 });
@@ -52,8 +67,34 @@ export function checkRateLimit(key, max = RATE_LIMIT_MAX, windowMs = RATE_LIMIT_
   return true;
 }
 
+/** One IPv6 customer holds a whole /64, so count that block as one client. */
+function ipv6Block(ip) {
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return mapped[1];
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? [] : Array(Math.max(0, 8 - left.length - right.length)).fill("0");
+  return `${[...left, ...zeros, ...right].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/** Client address for rate-limit keys. */
+export function getRateLimitIp(headers) {
+  const ip = getClientIp(headers);
+  return ip.includes(":") ? ipv6Block(ip) : ip;
+}
+
+/** One mailbox and nothing else: no lists, groups, quotes or "Name <address>". */
+export function isPlainEmail(value) {
+  return (
+    typeof value === "string" &&
+    value.length <= 254 &&
+    /^[^\s@,;:<>()[\]\\"]+@[^\s@,;:<>()[\]\\"]+\.[^\s@,;:<>()[\]\\"]+$/.test(value)
+  );
+}
+
 /**
- * Client IP for rate-limit keys. nginx always overwrites x-real-ip (after
+ * Client IP. nginx always overwrites x-real-ip (after
  * resolving Cloudflare); the other headers can be sent by a client that reaches
  * the server directly, so they are only fallbacks.
  * Accepts a Headers object or NextAuth's plain header map.

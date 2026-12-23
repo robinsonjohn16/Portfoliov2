@@ -7,6 +7,9 @@ import { APP_CONFIG } from "@/lib/config";
 
 const MAIN_DOMAIN = APP_CONFIG.mainDomain;
 
+/** Same rule as the page: a custom domain must be proven before it is served. */
+const servable = { $or: [{ type: "subdomain" }, { verified: true }] };
+
 function extractSubdomain(host) {
   const rootDomain = MAIN_DOMAIN.split(":")[0];
   const hostWithoutPort = (host || "").split(":")[0].toLowerCase();
@@ -34,9 +37,9 @@ export async function GET(request) {
     await connectDB();
 
     const hostWithoutPort = host.split(":")[0];
-    let domainDoc = await Domain.findOne({ domain: host }).lean();
+    let domainDoc = await Domain.findOne({ domain: host, ...servable }).lean();
     if (!domainDoc) {
-      domainDoc = await Domain.findOne({ domain: hostWithoutPort }).lean();
+      domainDoc = await Domain.findOne({ domain: hostWithoutPort, ...servable }).lean();
     }
     if (!domainDoc) {
       const subdomain = extractSubdomain(host);

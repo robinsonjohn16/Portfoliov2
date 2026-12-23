@@ -62,9 +62,30 @@ async function pushAnalyticsEvent(request, host, pathname) {
   await redis.rpush(ANALYTICS_QUEUE_KEY, payload);
 }
 
+/**
+ * Customer sites are subdomains of ours, so the browser counts them as the same
+ * site and sends our session cookie with their requests. Only pages on the host
+ * being called may write to its API. Webhooks are authenticated by signature.
+ */
+function isForeignWrite(request, host, pathname) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  if (!pathname.startsWith("/api/") || pathname.startsWith("/api/webhooks/")) return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true; // "null" and other opaque origins
+  }
+}
+
 export async function proxy(request, context) {
   const host = (request.headers.get("host") || "").trim().toLowerCase();
   const { pathname } = request.nextUrl;
+
+  if (isForeignWrite(request, host, pathname)) {
+    return NextResponse.json({ error: "Cross-origin request refused." }, { status: 403 });
+  }
 
   const isMainSite = host === MAIN_DOMAIN;
   const shouldSkip = SKIP_PREFIXES.some((p) => pathname.startsWith(p));
@@ -142,6 +163,8 @@ export async function proxy(request, context) {
 
 export const config = {
   matcher: [
+    // Always: the pattern below skips any path that contains ".js", ".png" and so on.
+    "/api/:path*",
     /*
      * Skip Next internals and static asset extensions — especially fonts.
      * Subdomain traffic rewrites every other path to /portfolio/[slug]; if a

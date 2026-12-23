@@ -6,7 +6,7 @@ import { User } from "@/models/user.model";
 import { sendMail } from "@/lib/mailer";
 import { APP_CONFIG } from "@/lib/config";
 import { escapeHtml } from "@/lib/email-templates";
-import { checkRateLimit } from "@/lib/api-helpers";
+import { checkRateLimit, isPlainEmail } from "@/lib/api-helpers";
 
 function isPaidUser(user) {
   const pkg = user.packageId;
@@ -96,7 +96,7 @@ export async function PATCH(request) {
       .slice(0, 200);
     const enabled = body.enabled !== false;
 
-    if (enabled && !/^\S+@\S+\.\S+$/.test(email)) {
+    if (enabled && !isPlainEmail(email)) {
       return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
     }
 

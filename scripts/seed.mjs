@@ -4,6 +4,7 @@
  * Requires .env.local with MONGODB_URI set.
  */
 
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import connectDB from "../src/lib/db.js";
@@ -31,7 +32,8 @@ const BRAND_DOMAIN = (
   .toLowerCase()
   .split(":")[0];
 const SEED_EMAIL = process.env.SEED_EMAIL || `robinson@${BRAND_DOMAIN}.demo`;
-const SEED_PASSWORD = "Robinson@123";
+// This account is an admin and this repo is public: never a fixed password.
+const SEED_PASSWORD = process.env.SEED_PASSWORD || crypto.randomBytes(12).toString("base64url");
 const SEED_SLUG = "robinson";
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
 
@@ -221,7 +223,7 @@ async function seed() {
     });
     console.log(`👤  Created user: ${user.email}`);
   } else {
-    console.log(`👤  User already exists: ${user.email}`);
+    console.log(`👤  User already exists: ${user.email} (password unchanged)`);
   }
 
   // ── 2. Upsert packages (trial & paid) ───────────────────────────────────────

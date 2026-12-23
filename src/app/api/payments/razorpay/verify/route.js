@@ -92,6 +92,14 @@ export async function POST(req) {
       return NextResponse.json({ error: "This payment was not completed" }, { status: 400 });
     }
 
+    // Only money that was taken, or is held on the card, counts.
+    if (!["captured", "authorized"].includes(payment.status)) {
+      return NextResponse.json(
+        { error: "We received your payment but could not confirm it yet. Your plan will activate shortly." },
+        { status: 502 }
+      );
+    }
+
     // Not captured yet: don't swap out a running subscription for it. The webhook
     // finishes the change once the money is captured.
     if (payment.status !== "captured") {

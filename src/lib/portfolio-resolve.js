@@ -38,7 +38,8 @@ export async function resolvePortfolioPageData(slug, host) {
 
   const candidates = identifiers.flatMap((id) => {
     if (id === slug) return [{ slug: id, type: "subdomain" }];
-    return [{ domain: id }];
+    // A custom domain is served only once its owner has proved it is theirs.
+    return [{ domain: id, $or: [{ type: "subdomain" }, { verified: true }] }];
   });
 
   const domainDoc = await Domain.findOne({ $or: candidates }).lean();

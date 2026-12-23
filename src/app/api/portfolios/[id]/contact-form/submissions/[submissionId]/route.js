@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import path from "path";
+import fs from "fs/promises";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { ContactSubmission } from "@/models/contact-submission.model";
@@ -42,7 +44,15 @@ export async function DELETE(request, { params }) {
     if (!portfolio) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
 
-    await ContactSubmission.findOneAndDelete({ _id: submissionId, portfolioId: id });
+    const removed = await ContactSubmission.findOneAndDelete({ _id: submissionId, portfolioId: id }).lean();
+    // The attachments are reachable by link, so they must go with the message.
+    const dir = path.join(process.cwd(), "public", "uploads", "contact-submissions", id);
+    for (const file of removed?.files ?? []) {
+      if (!file?.filename) continue;
+      await fs.rm(path.join(dir, path.basename(file.filename)), { force: true }).catch((error) =>
+        console.error("[DELETE submission] attachment not removed:", error?.message)
+      );
+    }
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("[DELETE submission]", err);

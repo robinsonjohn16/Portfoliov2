@@ -13,6 +13,7 @@ import { normalizeSlug } from "@/lib/slug-helpers";
 import { APP_CONFIG } from "@/lib/config";
 import { getPublishAccessForUserId } from "@/lib/trial";
 import { softDeletePortfolio } from "@/lib/portfolio-soft-delete";
+import { claimSubdomain } from "@/lib/claim-subdomain";
 
 // GET /api/portfolios/[id] — get full portfolio (owner only)
 export async function GET(request, { params }) {
@@ -128,15 +129,14 @@ export async function PATCH(request, { params }) {
       if (currentSlug) {
         staleCacheKeys.push(currentSlug, primaryDomain?.domain, `${currentSlug}.${rootHost}`);
       }
-      // Upsert: a portfolio restored without its subdomain has no record yet.
-      await Domain.updateOne(
-        { portfolioId: id, type: "subdomain" },
-        {
-          $set: { domain: `${newSlug}.${rootHost}`, slug: newSlug },
-          $setOnInsert: { userId: portfolio.userId, isPrimary: true, verified: true },
-        },
-        { upsert: true }
-      );
+      const claimed = await claimSubdomain({
+        portfolioId: id,
+        userId: portfolio.userId,
+        slug: newSlug,
+        rootHost,
+        current: primaryDomain,
+      });
+      if (!claimed) return apiError("A portfolio with this URL slug already exists.", 409);
     }
     delete body.slug;
 

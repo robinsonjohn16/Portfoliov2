@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import connectDB from "@/lib/db";
 import { Portfolio } from "@/models/portfolio.model";
 import { getAuthenticatedUserId, apiError, checkRateLimit } from "@/lib/api-helpers";
+import { hasDiskSpace, withinDailyUploads } from "@/lib/upload-limits";
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const MAX_RESUME_LABEL = "5MB";
@@ -37,7 +38,7 @@ export async function POST(request, { params }) {
     const userId = await getAuthenticatedUserId(request);
     if (!userId) return apiError("Unauthorized.", 401);
 
-    if (!checkRateLimit(`upload-resume:${userId}`)) {
+    if (!checkRateLimit(`upload-resume:${userId}`) || !withinDailyUploads(userId)) {
       return apiError("Too many uploads. Please slow down.", 429);
     }
 
@@ -60,6 +61,8 @@ export async function POST(request, { params }) {
     const portfolio = await Portfolio.findById(id).select("userId").lean();
     if (!portfolio) return apiError("Portfolio not found.", 404);
     if (portfolio.userId.toString() !== userId) return apiError("Forbidden.", 403);
+
+    if (!(await hasDiskSpace())) return apiError("Uploads are paused right now. Please try again later.", 503);
 
     const dir = path.join(process.cwd(), "public", "uploads", "portfolios", id);
     await fs.mkdir(dir, { recursive: true });
